@@ -80,7 +80,8 @@ public class SuperUserFragment extends Fragment {
     currentTabIndex = index;
     getChildFragmentManager()
         .beginTransaction()
-        .replace(R.id.superuser_tab_container, SuperUserListTabFragment.newInstance(currentTabIndex))
+        .replace(
+            R.id.superuser_tab_container, SuperUserListTabFragment.newInstance(currentTabIndex))
         .commit();
   }
 

@@ -41,7 +41,8 @@ import javax.inject.Inject;
  * Ack, Undelivered).
  */
 @AndroidEntryPoint
-public class DriverFragment extends Fragment implements DeliveryTaskAdapter.DriverInteractionListener {
+public class DriverFragment extends Fragment
+    implements DeliveryTaskAdapter.DriverInteractionListener {
 
   @Inject BosStoreRepository storeRepository;
   @Inject AckSessionManager sessionManager;
@@ -151,8 +152,7 @@ public class DriverFragment extends Fragment implements DeliveryTaskAdapter.Driv
     NavHostFragment.findNavController(this).navigate(R.id.mobile_navigation);
   }
 
-  private void promptNoteAndUpdateStatus(
-      @NonNull DeliveryTask task, boolean deliveredWithoutAck) {
+  private void promptNoteAndUpdateStatus(@NonNull DeliveryTask task, boolean deliveredWithoutAck) {
     EditText noteInput = new EditText(requireContext());
     noteInput.setHint(R.string.bos_task_note_hint);
     int pad = (int) (16 * getResources().getDisplayMetrics().density);
@@ -168,7 +168,8 @@ public class DriverFragment extends Fragment implements DeliveryTaskAdapter.Driv
         .setPositiveButton(
             R.string.bos_save,
             (d, w) -> {
-              String note = noteInput.getText() != null ? noteInput.getText().toString().trim() : "";
+              String note =
+                  noteInput.getText() != null ? noteInput.getText().toString().trim() : "";
               if (deliveredWithoutAck) {
                 storeRepository.markTaskDeliveredWithoutAck(task.id, note.isEmpty() ? null : note);
               } else {

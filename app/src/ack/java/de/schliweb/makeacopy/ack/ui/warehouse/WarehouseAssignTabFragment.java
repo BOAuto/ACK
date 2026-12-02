@@ -197,9 +197,7 @@ public class WarehouseAssignTabFragment extends Fragment {
 
     if (!useChallan && !useInvoice) {
       Toast.makeText(
-              requireContext(),
-              "Select Delivery Challan, Invoice, or both.",
-              Toast.LENGTH_SHORT)
+              requireContext(), "Select Delivery Challan, Invoice, or both.", Toast.LENGTH_SHORT)
           .show();
       return;
     }
@@ -262,8 +260,7 @@ public class WarehouseAssignTabFragment extends Fragment {
                   ? binding.editAwbNumber.getText().toString()
                   : null);
       if (courierParty.isEmpty() || awb.isEmpty()) {
-        Toast.makeText(
-                requireContext(), "Enter courier party and AWB number.", Toast.LENGTH_SHORT)
+        Toast.makeText(requireContext(), "Enter courier party and AWB number.", Toast.LENGTH_SHORT)
             .show();
         return;
       }

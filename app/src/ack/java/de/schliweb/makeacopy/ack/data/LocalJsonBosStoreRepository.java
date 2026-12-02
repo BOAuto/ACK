@@ -224,8 +224,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       int existingIdx = -1;
       for (int i = 0; i < store.segments.size(); i++) {
         BosSegment candidate = store.segments.get(i);
-        if (candidate.name.equalsIgnoreCase(name)
-            && !candidate.name.equalsIgnoreCase(matchName)) {
+        if (candidate.name.equalsIgnoreCase(name) && !candidate.name.equalsIgnoreCase(matchName)) {
           throw new IllegalArgumentException("Segment " + name + " already exists.");
         }
         if (candidate.name.equalsIgnoreCase(matchName)) {
@@ -272,8 +271,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       int existingIdx = -1;
       for (int i = 0; i < store.roles.size(); i++) {
         BosRole candidate = store.roles.get(i);
-        if (candidate.name.equalsIgnoreCase(name)
-            && !candidate.name.equalsIgnoreCase(matchName)) {
+        if (candidate.name.equalsIgnoreCase(name) && !candidate.name.equalsIgnoreCase(matchName)) {
           throw new IllegalArgumentException("Role " + name + " already exists.");
         }
         if (candidate.name.equalsIgnoreCase(matchName)) {

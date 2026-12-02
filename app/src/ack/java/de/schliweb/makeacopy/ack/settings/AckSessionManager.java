@@ -27,7 +27,8 @@ public class AckSessionManager {
   private final SharedPreferences prefs;
 
   public AckSessionManager(@NonNull Context context) {
-    this.prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    this.prefs =
+        context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
   }
 
   @Nullable

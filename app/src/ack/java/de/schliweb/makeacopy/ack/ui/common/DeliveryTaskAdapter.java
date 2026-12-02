@@ -43,8 +43,7 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
   private final boolean reorderEnabled;
   @Nullable private final DriverInteractionListener listener;
 
-  public DeliveryTaskAdapter(
-      boolean reorderEnabled, @Nullable DriverInteractionListener listener) {
+  public DeliveryTaskAdapter(boolean reorderEnabled, @Nullable DriverInteractionListener listener) {
     this.reorderEnabled = reorderEnabled;
     this.listener = listener;
   }

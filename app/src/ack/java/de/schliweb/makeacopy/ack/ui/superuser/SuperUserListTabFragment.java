@@ -191,7 +191,8 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
     for (BosRole r : snapshot.roles) roleNames.add(r.name);
 
     spinnerSeg.setAdapter(
-        new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, segNames));
+        new ArrayAdapter<>(
+            requireContext(), android.R.layout.simple_spinner_dropdown_item, segNames));
     spinnerRole.setAdapter(
         new ArrayAdapter<>(
             requireContext(), android.R.layout.simple_spinner_dropdown_item, roleNames));
