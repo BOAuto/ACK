@@ -96,6 +96,7 @@ public class ExportFragment extends Fragment {
 
   @Inject ScansRepository scansRepository;
   @Inject javax.inject.Provider<OCRHelper> ocrHelperProvider;
+  @Inject ExportCompletionHook exportCompletionHook;
   private static final String TAG = "ExportFragment";
   // Main thread handler for safe UI updates
   private final android.os.Handler mainHandler =
@@ -3579,16 +3580,21 @@ public class ExportFragment extends Fragment {
   }
 
   private void indexScanLibraryAsync(String title, int pageCount, Uri exportUri) {
+    final String ocrText =
+        ExportTxtHelper.collectOcrText(
+            exportSessionViewModel != null ? exportSessionViewModel.getPages().getValue() : null,
+            getOcrTextFromState(),
+            this::ocrStateBelongsTo);
     ScanLibraryIndexer.indexAsync(
         requireContext().getApplicationContext(),
         scansRepository,
         title,
         pageCount,
         exportUri,
-        ExportTxtHelper.collectOcrText(
-            exportSessionViewModel != null ? exportSessionViewModel.getPages().getValue() : null,
-            getOcrTextFromState(),
-            this::ocrStateBelongsTo),
+        ocrText,
         buildDefaultBaseName());
+    if (exportCompletionHook != null) {
+      exportCompletionHook.onExportCompleted(this, title, pageCount, exportUri, ocrText);
+    }
   }
 }

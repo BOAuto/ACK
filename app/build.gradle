@@ -62,6 +62,21 @@ android {
         }
     }
 
+    // --- ACK EXTENSION ---
+    flavorDimensions += "distro"
+    productFlavors {
+        upstream {
+            dimension = "distro"
+            isDefault = true
+        }
+        ack {
+            dimension = "distro"
+            applicationIdSuffix ".bos"
+            versionNameSuffix "-bos"
+        }
+    }
+    // --- END ACK EXTENSION ---
+
     dependenciesInfo {
         // Disables the inclusion of dependency metadata in the APK,
         // required for F-Droid to comply with its focus on privacy and transparency.
@@ -365,9 +380,9 @@ tasks.register("verifyModelAssetSha256") {
 }
 
 // Hook the verification into the asset merge so it runs as part of
-// assembleDebug / assembleRelease.
+// assembleDebug / assembleRelease (including flavored variants).
 tasks.whenTaskAdded { task ->
-    if (task.name == "mergeDebugAssets" || task.name == "mergeReleaseAssets") {
+    if (task.name.matches("merge.*(Debug|Release)Assets")) {
         task.dependsOn("verifyModelAssetSha256")
     }
 }
@@ -549,7 +564,7 @@ tasks.withType(JavaCompile).configureEach {
 def lightRecModels = ["latin_PP-OCRv5_mobile_rec"]
 if (isLight) {
     tasks.whenTaskAdded { task ->
-        if (task.name.matches("merge(Debug|Release)Assets")) {
+        if (task.name.matches("merge.*(Debug|Release)Assets")) {
             task.doLast {
                 def outDir = task.outputDir.get().asFile
                 def paddleDir = new File(outDir, "paddleocr/v5")
@@ -569,7 +584,12 @@ if (isLight) {
 
 spotless {
     java {
-        target("src/main/java/de/schliweb/**/*.java")
+        // --- ACK EXTENSION ---
+        target(
+                "src/main/java/de/schliweb/**/*.java",
+                "src/ack/java/de/schliweb/**/*.java",
+                "src/upstream/java/de/schliweb/**/*.java")
+        // --- END ACK EXTENSION ---
         licenseHeaderFile(rootProject.file("HEADER"))
         googleJavaFormat("1.17.0")
         removeUnusedImports()

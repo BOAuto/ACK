@@ -8,7 +8,8 @@ Every intentional modification to **Zone 1 (Upstream-Owned)** files (`app/src/ma
 
 | File Path | Seam / Change Summary | Rationale | Upstream PR Candidate? | Added In |
 | :--- | :--- | :--- | :--- | :--- |
-| *(none yet)* | — | — | — | — |
+| `app/src/main/java/de/schliweb/makeacopy/utils/export/ExportCompletionHook.java` | Added minimal SPI interface `ExportCompletionHook` | Allows `ack` flavor to attach exported PDF/image + OCR text to a pending delivery task without altering export business logic | Yes | BOS v1 |
+| `app/src/main/java/de/schliweb/makeacopy/ui/export/ExportFragment.java` | Injected `@Inject ExportCompletionHook` and invoked `onExportCompleted(...)` inside `indexScanLibraryAsync(...)` | Single-line hook on PDF/JPEG export completion for Driver Document Upload flow | Yes | BOS v1 |
 
 ## Shared Boundary Notes (Zone 2: `app/build.gradle`, `gradle/libs.versions.toml`)
 
@@ -16,4 +17,5 @@ Track minimal Ack wiring additions here (e.g., `ack` / `upstream` productFlavors
 
 | File Path | Section / Block | Rationale |
 | :--- | :--- | :--- |
-| *(none yet)* | — | — |
+| `app/build.gradle` | `flavorDimensions += "distro"` + `productFlavors` (`upstream`, `ack`), flavored `merge.*(Debug\|Release)Assets` matcher, Spotless target including `src/ack/java` & `src/upstream/java` | Isolates all BOS / Ack code, resources, and branding from `app/src/main/` |
+| `app/src/upstream/java/de/schliweb/makeacopy/di/UpstreamExportHookModule.java` | Default no-op Hilt binding for `ExportCompletionHook` | Keeps `upstream` flavor identical in runtime behavior to `egdels/makeacopy` |

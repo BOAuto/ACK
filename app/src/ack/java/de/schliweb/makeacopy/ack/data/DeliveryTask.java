@@ -1,0 +1,70 @@
+/*
+ * Copyright 2026 Christian Kierdorf
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ */
+package de.schliweb.makeacopy.ack.data;
+
+import androidx.annotation.Nullable;
+
+/** Represents a delivery assignment created by a warehouse user for a driver or courier partner. */
+public class DeliveryTask {
+
+  public static final String FULFILLMENT_DRIVER = "DRIVER";
+  public static final String FULFILLMENT_COURIER = "COURIER";
+
+  public static final String STATUS_ASSIGNED = "ASSIGNED";
+  public static final String STATUS_DELIVERED_WITH_ACK = "DELIVERED_WITH_ACK";
+  public static final String STATUS_DELIVERED_WITHOUT_ACK = "DELIVERED_WITHOUT_ACK";
+  public static final String STATUS_UNDELIVERED = "UNDELIVERED";
+
+  public String id;
+  public String targetSegment;
+  public String warehouseSegment;
+  @Nullable public String challanNumber;
+  @Nullable public String invoiceNumber;
+  public String fulfillmentType;
+  @Nullable public String driverPhone;
+  @Nullable public String driverName;
+  @Nullable public String courierParty;
+  @Nullable public String awbNumber;
+  public int orderIndex;
+  public String status;
+  @Nullable public String attachedDocumentUri;
+  @Nullable public String attachedDocumentTitle;
+  @Nullable public String attachedOcrText;
+  @Nullable public String note;
+  public String createdByPhone;
+  public long createdAtEpochMs;
+  public long updatedAtEpochMs;
+
+  public DeliveryTask() {}
+
+  public DeliveryTask copy() {
+    DeliveryTask t = new DeliveryTask();
+    t.id = id;
+    t.targetSegment = targetSegment;
+    t.warehouseSegment = warehouseSegment;
+    t.challanNumber = challanNumber;
+    t.invoiceNumber = invoiceNumber;
+    t.fulfillmentType = fulfillmentType;
+    t.driverPhone = driverPhone;
+    t.driverName = driverName;
+    t.courierParty = courierParty;
+    t.awbNumber = awbNumber;
+    t.orderIndex = orderIndex;
+    t.status = status;
+    t.attachedDocumentUri = attachedDocumentUri;
+    t.attachedDocumentTitle = attachedDocumentTitle;
+    t.attachedOcrText = attachedOcrText;
+    t.note = note;
+    t.createdByPhone = createdByPhone;
+    t.createdAtEpochMs = createdAtEpochMs;
+    t.updatedAtEpochMs = updatedAtEpochMs;
+    return t;
+  }
+}

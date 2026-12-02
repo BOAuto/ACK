@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "users": [
+    {
+      "phone": "8792879325",
+      "name": "Sujit Kumar",
+      "segment": "PanIndia",
+      "role": "SuperUser",
+      "passcode": "0000"
+    }
+  ],
+  "segments": [
+    { "name": "BLR", "invoicePrefix": "BOSI", "challanPrefix": "BODC" },
+    { "name": "MUM", "invoicePrefix": "MUSI", "challanPrefix": "MUDC" },
+    { "name": "PUN", "invoicePrefix": "MUSI", "challanPrefix": "MUDC" },
+    { "name": "DEL", "invoicePrefix": "DESI", "challanPrefix": "DEDC" },
+    { "name": "KOL", "invoicePrefix": "KOSI", "challanPrefix": "KODC" },
+    { "name": "HYD", "invoicePrefix": "HYSI", "challanPrefix": "HYDC" },
+    { "name": "CHE", "invoicePrefix": "CHSI", "challanPrefix": "CHDC" },
+    { "name": "PanIndia", "invoicePrefix": "", "challanPrefix": "" }
+  ],
+  "roles": [
+    { "name": "SuperUser" },
+    { "name": "warehouse" },
+    { "name": "Driver" },
+    { "name": "verify" },
+    { "name": "invoice" }
+  ],
+  "tasks": []
+}

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BOS - BrilliantOffice</string>
+
+    <!-- Login -->
+    <string name="bos_caption">BOS</string>
+    <string name="bos_subtitle">BrilliantOffice</string>
+    <string name="bos_phone_hint">10-Digit Phone Number</string>
+    <string name="bos_passcode_hint">4-Digit Passcode</string>
+    <string name="bos_login_button">Login</string>
+    <string name="bos_login_invalid_phone">Enter a valid 10-digit phone number</string>
+    <string name="bos_login_invalid_passcode">Enter a valid 4-digit passcode</string>
+    <string name="bos_login_failed">Invalid phone number or passcode</string>
+    <string name="bos_logout">Logout</string>
+
+    <!-- Common -->
+    <string name="bos_save">Save</string>
+    <string name="bos_cancel">Cancel</string>
+    <string name="bos_delete">Delete</string>
+    <string name="bos_edit">Edit</string>
+    <string name="bos_create">Create</string>
+    <string name="bos_segment_label">Segment</string>
+    <string name="bos_role_label">Role</string>
+    <string name="bos_name_hint">Full Name</string>
+    <string name="bos_empty_list">No items yet</string>
+
+    <!-- SuperUser -->
+    <string name="bos_superuser_title">SuperUser Admin</string>
+    <string name="bos_tab_users">Users</string>
+    <string name="bos_tab_segments">Segments</string>
+    <string name="bos_tab_roles">Roles</string>
+    <string name="bos_add_user">Add User</string>
+    <string name="bos_edit_user">Edit User</string>
+    <string name="bos_add_segment">Add Segment</string>
+    <string name="bos_edit_segment">Edit Segment</string>
+    <string name="bos_segment_name_hint">Segment Code (e.g. BLR)</string>
+    <string name="bos_invoice_prefix_hint">4-Letter Invoice Prefix</string>
+    <string name="bos_challan_prefix_hint">4-Letter Delivery Challan Prefix</string>
+    <string name="bos_add_role">Add Role</string>
+    <string name="bos_edit_role">Edit Role</string>
+    <string name="bos_role_name_hint">Role Name</string>
+
+    <!-- Warehouse -->
+    <string name="bos_warehouse_title">Warehouse</string>
+    <string name="bos_tab_assign">Assign Delivery</string>
+    <string name="bos_tab_drivers">Drivers</string>
+    <string name="bos_tab_tasks">Tasks</string>
+    <string name="bos_active_segment_label">Target Segment</string>
+    <string name="bos_doc_challan_checkbox">Delivery Challan</string>
+    <string name="bos_doc_invoice_checkbox">Invoice</string>
+    <string name="bos_doc_challan_hint">Delivery Challan Number</string>
+    <string name="bos_doc_invoice_hint">Invoice Number</string>
+    <string name="bos_fulfillment_label">Fulfillment Method</string>
+    <string name="bos_fulfillment_driver">Driver</string>
+    <string name="bos_fulfillment_courier">Courier Partner</string>
+    <string name="bos_select_driver_hint">Select Driver</string>
+    <string name="bos_no_drivers_in_segment">No drivers in your segment yet. Create one in the Drivers tab.</string>
+    <string name="bos_courier_party_hint">Courier Party Name</string>
+    <string name="bos_awb_number_hint">AWB Number</string>
+    <string name="bos_assign_button">Assign Delivery</string>
+    <string name="bos_assign_success">Delivery task assigned</string>
+    <string name="bos_create_driver">Create Driver (Default Passcode 0000)</string>
+    <string name="bos_reset_passcode">Reset to 0000</string>
+    <string name="bos_passcode_reset_done">Passcode reset to 0000</string>
+
+    <!-- Driver -->
+    <string name="bos_driver_title">Driver Deliveries</string>
+    <string name="bos_driver_hint">Drag handle to reorder • Tap task for delivery actions</string>
+    <string name="bos_driver_empty">No deliveries assigned to you yet</string>
+    <string name="bos_action_upload_document">Upload Document</string>
+    <string name="bos_action_delivered_without_ack">Delivered w/o Ack</string>
+    <string name="bos_action_undelivered">Undelivered</string>
+    <string name="bos_task_note_hint">Optional note / reason</string>
+    <string name="bos_upload_attached">Document attached to delivery task</string>
+
+    <!-- Role Placeholder -->
+    <string name="bos_role_placeholder_msg">Dashboard for role "%1$s" (%2$s) is ready for the next module milestone.</string>
+</resources>

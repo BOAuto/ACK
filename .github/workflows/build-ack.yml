@@ -1,0 +1,68 @@
+name: Build BOS (Ack) APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-ack:
+    runs-on: ubuntu-latest
+
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Android SDK NDK 28.0.13004108
+        run: |
+          yes | ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --sdk_root=${ANDROID_HOME} "ndk;28.0.13004108"
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+
+      - name: Set up CMake 3.31.6
+        uses: jwlawson/actions-setup-cmake@0d6a7d60b009d01c9e7523be22153ff8f19460d3 # v2.2.0
+        with:
+          cmake-version: '3.31.6'
+
+      - name: Export ANDROID_* and CMake paths
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.0.13004108" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "NCNN_CMAKE=$(which cmake)" >> $GITHUB_ENV
+
+      - name: Build NCNN (arm64-v8a + armeabi-v7a)
+        env:
+          ABIS: "arm64-v8a armeabi-v7a"
+        run: |
+          chmod +x scripts/build_ncnn_android.sh
+          ./scripts/build_ncnn_android.sh
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Verify Formatting, Assets, and Unit Tests
+        run: |
+          ./gradlew --no-daemon spotlessCheck :app:verifyModelAssetSha256 :app:testAckDebugUnitTest :app:testUpstreamDebugUnitTest
+
+      - name: Build Testable BOS (Ack) Debug APK
+        run: |
+          ./gradlew --no-daemon :app:assembleAckDebug -PenableAbiSplits=false
+
+      - name: Upload BOS Debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: BOS-Ack-debug-apk
+          path: app/build/outputs/apk/ack/debug/*.apk

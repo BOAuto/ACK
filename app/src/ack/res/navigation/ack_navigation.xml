@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/ack_navigation"
+    app:startDestination="@id/ack_login">
+
+    <fragment
+        android:id="@+id/ack_login"
+        android:name="de.schliweb.makeacopy.ack.ui.login.BosLoginFragment"
+        android:label="@string/app_name"
+        tools:layout="@layout/fragment_bos_login" />
+
+    <fragment
+        android:id="@+id/ack_superuser"
+        android:name="de.schliweb.makeacopy.ack.ui.superuser.SuperUserFragment"
+        android:label="@string/bos_superuser_title"
+        tools:layout="@layout/fragment_superuser" />
+
+    <fragment
+        android:id="@+id/ack_warehouse"
+        android:name="de.schliweb.makeacopy.ack.ui.warehouse.WarehouseFragment"
+        android:label="@string/bos_warehouse_title"
+        tools:layout="@layout/fragment_warehouse" />
+
+    <fragment
+        android:id="@+id/ack_driver"
+        android:name="de.schliweb.makeacopy.ack.ui.driver.DriverFragment"
+        android:label="@string/bos_driver_title"
+        tools:layout="@layout/fragment_driver" />
+
+    <fragment
+        android:id="@+id/ack_role_placeholder"
+        android:name="de.schliweb.makeacopy.ack.ui.common.RolePlaceholderFragment"
+        android:label="@string/app_name"
+        tools:layout="@layout/fragment_role_placeholder" />
+
+    <include app:graph="@navigation/mobile_navigation" />
+</navigation>
