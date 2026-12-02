@@ -1,0 +1,40 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Native build output (NCNN, scripts/build_ncnn_android.sh)
+/app/src/main/jniLibs/
+/build-android/
+
+.idea/
+*.iml
+/langpack-latin-best/build/
+/server/build/
+/venv/
+/training/runs/
+/training/data/
+# Same locations as symlinks (a trailing slash only matches real directories)
+/training/data
+/training/runs
+/training/runs2
+/training/labels/
+/training/dataset/
+__pycache__/
+*.pyc
+
+
+# Signing keys (CI decodes them to app/keystore.jks and langpack-latin-best/keystore.jks)
+*.jks
+*.keystore

@@ -1,0 +1,512 @@
+<resources>
+    <string name="app_name">MakeACopy</string>
+
+    <string name="tip_text_mode_editing">Textläge: Radbrytningar och skiljetecken normaliseras för närvarande till
+        mellanslag. Om färre ord anges än vad som har identifierats förblir de återstående OCR-orden oförändrade.
+        Ändringar tillämpas efter en kort paus.
+    </string>
+
+    <!-- New menu items for document scanner -->
+    <string name="title_camera">Kamera</string>
+    <string name="title_crop">Beskär</string>
+    <string name="title_ocr">OCR</string>
+    <string name="title_export">Exportera</string>
+
+    <!-- Button labels -->
+    <string name="btn_scan">Skanna</string>
+    <string name="btn_crop">Beskär</string>
+    <string name="btn_process">Bearbeta</string>
+    <string name="btn_share">Dela</string>
+    <string name="btn_share_text">Dela text</string>
+    <string name="next">Nästa</string>
+    <string name="back">Tillbaka</string>
+
+    <!-- Messages -->
+    <string name="msg_camera_permission_required">Kamerabehörighet krävs för att skanna dokument</string>
+    <string name="confirm">Bekräfta</string>
+    <string name="camera_ready_tap_the_button_to_scan_a_document">Kameran är klar. Tryck på knappen för att skanna ett
+        dokument.
+    </string>
+    <string name="captured_image">Fångad bild</string>
+    <string name="image_to_crop">Bild att beskära</string>
+    <string name="cropped_image">Beskuren bild</string>
+    <string name="document_preview">Förhandsgranskning av dokument</string>
+    <string name="include_ocr_text">Exportera OCR som separat TXT</string>
+    <string name="ocr_results_will_appear_here">OCR-resultaten visas här</string>
+    <string name="ocr_no_text_detected">Ingen text upptäcktes</string>
+    <string name="adjust_the_trapezoid_corners_to_select_the_area_to_crop_then_tap_the_crop_button">Justera
+        trapetskanten för att välja området att beskära och tryck sedan på Beskär.
+    </string>
+    <string name="no_document_ready_process_ocr_first">Inget dokument redo. Kör OCR först.</string>
+    <string name="document_ready_for_export">Dokument redo för export</string>
+    <string name="processing_image">Bearbetar bild…</string>
+    <string name="no_image_processed_crop_an_image_first">Ingen bild bearbetad. Beskär en bild först.</string>
+    <string name="ocr_processing_complete_tap_the_button_to_proceed_to_export">OCR-bearbetning klar. Tryck på knappen
+        för att fortsätta till export.
+    </string>
+
+    <string name="ocr_found_rotation">Upptäckt rotation: %1$d°</string>
+    <string name="ocr_score">OCR-poäng: %1$d%%</string>
+    <string name="ocr_found_rotation_with_score">Upptäckt rotation: %1$d° — OCR-poäng: %2$d%%</string>
+
+    <!-- Extra förklaring som läggs till i dialogen ”Förklara igenkänningslägen” -->
+
+    <string name="initializing_camera">Initierar kamera…</string>
+    <string name="resetting_camera">Återställer kamera…</string>
+    <string name="error_initializing_camera">Fel vid initiering av kamera: %1$s</string>
+    <string name="error_camera_provider_null">Misslyckades med att initiera kamera – leverantören är null</string>
+    <string name="error_camera_not_initialized">Kameran är inte initierad. Försök igen.</string>
+    <string name="error_image_capture_failed">Bildtagning misslyckades: %1$s</string>
+    <string name="error_displaying_image">Fel vid visning av bild: %1$s</string>
+    <string name="error_resetting_camera">Fel vid återställning av kamera: %1$s</string>
+    <string name="error_toggling_flashlight">Fel vid växling av ficklampa: %1$s</string>
+    <string name="error_camera_preview_failed">Kameraförhandsvisning kunde inte startas. Försök igen.</string>
+    <string name="app_language_label">Appspråk</string>
+    <string name="menu_help">Hjälp</string>
+    <string name="menu_privacy_policy">Integritetspolicy</string>
+    <string name="menu_licenses">Licenser för öppen källkod</string>
+    <string name="app_language_system_default">Systemstandard</string>
+
+    <string name="share_logs">Dela loggar</string>
+    <string name="share_logs_subject">MakeACopy diagnostikloggar</string>
+    <string name="share_logs_chooser_title">Dela loggar via…</string>
+    <string name="share_logs_error">Kunde inte förbereda loggar: %1$s</string>
+
+    <!-- Export options -->
+    <string name="convert_to_grayscale">Gråskala</string>
+    <string name="export_format_label">Exportformat</string>
+
+    <!-- Flashlight options -->
+    <string name="toggle_flashlight">Växla ficklampa</string>
+    <string name="flashlight_on">Ficklampa på</string>
+    <string name="flashlight_off">Ficklampa av</string>
+    <string name="flashlight_not_available">Ficklampa inte tillgänglig på den här enheten</string>
+    <string name="low_light_detected">Svagt ljus upptäckt. Vill du slå på ficklampan?</string>
+    <string name="options_section_scan">Skanning</string>
+    <string name="options_section_camera">Kamera</string>
+    <string name="options_section_app">App</string>
+    <string name="options_section_library">Bibliotek</string>
+    <string name="options_group_expanded">Utfälld</string>
+    <string name="options_group_collapsed">Hopfälld</string>
+    <string name="options_group_expand">Fäll ut</string>
+    <string name="options_group_collapse">Fäll ihop</string>
+    <string name="low_light_prompt_option">Fråga om ficklampa vid svagt ljus</string>
+    <string name="low_light_dont_ask_again">Fråga inte igen</string>
+
+    <!-- Exposure compensation -->
+    <string name="exposure_compensation_label">EV %1$s</string>
+    <string name="exposure_compensation_cd">Reglage för exponeringskompensation</string>
+    <string name="exposure_compensation_option">Exponeringskompensation</string>
+    <string name="manual_focus_auto">AF</string>
+    <string name="manual_focus_label">MF %1$d%%</string>
+    <string name="manual_focus_cd">Reglage för manuell fokus</string>
+    <string name="manual_focus_af_button_cd">Växla till autofokus</string>
+    <string name="autofocus_enabled">Autofokus aktiverat</string>
+    <string name="manual_focus_locked">Manuell fokus låst</string>
+    <string name="manual_focus_option">Manuell fokus</string>
+    <string name="focus_quality_option">Indikator för fokuskvalitet</string>
+    <string name="tap_to_focus_started">Fokuserar…</string>
+    <string name="tap_to_focus_done">Fokus justerad</string>
+    <string name="tap_to_focus_not_locked">Fokus kunde inte låsas här</string>
+    <string name="tap_to_focus_not_supported">Tryckfokus stöds inte här</string>
+    <string name="tap_to_focus_failed">Kunde inte fokusera här</string>
+    <string name="focus_quality_low">Fokuskvalitet: låg</string>
+    <string name="focus_quality_good">Fokuskvalitet: god</string>
+    <string name="focus_quality_excellent">Fokuskvalitet: utmärkt</string>
+    <string name="camera_zoom_title">Zoom / objektiv</string>
+    <string name="camera_zoom_cd">Välj zoom eller objektiv</string>
+    <string name="camera_zoom_ratio">%1$s×</string>
+    <string name="camera_zoom_not_available">Zoom är inte tillgänglig på den här enheten</string>
+
+    <!-- JPEG mode labels -->
+
+    <string name="pdf_bw_mode_robust">Svartvitt</string>
+    <string name="skip_ocr_export_only">Hoppa över OCR (endast export)</string>
+    <string name="ocr_in_background">OCR i bakgrunden (kontrollera texten på exportskärmen)</string>
+    <string name="skip_cropping">Hoppa över beskärning</string>
+    <string name="skip_edge_detection">Hoppa över kantdetektering</string>
+    <string name="preview_corner_detection">Förhandsvisning av hörndetektering</string>
+    <string name="btn_pick_image">Ladda</string>
+    <string name="pick_image_cd">Ladda befintlig bild</string>
+    <!-- Multipage Export -->
+    <string name="add_another_page">Pridať stránku</string>
+
+    <string name="clear_all_pages">Rensa alla</string>
+    <string name="remove_this_page">Ta bort denna sida</string>
+    <string name="multipage_not_implemented">Flersidig export är ännu inte implementerad</string>
+
+    <!-- Reorder controls -->
+    <string name="move_page_left">Flytta sidan åt vänster</string>
+    <string name="move_page_right">Flytta sidan åt höger</string>
+
+    <!-- Back confirmation -->
+    <string name="confirm_clear_multipage_title">Radera sidor?</string>
+    <string name="confirm_clear_multipage_message">Flera sidor har lagts till. Vill du radera alla och gå tillbaka?
+    </string>
+    <string name="cancel">Avbryt</string>
+
+    <!-- Clear all confirmation -->
+    <string name="confirm_clear_pages_title">Rensa alla sidor?</string>
+    <string name="confirm_clear_pages_message">Vill du ta bort alla sidor från filmremsan?</string>
+
+    <!-- Registry Picker -->
+    <string name="picker_title_completed_scans">Välj från slutförda skanningar</string>
+    <string name="picker_empty">Inga slutförda skanningar hittades</string>
+    <!-- Library default collection -->
+    <string name="collection_completed_scans">Slutförda skanningar</string>
+    <string name="done">Nästa</string>
+    <string name="thumbnail">Miniatyr</string>
+    <string name="delete">Radera</string>
+
+    <!-- Picker bulk actions -->
+    <string name="select_all">Markera alla</string>
+    <string name="deselect_all">Avmarkera alla</string>
+
+    <string name="added_pages_from_registry">Lade till %1$d sida/or från registret</string>
+
+    <!-- Add page options -->    <!-- Picker states -->
+    <string name="missing_file">Saknad fil</string>
+
+    <!-- Inline OCR -->
+    <string name="ocr_processing_started">Kör OCR…</string>
+    <string name="ocr_processing_finished">OCR tillagd för denna sida</string>
+    <string name="ocr_processing_failed">Inbäddad OCR misslyckades</string>
+
+    <!-- Registry Picker: context action -->
+    <string name="remove_from_registry_title">Ta bort från register</string>
+    <string name="remove_from_registry_message">Vill du radera denna post och dess tillhörande filer?</string>
+    <string name="remove">Ta bort</string>
+    <string name="removed_from_registry_toast">Post borttagen</string>
+
+    <!-- PDF quality presets -->
+    <string name="pdf_preset_high">Hög (300 dpi, q85)</string>
+    <string name="pdf_preset_standard">Standard (200 dpi, q72)</string>
+    <string name="pdf_preset_small">Liten (150 dpi, q62)</string>
+    <string name="pdf_preset_very_small">Mycket liten (110 dpi, q52)</string>
+    <string name="btn_options">Alternativ</string>
+    <string name="btn_save">Spara</string>
+    <string name="btn_new">Ny skanning</string>
+
+    <string name="btn_review">Granska</string>
+    <string name="edit_word_title">Redigera ord</string>
+    <string name="cm_edit">Redigera…</string>
+    <string name="cm_merge_next">Slå ihop med nästa</string>
+    <string name="cm_split">Dela</string>
+    <string name="cm_delete">Ta bort</string>
+    <string name="cm_case">Versaler/gemener</string>
+    <string name="cm_lang">Språk…</string>
+    <string name="case_upper">VERSALER</string>
+    <string name="case_lower">gemener</string>
+    <string name="case_title">Inledande versaler</string>
+    <string name="dialog_language_title">Ange språkkod</string>
+    <!-- Rotation -->
+    <string name="rotate_left_cd">Rotera sidan 90 grader moturs</string>
+    <string name="rotate_right_cd">Rotera sidan 90 grader medurs</string>
+
+    <!-- OCR models management -->
+
+
+    <!-- OCR models hint -->
+
+    <!-- OCR igenkänningslägen – förklaring -->
+
+    <!-- OCR igenkänningslägen – val -->
+    <string name="opt_paddle_best_ocr">Bästa Paddle OCR-kvalitet (långsammare)</string>
+    <string name="opt_multi_column_ocr">Flerspaltslayout (tidningar, magasin)</string>
+
+    <!-- Labels -->
+    <string name="label_language">Språk</string>
+
+    <!-- OCR Review: Status chips formatting -->
+    <string name="words_count_suffix_format">%1$d O</string>
+    <string name="low_percent_format">Låg %1$d%%</string>
+    <string name="low_placeholder">Låg —</string>
+    <!-- Initial placeholders for status chips -->
+    <string name="words_count_initial">0 O</string>
+    <string name="lang_placeholder">—</string>
+
+    <!-- Accessibility content descriptions -->
+    <string name="cd_close">Stäng</string>
+    <string name="cd_zoom_chip_open_menu">Öppna zoommeny</string>
+    <string name="cd_minimap">Dokumentöversikt, tryck för att hoppa
+    </string>    <!-- A11y content descriptions for menu items -->    <!-- Inline edit bottom sheet validation -->
+    <string name="error_empty_input">Ange ett värde</string>
+
+    <!-- Collections / Library (feature-flagged) -->
+    <string name="new_collection_title">Ny samling</string>
+    <string name="collection_name_hint">Samlingsnamn</string>
+    <string name="create">Skapa</string>
+    <string name="collection_not_empty">Samlingen är inte tom</string>
+    <string name="collection_items_count">%1$d objekt</string>
+    <string name="deleted">Raderad</string>
+    <string name="open_collections">Samlingar</string>
+    <string name="index_existing_scans">Indexera befintliga skanningar</string>
+    <string name="rename">Byt namn</string>
+    <string name="ok">OK</string>
+    <string name="no_scans_yet">Inga skanningar ännu</string>
+    <string name="rename_collection_title">Byt namn på samling</string>
+    <string name="action_add_to_collection">Lägg till i samling…</string>
+    <string name="place_in_collection_title">Lägg till i samling</string>
+    <string name="create_new_collection">Skapa ny samling…</string>
+    <string name="scan_added_to_collection">Skanning tillagd i ”%1$s”</string>
+
+    <!-- Export: Library actions dialog -->
+    <string name="library_actions">Biblioteksåtgärder</string>    <!-- Library list: collections membership -->
+    <string name="in_collections_prefix">I: %1$s</string>
+    <!-- Delete confirmation (ScanDetails) -->
+    <string name="delete_warning_irreversible">Filen kommer att tas bort från enheten. Denna åtgärd kan inte ångras.
+    </string>
+
+    <!-- ExportFragment toasts -->
+    <string name="no_document_to_export">Inget dokument att exportera</string>
+    <string name="failed_to_export_document">Kunde inte exportera dokumentet</string>
+    <string name="error_during_export_with_reason">Fel vid export: %1$s</string>
+    <string name="document_exported">Dokument %1$s har exporterats</string>
+    <string name="document_multipage_exported">Dokument (flera sidor) %1$s har exporterats</string>
+    <string name="no_target_selected">Ingen målplats vald</string>
+    <string name="image_exported">Bild %1$s har exporterats</string>
+    <string name="failed_to_export_image">Kunde inte exportera bilden</string>
+    <string name="error_during_jpeg_export_with_reason">Fel vid JPEG-export: %1$s</string>
+    <string name="zip_exported">ZIP %1$s har exporterats</string>
+    <string name="failed_to_export_zip">Kunde inte exportera ZIP</string>
+    <string name="error_during_zip_export_with_reason">Fel vid ZIP-export: %1$s</string>
+    <string name="ocr_text_exported_as_txt">OCR-text exporterad som TXT</string>
+    <string name="error_exporting_ocr_text_with_reason">Fel vid export av OCR-text: %1$s</string>
+    <string name="no_document_to_share_export_first">Inget dokument att dela. Exportera ett dokument först.</string>
+    <string name="error_sharing_document_with_reason">Fel vid delning av dokument: %1$s</string>
+    <string name="feature_scan_library_disabled">Funktionen för skanningsbibliotek är inaktiverad</string>
+    <string name="navigation_failed">Navigering misslyckades</string>
+
+    <!-- ScanDetailsFragment toasts -->
+    <string name="missing_scan_id">Saknat skannings-ID</string>
+    <string name="picker_failed">Val misslyckades</string>
+    <string name="share_failed">Delning misslyckades</string>
+    <string name="no_app_found_to_open_file">Ingen app hittades för att öppna denna fil</string>
+
+    <!-- ScansLibraryFragment toasts/dialogs -->
+    <string name="remove_from_collection_question">Ta bort från denna samling?</string>
+    <string name="removed_from_collection">Borttagen från samling</string>
+    <string name="indexed_new_items">Indexerade %1$d nya objekt</string>
+    <string name="nothing_new_to_index">Inget nytt att indexera</string>
+
+    <!-- ScansLibraryFragment: flerval för radering -->
+    <string name="select_scans">Välj skanningar</string>
+    <string name="exit_selection">Avsluta markeringsläge</string>
+    <string name="selected_count">%1$d markerade</string>
+    <string name="delete_selected">Radera (%1$d)</string>
+    <plurals name="delete_selected_warning">
+        <item quantity="one">%1$d fil kommer att tas bort från enheten. Denna åtgärd kan inte ångras.</item>
+        <item quantity="other">%1$d filer kommer att tas bort från enheten. Denna åtgärd kan inte ångras.</item>
+    </plurals>
+
+    <!-- Accessibility guidance phrases -->
+    <string name="a11y_hint_ok">Dokumentet är justerat</string>
+    <string name="a11y_hint_move_left">Flytta åt vänster</string>
+    <string name="a11y_hint_move_right">Flytta åt höger</string>
+    <string name="a11y_hint_move_up">Flytta uppåt</string>
+    <string name="a11y_hint_move_down">Flytta nedåt</string>
+    <string name="a11y_hint_move_closer">Närmare ytan</string>
+    <string name="a11y_hint_move_back">Längre bort från ytan</string>
+    <string name="a11y_hint_too_far">Kom närmare. Dokumentet är för långt bort.</string>
+    <string name="a11y_hint_tilt_left">Luta åt vänster</string>
+    <string name="a11y_hint_tilt_right">Luta åt höger</string>
+    <string name="a11y_hint_tilt_forward">Luta framåt</string>
+    <string name="a11y_hint_tilt_back">Luta bakåt</string>
+    <string name="a11y_hold_still">Håll stilla</string>
+
+    <!-- Accessibility Mode -->
+    <string name="a11y_doc_ready">Dokument upptäckt — klart att fångas.</string>
+    <string name="a11y_no_document_detected">Inget dokument upptäcktes.</string>
+    <string name="a11y_orientation_portrait_tip">Detta ser ut som porträttläge. Att hålla telefonen i porträttläge
+        fungerar vanligtvis bäst för höga sidor.
+    </string>
+    <string name="a11y_orientation_landscape_tip">Detta ser ut som landskapsläge. Prova att hålla telefonen i
+        landskapsläge för breda sidor.
+    </string>
+    <string name="a11y_crop_summary_detected">Analys av den fångade bilden: dokument upptäckt.</string>
+    <string name="a11y_crop_summary_no_doc">Analys av den fångade bilden: inget dokument upptäcktes.</string>
+    <string name="accessibility_mode_label">Tillgänglighetsläge</string>
+    <string name="protect_screen_content_option">Dölj skanningar från skärmbilder och senaste appar</string>
+    <string name="a11y_camera_ready">Kameran är redo. Dubbeltryck på Skanna för att ta bilden.</string>
+    <string name="a11y_low_light_toggle_flash">Svagt ljus upptäckt. Dubbeltryck på Blixt för att aktivera.</string>
+    <string name="a11y_capture_failed">Fångning misslyckades.</string>
+    <string name="a11y_volume_shutter_hint">Tips: I tillgänglighetsläget kan du ta bilden med volymknapparna.</string>
+    <string name="a11y_capture_success">Bild tagen.
+    </string>    <!-- Tillgänglighet: beskrivning av listelement och meddelanden -->
+    <string name="page_n_of_m">Sida %1$d av %2$d</string>
+    <string name="pages_count_announcement">Sidor: %1$d</string>
+    <string name="export_started">Export startad</string>
+    <string name="page_removed">Sida borttagen</string>
+    <string name="page_moved_to_position">Flyttad till position %1$d</string>
+
+    <!-- Options: OCR auto-rotate toggle -->
+    <string name="opt_ocr_auto_rotate_apply_export">OCR automatisk rotation (använd även vid export)</string>
+    <!-- Options: OCR post-processing toggle -->
+    <!-- Options: Experimental directional mapping fallback -->
+    <!-- Developer / Debug options -->
+    <!-- Library / Collections -->    <!-- PDF Import -->
+    <string name="error_unknown_file_type">Okänd filtyp</string>
+    <string name="error_unsupported_file_type">Den här filtypen stöds inte</string>
+    <string name="error_cannot_open_pdf">Kunde inte öppna PDF</string>
+    <string name="error_pdf_empty">PDF-filen innehåller inga sidor</string>
+    <string name="error_pdf_import_failed">PDF-importen misslyckades</string>
+    <string name="error_pdf_page_render_failed">Kunde inte rendera sidan</string>
+    <string name="pdf_select_page">Välj sida</string>
+    <string name="pdf_page_number">Sida %1$d</string>
+    <!-- Multi-page PDF import (Session 1) -->
+    <string name="pdf_select_pages">Välj sidor</string>
+    <string name="pdf_select_all">Välj alla</string>
+    <string name="pdf_import_pages">Importera (%1$d)</string>
+    <string name="pdf_import_one_page">Importera (1)</string>
+    <string name="pdf_import_zero_pages">Importera</string>
+    <string name="pdf_importing_title">Importerar PDF</string>
+    <string name="pdf_importing_progress">Sida %1$d av %2$d</string>
+    <string name="pdf_import_summary_failed">%1$d sidor importerade, %2$d misslyckades</string>
+    <string name="pdf_import_cancelled">Import avbruten</string>
+    <string name="pdf_import_nothing_imported">Inga sidor kunde importeras</string>
+    <string name="error_insufficient_storage">Inte tillräckligt med ledigt lagringsutrymme för att importera dessa sidor</string>
+    <!-- Batch OCR (multi-page documents) -->
+    <string name="ocr_batch_title">OCR</string>
+    <string name="ocr_batch_option_current">Aktuell sida</string>
+    <string name="ocr_batch_option_selected">Valda sidor…</string>
+    <string name="ocr_batch_option_all">Alla sidor</string>
+    <string name="ocr_batch_option_language">OCR-språk (%1$s)…</string>
+    <string name="ocr_batch_option_review">Granska text…</string>
+    <string name="ocr_review_no_text">Den här sidan har ingen OCR-text att granska</string>
+    <string name="ocr_review_save_failed">Den granskade texten kunde inte sparas</string>
+    <string name="ocr_batch_select_pages">Välj sidor för OCR</string>
+    <string name="ocr_batch_running_title">Kör OCR</string>
+    <string name="ocr_batch_already_running">OCR körs redan</string>
+    <string name="ocr_batch_nothing_to_do">Alla sidor har redan OCR</string>
+    <string name="ocr_batch_finished_title">OCR slutförd</string>
+    <string name="ocr_batch_summary">%1$d lyckades, %2$d misslyckades</string>
+    <string name="ocr_batch_summary_skipped">%1$d överhoppade</string>
+    <string name="ocr_batch_retry_failed">Försök igen med misslyckade</string>
+    <string name="ocr_batch_cancelled">OCR avbruten</string>
+
+    <!-- Multi-language OCR selection -->
+    <string name="select_ocr_languages">Välj OCR-språk</string>
+    <!-- OCR Review: Discard changes dialog -->
+    <string name="title_discard_changes">Kasta ändringar?</string>
+    <string name="msg_discard_changes">Du har osparade ändringar. Vill du kasta dem?</string>
+    <string name="btn_discard">Kasta</string>
+
+    <string name="btn_reocr">Kör OCR igen</string>
+    <string name="reocr_processing">Kör OCR igen…</string>
+    <string name="reocr_success">Ordet uppdaterades: %1$s</string>
+    <string name="reocr_failed">OCR misslyckades</string>
+    <string name="reocr_no_language">Välj först ett språk</string>
+
+    <!-- Zoom popover -->
+    <string name="zoom_100">100 %</string>
+    <string name="zoom_200">200 %</string>
+    <string name="zoom_300">300 %</string>
+    <string name="zoom_400">400 %</string>
+    <string name="zoom_fit">Anpassa</string>
+
+    <!-- Segmented control labels -->
+    <string name="label_layout">Layout</string>
+    <string name="label_text">Text</string>
+    <string name="label_document">Dokument</string>
+
+    <!-- Page format selection (PDF export) -->
+    <string name="page_format_label">Sidstorlek</string>
+    <string name="dpi_settings_label">DPI-inställningar</string>
+    <string name="page_format_fit">Anpassa till bild (rekommenderat)</string>
+    <string name="page_format_a4">A4</string>
+    <string name="page_format_letter">US Letter</string>
+    <string name="page_format_legal">Legal</string>
+
+    <string name="restore_access">Återställ åtkomst</string>
+    <string name="status">Status</string>
+    <string name="ocr_text_editor_hint">Redigera OCR-text</string>
+
+    <!-- Scan cleanup settings -->
+    <string name="scan_cleanup_settings">Inställningar för rensning av slutförda skanningar</string>
+    <string name="cleanup_policy">Rensningspolicy</string>
+    <string name="cleanup_policy_none">Ingen (behåll alla)</string>
+    <string name="cleanup_policy_max_age">Efter ålder</string>
+    <string name="cleanup_policy_max_count">Efter antal</string>
+    <string name="cleanup_policy_max_storage">Efter lagringsutrymme</string>
+    <string name="cleanup_policy_combined">Kombinerad</string>
+    <string name="cleanup_max_age_days">Maximal ålder (dagar)</string>
+    <string name="cleanup_max_count">Maximalt antal</string>
+    <string name="cleanup_max_storage_mb">Maximalt lagringsutrymme (MB)</string>
+    <string name="inbox_mode">Inbox-läge</string>
+    <string name="inbox_mode_enable">Aktivera standardexportmapp</string>
+    <string name="inbox_select_folder">Välj mapp</string>
+    <string name="inbox_folder_set">Inbox-mapp: %1$s</string>
+    <string name="inbox_folder_none">Ingen mapp vald</string>
+    <string name="inbox_saved">✓ Sparat i Inbox</string>
+    <string name="inbox_permission_lost">Åtkomst till Inbox-mapp förlorad. Välj en ny mapp.</string>
+    <string name="inbox_no_folder_selected">Välj en Inbox-mapp först.</string>
+    <string name="inbox_clear">Rensa Inbox-mapp</string>
+    <string name="inbox_filename_format">Filnamnsformat</string>
+    <string name="inbox_auto_new_scan">Starta ny skanning automatiskt efter export</string>
+    <string name="inbox_filename_date_scan">Datum + Scan (2026-03-04_scan)</string>
+    <string name="inbox_filename_date_time_scan">Datum + tid + Scan (2026-03-04_143022_scan)</string>
+    <string name="inbox_filename_date_only">Endast datum (2026-03-04)</string>
+    <string name="pdf_bw_mode_none">Färg</string>
+    <!-- Translations added for missing strings -->
+    <string name="confirm_remove_page_title">Ta bort sida?</string>
+    <string name="confirm_remove_page_message">Vill du ta bort den här sidan från filmremsan?</string>
+    <string name="crop_aspect_label">Bildförhållande</string>
+    <string name="crop_aspect_auto">Auto (rekommenderas)</string>
+    <string name="crop_aspect_original">Behåll original (ingen korrigering)</string>
+    <string name="crop_aspect_a3">A3</string>
+    <string name="crop_aspect_a4">A4</string>
+    <string name="crop_aspect_a5">A5</string>
+    <string name="crop_aspect_letter">US Letter</string>
+    <string name="crop_aspect_legal">Legal</string>
+    <string name="crop_aspect_custom">Anpassat…</string>
+    <string name="crop_aspect_custom_with_ratio">Anpassat (%1$s : %2$s)</string>
+    <string name="crop_aspect_custom_dialog_title">Anpassat bildförhållande</string>
+    <string name="crop_aspect_custom_width_hint">Bredd</string>
+    <string name="crop_aspect_custom_height_hint">Höjd</string>
+    <string name="crop_aspect_custom_invalid">Ange positiva tal mellan 1:1 och 1:20.</string>
+    <string name="crop_hint_corner_off_image">Hörn utanför bilden — utdata kan ha svarta kanter</string>
+    <string name="crop_edge_dragged">Kant vald. Dra för att flytta kanten.</string>
+    <!-- FR #72: Re-Edit shape from export preview -->
+    <string name="btn_edit_crop">Justera beskärning</string>
+    <string name="edit_crop_original_unavailable">Originalbilden är inte längre tillgänglig — det går inte att redigera beskärningen igen.</string>
+    <!-- FR #72 companion: Snap-to-Right-Angle -->
+    <string name="crop_snap_engaged">Kanten justerades till rät vinkel</string>
+    <string name="crop_snap_toggle_cd">Växla infästning till rät vinkel</string>
+    <string name="crop_snap_toggle_on">Infästning till rät vinkel på</string>
+    <string name="crop_snap_toggle_off">Infästning till rät vinkel av</string>
+    <!-- Issue #91: Manual dewarping of curved book pages (curved crop edges) -->
+    <string name="crop_curved_mode">Böjda kanter</string>
+    <string name="crop_curved_mode_cd">Växla böjda kanter för boksidor</string>
+    <string name="crop_curved_mode_on">Böjda kanter på</string>
+    <string name="crop_curved_mode_off">Böjda kanter av</string>
+    <string name="crop_depth_slider_cd">Justera perspektivdjup</string>
+    <string name="crop_hint_drag_edge_top">Dra för att flytta den övre kanten</string>
+    <string name="crop_hint_drag_edge_right">Dra för att flytta den högra kanten</string>
+    <string name="crop_hint_drag_edge_bottom">Dra för att flytta den nedre kanten</string>
+    <string name="crop_hint_drag_edge_left">Dra för att flytta den vänstra kanten</string>
+    <string name="crop_hint_drag_edge_generic">Dra kanterna för att justera dokumentmarkeringen</string>
+    <string name="crop_hint_drag_corner_top_left">Dra för att justera övre vänstra hörnet</string>
+    <string name="crop_hint_drag_corner_top_right">Dra för att justera övre högra hörnet</string>
+    <string name="crop_hint_drag_corner_bottom_right">Dra för att justera nedre högra hörnet</string>
+    <string name="crop_hint_drag_corner_bottom_left">Dra för att justera nedre vänstra hörnet</string>
+    <string name="crop_hint_drag_corner_generic">Dra hörnen för att justera dokumentmarkeringen</string>
+    <string name="crop_hint_drag_curve_top">Dra för att forma den övre kurvan</string>
+    <string name="crop_hint_drag_curve_bottom">Dra för att forma den nedre kurvan</string>
+    <!-- Document cleanup -->
+    <string name="document_cleanup_title">Dokumentrensning</string>
+    <string name="document_cleanup_original">Original</string>
+    <string name="document_cleanup_enhanced">Förbättrad</string>
+    <string name="workflow_step_description">Steg %1$d av %2$d: %3$s</string>
+    <string name="search_scans">Sök skanningar</string>
+    <!-- Session 3: persistent document sessions / resume -->
+    <string name="resume_document_title">Ofullständigt dokument hittades</string>
+    <string name="resume_document_message">Du har ett ofullständigt dokument med %1$d sidor. Vill du fortsätta med det?</string>
+    <string name="resume_document_resume">Fortsätt</string>
+    <string name="resume_document_start_new">Starta nytt</string>
+    <string name="share_into_open_title">Delad fil</string>
+    <string name="share_into_open_message">Ett dokument med %1$d sida/sidor är öppet. Vill du lägga till den delade filen eller börja ett nytt dokument?</string>
+    <string name="share_add_page">Lägg till i dokument</string>
+    <string name="share_new_document">Nytt dokument</string>
+    <string name="share_discard_page_message">Den aktuella sidan är inte klar än. Vill du öppna den delade filen ändå? Den aktuella sidan förkastas.</string>
+    <string name="share_open_anyway">Öppna</string>
+</resources>

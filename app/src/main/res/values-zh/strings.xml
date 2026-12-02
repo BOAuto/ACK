@@ -1,0 +1,497 @@
+<resources>
+    <string name="app_name">MakeACopy</string>
+
+    <string name="tip_text_mode_editing">文字模式：目前换行符和标点符号会被规范化为空格。如果输入的词比识别出的少，剩余的
+        OCR 词将保持不变。更改会在短暂的停顿后生效。
+    </string>
+
+    <!-- New menu items for document scanner -->
+    <string name="title_camera">相机</string>
+    <string name="title_crop">裁剪</string>
+    <string name="title_ocr">文字识别</string>
+    <string name="title_export">导出</string>
+
+    <!-- Button labels -->
+    <string name="btn_scan">扫描</string>
+    <string name="btn_crop">裁剪</string>
+    <string name="btn_process">处理</string>
+    <string name="btn_share">分享</string>
+    <string name="btn_share_text">分享文本</string>
+    <string name="next">下一步</string>
+    <string name="back">返回</string>
+
+    <!-- Messages -->
+    <string name="msg_camera_permission_required">需要相机权限才能扫描文档</string>
+    <string name="confirm">确认</string>
+    <string name="camera_ready_tap_the_button_to_scan_a_document">相机已就绪。点按按钮以扫描文档。</string>
+    <string name="captured_image">已拍摄的图像</string>
+    <string name="image_to_crop">待裁剪的图像</string>
+    <string name="cropped_image">已裁剪的图像</string>
+    <string name="document_preview">文档预览</string>
+    <string name="include_ocr_text">将 OCR 导出为单独的 TXT 文件</string>
+    <string name="ocr_results_will_appear_here">识别结果将在此显示</string>
+    <string name="ocr_no_text_detected">未检测到文本</string>
+    <string name="adjust_the_trapezoid_corners_to_select_the_area_to_crop_then_tap_the_crop_button">
+        调整四边形的角点以选择裁剪区域，然后点按“裁剪”。
+    </string>
+    <string name="no_document_ready_process_ocr_first">尚无可导出的文档。请先进行 OCR 处理。</string>
+    <string name="document_ready_for_export">文档可供导出</string>
+    <string name="processing_image">正在处理图像…</string>
+    <string name="no_image_processed_crop_an_image_first">尚未处理图像。请先裁剪图像。</string>
+    <string name="ocr_processing_complete_tap_the_button_to_proceed_to_export">OCR 处理完成。点按按钮进入导出。</string>
+
+    <string name="ocr_found_rotation">检测到旋转：%1$d°</string>
+    <string name="ocr_score">OCR 评分：%1$d%%</string>
+    <string name="ocr_found_rotation_with_score">检测到旋转：%1$d° — OCR 评分：%2$d%%</string>
+
+    <!-- 在“解释识别模式”对话框中附加的额外说明 -->
+
+    <string name="initializing_camera">正在初始化相机…</string>
+    <string name="resetting_camera">正在重置相机…</string>
+    <string name="error_initializing_camera">初始化相机出错：%1$s</string>
+    <string name="error_camera_provider_null">无法初始化相机——提供程序为空</string>
+    <string name="error_camera_not_initialized">相机未初始化。请重试。</string>
+    <string name="error_image_capture_failed">拍照失败：%1$s</string>
+    <string name="error_displaying_image">显示图像出错：%1$s</string>
+    <string name="error_resetting_camera">重置相机出错：%1$s</string>
+    <string name="error_toggling_flashlight">切换闪光灯出错：%1$s</string>
+    <string name="error_camera_preview_failed">无法启动相机预览。请重试。</string>
+    <string name="app_language_label">应用语言</string>
+    <string name="menu_help">帮助</string>
+    <string name="menu_privacy_policy">隐私政策</string>
+    <string name="menu_licenses">开源许可</string>
+    <string name="app_language_system_default">跟随系统</string>
+
+    <string name="share_logs">共享日志</string>
+    <string name="share_logs_subject">MakeACopy 诊断日志</string>
+    <string name="share_logs_chooser_title">通过以下方式共享日志…</string>
+    <string name="share_logs_error">无法准备日志：%1$s</string>
+
+    <!-- Export options -->
+    <string name="convert_to_grayscale">灰度</string>
+    <string name="export_format_label">导出格式</string>
+
+    <!-- Flashlight options -->
+    <string name="toggle_flashlight">切换闪光灯</string>
+    <string name="flashlight_on">闪光灯已打开</string>
+    <string name="flashlight_off">闪光灯已关闭</string>
+    <string name="flashlight_not_available">此设备不支持闪光灯</string>
+    <string name="low_light_detected">检测到光线较暗。要打开闪光灯吗？</string>
+    <string name="options_section_scan">扫描</string>
+    <string name="options_section_camera">相机</string>
+    <string name="options_section_app">应用</string>
+    <string name="options_section_library">文库</string>
+    <string name="options_group_expanded">已展开</string>
+    <string name="options_group_collapsed">已收起</string>
+    <string name="options_group_expand">展开</string>
+    <string name="options_group_collapse">收起</string>
+    <string name="low_light_prompt_option">光线不足时询问是否开启手电筒</string>
+    <string name="low_light_dont_ask_again">不再询问</string>
+
+    <!-- Exposure compensation -->
+    <string name="exposure_compensation_label">EV %1$s</string>
+    <string name="exposure_compensation_cd">曝光补偿滑块</string>
+    <string name="exposure_compensation_option">曝光补偿</string>
+    <string name="manual_focus_auto">AF</string>
+    <string name="manual_focus_label">MF %1$d%%</string>
+    <string name="manual_focus_cd">手动对焦滑块</string>
+    <string name="manual_focus_af_button_cd">切换到自动对焦</string>
+    <string name="autofocus_enabled">已启用自动对焦</string>
+    <string name="manual_focus_locked">手动对焦已锁定</string>
+    <string name="manual_focus_option">手动对焦</string>
+    <string name="focus_quality_option">对焦质量指示器</string>
+    <string name="tap_to_focus_started">正在对焦…</string>
+    <string name="tap_to_focus_done">对焦已调整</string>
+    <string name="tap_to_focus_not_locked">无法在此处锁定对焦</string>
+    <string name="tap_to_focus_not_supported">此处不支持点按对焦</string>
+    <string name="tap_to_focus_failed">无法在此处对焦</string>
+    <string name="focus_quality_low">对焦质量：低</string>
+    <string name="focus_quality_good">对焦质量：良好</string>
+    <string name="focus_quality_excellent">对焦质量：极佳</string>
+    <string name="camera_zoom_title">变焦 / 镜头</string>
+    <string name="camera_zoom_cd">选择变焦或镜头</string>
+    <string name="camera_zoom_ratio">%1$s×</string>
+    <string name="camera_zoom_not_available">此设备不支持变焦</string>
+
+    <!-- JPEG mode labels -->
+
+    <string name="pdf_bw_mode_robust">黑白</string>
+    <string name="skip_ocr_export_only">跳过 OCR（仅导出）</string>
+    <string name="ocr_in_background">后台 OCR（在导出界面检查文本）</string>
+    <string name="skip_cropping">跳过裁剪</string>
+    <string name="skip_edge_detection">跳过边缘检测</string>
+    <string name="preview_corner_detection">角点检测预览</string>
+    <string name="btn_pick_image">加载</string>
+    <string name="pick_image_cd">加载已有图像</string>
+    <!-- Multipage Export (v1 increment) -->
+    <string name="add_another_page">添加页面</string>
+
+    <string name="clear_all_pages">全部清除</string>
+    <string name="remove_this_page">移除此页</string>
+    <string name="multipage_not_implemented">尚未实现多页导出</string>
+
+    <!-- Reorder A11y controls -->
+    <string name="move_page_left">向左移动页面</string>
+    <string name="move_page_right">向右移动页面</string>
+
+    <!-- Back confirmation for clearing multipage session -->
+    <string name="confirm_clear_multipage_title">删除页面？</string>
+    <string name="confirm_clear_multipage_message">已添加多页。是否删除所有页面并返回？</string>
+
+    <string name="cancel">取消</string>
+
+    <!-- Clear-all confirmation for trash icon in multipage -->
+    <string name="confirm_clear_pages_title">清除所有页面？</string>
+    <string name="confirm_clear_pages_message">是否从胶片条中移除所有页面？</string>
+
+    <!-- Registry Picker -->
+    <string name="picker_title_completed_scans">从已完成的扫描中选择</string>
+    <string name="picker_empty">未找到已完成的扫描</string>
+    <!-- Library default collection -->
+    <string name="collection_completed_scans">已完成的扫描</string>
+    <string name="done">下一步</string>
+    <string name="thumbnail">缩略图</string>
+    <string name="delete">删除</string>
+
+    <!-- Picker bulk actions -->
+    <string name="select_all">全选</string>
+    <string name="deselect_all">全不选</string>
+
+    <string name="added_pages_from_registry">已从记录中添加 %1$d 页</string>
+
+    <!-- Add page options dialog -->    <!-- Picker states -->
+    <string name="missing_file">文件缺失</string>
+
+    <!-- Inline OCR cues -->
+    <string name="ocr_processing_started">正在运行 OCR…</string>
+    <string name="ocr_processing_finished">已为此页添加 OCR 文本</string>
+    <string name="ocr_processing_failed">内联 OCR 失败</string>
+
+    <!-- Registry Picker: context action -->
+    <string name="remove_from_registry_title">从记录中移除</string>
+    <string name="remove_from_registry_message">删除此条目及其关联文件？</string>
+    <string name="remove">移除</string>
+    <string name="removed_from_registry_toast">条目已移除</string>
+
+    <!-- PDF quality presets (Phase 1) -->
+    <string name="pdf_preset_high">高（300 dpi，q85）</string>
+    <string name="pdf_preset_standard">标准（200 dpi，q72）</string>
+    <string name="pdf_preset_small">小（150 dpi，q62）</string>
+    <string name="pdf_preset_very_small">很小（110 dpi，q52）</string>
+    <string name="btn_options">选项</string>
+    <string name="btn_save">保存</string>
+    <string name="btn_new">新扫描</string>
+    <string name="btn_review">检查</string>
+    <string name="edit_word_title">编辑单词</string>
+    <string name="cm_edit">编辑…</string>
+    <string name="cm_merge_next">与下一个合并</string>
+    <string name="cm_split">拆分</string>
+    <string name="cm_delete">删除</string>
+    <string name="cm_case">大小写</string>
+    <string name="cm_lang">语言…</string>
+    <string name="case_upper">大写</string>
+    <string name="case_lower">小写</string>
+    <string name="case_title">首字母大写</string>
+    <string name="dialog_language_title">设置语言代码</string>
+
+    <!-- Rotation (post-crop) -->
+    <string name="rotate_left_cd">将页面逆时针旋转 90 度</string>
+    <string name="rotate_right_cd">将页面顺时针旋转 90 度</string>
+
+    <!-- OCR 模型管理（原型） -->
+
+
+    <!-- OCR 模型提示 -->
+
+    <!-- OCR 识别模式 – 说明 -->
+
+    <!-- OCR 识别模式选择 -->
+    <string name="opt_paddle_best_ocr">最佳 Paddle OCR 质量（较慢）</string>
+    <string name="opt_multi_column_ocr">多栏版式（报纸、杂志）</string>
+
+    <!-- Labels -->
+    <string name="label_language">语言</string>
+
+    <!-- OCR Review: Status chips formatting -->
+    <string name="words_count_suffix_format">%1$d 词</string>
+    <string name="low_percent_format">低置信度 %1$d%%</string>
+    <string name="low_placeholder">低 —</string>
+    <!-- Initial placeholders for status chips -->
+    <string name="words_count_initial">0 词</string>
+    <string name="lang_placeholder">—</string>
+
+    <!-- Accessibility content descriptions -->
+    <string name="cd_close">关闭</string>
+    <string name="cd_zoom_chip_open_menu">打开缩放菜单</string>
+    <string name="cd_minimap">文档概览，点击跳转
+    </string>    <!-- A11y content descriptions for menu items -->    <!-- Inline edit bottom sheet validation -->
+    <string name="error_empty_input">请输入一个值</string>
+
+    <!-- Collections / Library (feature-flagged) -->
+    <string name="new_collection_title">新建收藏集</string>
+    <string name="collection_name_hint">收藏集名称</string>
+    <string name="create">创建</string>
+    <string name="collection_not_empty">收藏集不为空</string>
+    <string name="collection_items_count">%1$d 个项目</string>
+    <string name="deleted">已删除</string>
+    <string name="open_collections">收藏集</string>
+    <string name="index_existing_scans">索引现有扫描</string>
+    <string name="rename">重命名</string>
+    <string name="ok">确定</string>
+    <string name="no_scans_yet">暂无扫描</string>
+    <string name="rename_collection_title">重命名收藏集</string>
+    <string name="action_add_to_collection">添加到收藏集…</string>
+    <string name="place_in_collection_title">添加到收藏集</string>
+    <string name="create_new_collection">创建新收藏集…</string>
+    <string name="scan_added_to_collection">已将扫描添加到“%1$s”</string>
+
+    <!-- Export: Library actions dialog -->
+    <string name="library_actions">库操作</string>    <!-- Library list: collections membership -->
+    <string name="in_collections_prefix">属于：%1$s</string>
+    <!-- Delete confirmation (ScanDetails) -->
+    <string name="delete_warning_irreversible">文件将从设备中删除。此操作无法撤销。</string>
+
+    <!-- ExportFragment toasts -->
+    <string name="no_document_to_export">没有可导出的文档</string>
+    <string name="failed_to_export_document">文档导出失败</string>
+    <string name="error_during_export_with_reason">导出时出错：%1$s</string>
+    <string name="document_exported">文档 %1$s 已导出</string>
+    <string name="document_multipage_exported">文档（多页）%1$s 已导出</string>
+    <string name="no_target_selected">未选择目标位置</string>
+    <string name="image_exported">图像 %1$s 已导出</string>
+    <string name="failed_to_export_image">图像导出失败</string>
+    <string name="error_during_jpeg_export_with_reason">导出 JPEG 时出错：%1$s</string>
+    <string name="zip_exported">ZIP 文件 %1$s 已导出</string>
+    <string name="failed_to_export_zip">ZIP 导出失败</string>
+    <string name="error_during_zip_export_with_reason">导出 ZIP 时出错：%1$s</string>
+    <string name="ocr_text_exported_as_txt">OCR 文本已导出为 TXT</string>
+    <string name="error_exporting_ocr_text_with_reason">导出 OCR 文本时出错：%1$s</string>
+    <string name="no_document_to_share_export_first">没有可分享的文档。请先导出文档。</string>
+    <string name="error_sharing_document_with_reason">共享文档时出错：%1$s</string>
+    <string name="feature_scan_library_disabled">扫描库功能已禁用</string>
+    <string name="navigation_failed">导航失败</string>
+
+    <!-- ScanDetailsFragment toasts -->
+    <string name="missing_scan_id">缺少扫描 ID</string>
+    <string name="picker_failed">选择失败</string>
+    <string name="share_failed">共享失败</string>
+    <string name="no_app_found_to_open_file">未找到可打开此文件的应用程序</string>
+
+    <!-- ScansLibraryFragment toasts/dialogs -->
+    <string name="remove_from_collection_question">从此集合中移除？</string>
+    <string name="removed_from_collection">已从集合中移除</string>
+    <string name="indexed_new_items">已索引 %1$d 个新项目</string>
+    <string name="nothing_new_to_index">没有新的项目可索引</string>
+
+    <!-- ScansLibraryFragment：多选删除 -->
+    <string name="select_scans">选择扫描件</string>
+    <string name="exit_selection">退出选择模式</string>
+    <string name="selected_count">已选择 %1$d 项</string>
+    <string name="delete_selected">删除 (%1$d)</string>
+    <plurals name="delete_selected_warning">
+        <item quantity="other">将从设备中删除 %1$d 个文件。此操作无法撤销。</item>
+    </plurals>
+
+    <!-- Accessibility guidance phrases -->
+    <string name="a11y_hint_ok">文档已对齐</string>
+    <string name="a11y_hint_move_left">向左移动</string>
+    <string name="a11y_hint_move_right">向右移动</string>
+    <string name="a11y_hint_move_up">向上移动</string>
+    <string name="a11y_hint_move_down">向下移动</string>
+    <string name="a11y_hint_move_closer">更靠近表面</string>
+    <string name="a11y_hint_move_back">远离表面</string>
+    <string name="a11y_hint_too_far">请靠近一点。文档距离太远。</string>
+    <string name="a11y_hint_tilt_left">向左倾斜</string>
+    <string name="a11y_hint_tilt_right">向右倾斜</string>
+    <string name="a11y_hint_tilt_forward">向前倾斜</string>
+    <string name="a11y_hint_tilt_back">向后倾斜</string>
+    <string name="a11y_hold_still">保持不动</string>
+
+    <!-- Accessibility Mode -->
+    <string name="a11y_doc_ready">检测到文档 — 准备拍摄。</string>
+    <string name="a11y_no_document_detected">未检测到文档。</string>
+    <string name="a11y_orientation_portrait_tip">看起来是竖屏。对较高的页面而言，竖着握持手机通常效果最好。</string>
+    <string name="a11y_orientation_landscape_tip">看起来是横屏。对于较宽的页面，试试横着握持手机。</string>
+    <string name="a11y_crop_summary_detected">已捕获图像分析：检测到文档。</string>
+    <string name="a11y_crop_summary_no_doc">已捕获图像分析：未检测到文档。</string>
+    <string name="accessibility_mode_label">无障碍模式</string>
+    <string name="protect_screen_content_option">在截图和最近任务中隐藏扫描内容</string>
+    <string name="a11y_camera_ready">相机已就绪。双击“扫描”即可拍摄。</string>
+    <string name="a11y_low_light_toggle_flash">检测到光线不足。双击“闪光灯”以开启。</string>
+    <string name="a11y_capture_failed">拍摄失败。</string>
+    <string name="a11y_volume_shutter_hint">提示：在无障碍模式下，可使用音量键拍摄。</string>
+    <string name="a11y_capture_success">已拍摄图像。</string>    <!-- 无障碍：列表项描述与提示 -->
+    <string name="page_n_of_m">第 %1$d 页，共 %2$d 页</string>
+    <string name="pages_count_announcement">页数：%1$d</string>
+    <string name="export_started">导出已开始</string>
+    <string name="page_removed">页面已移除</string>
+    <string name="page_moved_to_position">已移动到位置 %1$d</string>
+
+    <!-- Options: OCR auto-rotate toggle -->
+    <string name="opt_ocr_auto_rotate_apply_export">OCR 自动旋转（导出时也应用）</string>
+    <string name="error_unknown_file_type">未知的文件类型</string>
+    <!-- Options: OCR post-processing toggle -->
+    <string name="error_unsupported_file_type">不支持此文件类型</string>
+    <string name="error_cannot_open_pdf">无法打开 PDF</string>
+    <string name="error_pdf_empty">PDF 不包含任何页面</string>
+    <string name="error_pdf_import_failed">PDF 导入失败</string>
+    <string name="error_pdf_page_render_failed">无法渲染页面</string>
+    <string name="pdf_select_page">选择页面</string>
+    <string name="pdf_page_number">第 %1$d 页</string>
+    <!-- Multi-page PDF import (Session 1) -->
+    <string name="pdf_select_pages">选择页面</string>
+    <string name="pdf_select_all">全选</string>
+    <string name="pdf_import_pages">导入 (%1$d)</string>
+    <string name="pdf_import_one_page">导入 (1)</string>
+    <string name="pdf_import_zero_pages">导入</string>
+    <string name="pdf_importing_title">正在导入 PDF</string>
+    <string name="pdf_importing_progress">第 %1$d 页，共 %2$d 页</string>
+    <string name="pdf_import_summary_failed">已导入 %1$d 页，%2$d 页失败</string>
+    <string name="pdf_import_cancelled">导入已取消</string>
+    <string name="pdf_import_nothing_imported">未能导入任何页面</string>
+    <string name="error_insufficient_storage">可用存储空间不足，无法导入这些页面</string>
+    <!-- Batch OCR (multi-page documents) -->
+    <string name="ocr_batch_title">OCR</string>
+    <string name="ocr_batch_option_current">当前页</string>
+    <string name="ocr_batch_option_selected">已选页面…</string>
+    <string name="ocr_batch_option_all">所有页面</string>
+    <string name="ocr_batch_option_language">OCR 语言 (%1$s)…</string>
+    <string name="ocr_batch_option_review">审阅文本…</string>
+    <string name="ocr_review_no_text">此页面没有可审阅的 OCR 文本</string>
+    <string name="ocr_review_save_failed">无法保存审阅后的文本</string>
+    <string name="ocr_batch_select_pages">选择要进行 OCR 的页面</string>
+    <string name="ocr_batch_running_title">正在运行 OCR</string>
+    <string name="ocr_batch_already_running">OCR 已在运行</string>
+    <string name="ocr_batch_nothing_to_do">所有页面均已完成 OCR</string>
+    <string name="ocr_batch_finished_title">OCR 已完成</string>
+    <string name="ocr_batch_summary">成功 %1$d 个，失败 %2$d 个</string>
+    <string name="ocr_batch_summary_skipped">跳过 %1$d 个</string>
+    <string name="ocr_batch_retry_failed">重试失败项</string>
+    <string name="ocr_batch_cancelled">OCR 已取消</string>
+
+    <!-- Multi-language OCR selection -->
+    <string name="select_ocr_languages">选择 OCR 语言</string>
+    <!-- OCR Review: Discard changes dialog -->
+    <string name="title_discard_changes">放弃更改？</string>
+    <string name="msg_discard_changes">你有未保存的更改。是否要放弃？</string>
+    <string name="btn_discard">放弃</string>
+
+    <string name="btn_reocr">重新运行 OCR</string>
+    <string name="reocr_processing">正在重新运行 OCR…</string>
+    <string name="reocr_success">单词已更新：%1$s</string>
+    <string name="reocr_failed">重新运行 OCR 失败</string>
+    <string name="reocr_no_language">请先选择一种语言</string>
+
+    <!-- Zoom popover -->
+    <string name="zoom_100">100%</string>
+    <string name="zoom_200">200%</string>
+    <string name="zoom_300">300%</string>
+    <string name="zoom_400">400%</string>
+    <string name="zoom_fit">适应</string>
+
+    <!-- Segmented control labels -->
+    <string name="label_layout">布局</string>
+    <string name="label_text">文本</string>
+    <string name="label_document">文档</string>
+
+    <!-- Page format selection (PDF export) -->
+    <string name="page_format_label">页面大小</string>
+    <string name="dpi_settings_label">DPI 设置</string>
+    <string name="page_format_fit">适应图像（推荐）</string>
+    <string name="page_format_a4">A4</string>
+    <string name="page_format_letter">US Letter</string>
+    <string name="page_format_legal">Legal</string>
+
+    <string name="restore_access">恢复访问</string>
+    <string name="status">状态</string>
+    <string name="ocr_text_editor_hint">编辑 OCR 文本</string>
+
+    <!-- Scan cleanup settings -->
+    <string name="scan_cleanup_settings">已完成扫描的清理设置</string>
+    <string name="cleanup_policy">清理策略</string>
+    <string name="cleanup_policy_none">无（保留全部）</string>
+    <string name="cleanup_policy_max_age">按时间</string>
+    <string name="cleanup_policy_max_count">按数量</string>
+    <string name="cleanup_policy_max_storage">按存储空间</string>
+    <string name="cleanup_policy_combined">组合</string>
+    <string name="cleanup_max_age_days">最大保留时间（天）</string>
+    <string name="cleanup_max_count">最大数量</string>
+    <string name="cleanup_max_storage_mb">最大存储空间（MB）</string>
+    <string name="inbox_mode">收件箱模式</string>
+    <string name="inbox_mode_enable">启用默认导出文件夹</string>
+    <string name="inbox_select_folder">选择文件夹</string>
+    <string name="inbox_folder_set">收件箱文件夹：%1$s</string>
+    <string name="inbox_folder_none">未选择文件夹</string>
+    <string name="inbox_saved">✓ 已保存到收件箱</string>
+    <string name="inbox_permission_lost">收件箱文件夹访问权限丢失。请选择新文件夹。</string>
+    <string name="inbox_no_folder_selected">请先选择收件箱文件夹。</string>
+    <string name="inbox_clear">清除收件箱文件夹</string>
+    <string name="inbox_filename_format">文件名格式</string>
+    <string name="inbox_auto_new_scan">导出后自动开始新扫描</string>
+    <string name="inbox_filename_date_scan">日期 + Scan (2026-03-04_scan)</string>
+    <string name="inbox_filename_date_time_scan">日期 + 时间 + Scan (2026-03-04_143022_scan)</string>
+    <string name="inbox_filename_date_only">仅日期 (2026-03-04)</string>
+    <string name="pdf_bw_mode_none">彩色</string>
+    <!-- Translations added for missing strings -->
+    <string name="confirm_remove_page_title">移除页面？</string>
+    <string name="confirm_remove_page_message">要从胶片条中移除此页面吗？</string>
+    <string name="crop_aspect_label">宽高比</string>
+    <string name="crop_aspect_auto">自动（推荐）</string>
+    <string name="crop_aspect_original">保持原始（不校正比例）</string>
+    <string name="crop_aspect_a3">A3</string>
+    <string name="crop_aspect_a4">A4</string>
+    <string name="crop_aspect_a5">A5</string>
+    <string name="crop_aspect_letter">US Letter</string>
+    <string name="crop_aspect_legal">Legal</string>
+    <string name="crop_aspect_custom">自定义…</string>
+    <string name="crop_aspect_custom_with_ratio">自定义 (%1$s : %2$s)</string>
+    <string name="crop_aspect_custom_dialog_title">自定义宽高比</string>
+    <string name="crop_aspect_custom_width_hint">宽度</string>
+    <string name="crop_aspect_custom_height_hint">高度</string>
+    <string name="crop_aspect_custom_invalid">请输入 1:1 至 1:20 之间的正数。</string>
+    <string name="crop_hint_corner_off_image">角点位于图像外 — 输出可能含有黑边</string>
+    <string name="crop_edge_dragged">已选择边。拖动以移动边。</string>
+    <!-- FR #72: Re-Edit shape from export preview -->
+    <string name="btn_edit_crop">调整裁剪</string>
+    <string name="edit_crop_original_unavailable">原始图片已不可用 — 无法重新编辑裁剪。</string>
+    <!-- FR #72 companion: Snap-to-Right-Angle -->
+    <string name="crop_snap_engaged">边缘已吸附到直角</string>
+    <string name="crop_snap_toggle_cd">切换直角吸附</string>
+    <string name="crop_snap_toggle_on">直角吸附已开启</string>
+    <string name="crop_snap_toggle_off">直角吸附已关闭</string>
+    <!-- Issue #91: Manual dewarping of curved book pages (curved crop edges) -->
+    <string name="crop_curved_mode">弯曲边缘</string>
+    <string name="crop_curved_mode_cd">切换书页的弯曲边缘</string>
+    <string name="crop_curved_mode_on">弯曲边缘已开启</string>
+    <string name="crop_curved_mode_off">弯曲边缘已关闭</string>
+    <string name="crop_depth_slider_cd">调整透视深度</string>
+    <string name="crop_hint_drag_edge_top">拖动以移动上边</string>
+    <string name="crop_hint_drag_edge_right">拖动以移动右边</string>
+    <string name="crop_hint_drag_edge_bottom">拖动以移动下边</string>
+    <string name="crop_hint_drag_edge_left">拖动以移动左边</string>
+    <string name="crop_hint_drag_edge_generic">拖动边线以调整文档选区</string>
+    <string name="crop_hint_drag_corner_top_left">拖动以调整左上角</string>
+    <string name="crop_hint_drag_corner_top_right">拖动以调整右上角</string>
+    <string name="crop_hint_drag_corner_bottom_right">拖动以调整右下角</string>
+    <string name="crop_hint_drag_corner_bottom_left">拖动以调整左下角</string>
+    <string name="crop_hint_drag_corner_generic">拖动角点以调整文档选区</string>
+    <string name="crop_hint_drag_curve_top">拖动以调整上方曲线的形状</string>
+    <string name="crop_hint_drag_curve_bottom">拖动以调整下方曲线的形状</string>
+    <!-- Document cleanup -->
+    <string name="document_cleanup_title">文档清理</string>
+    <string name="document_cleanup_original">原始</string>
+    <string name="document_cleanup_enhanced">增强</string>
+    <string name="workflow_step_description">第 %1$d 步，共 %2$d 步：%3$s</string>
+    <string name="search_scans">搜索扫描件</string>
+    <!-- Session 3: persistent document sessions / resume -->
+    <string name="resume_document_title">发现未完成的文档</string>
+    <string name="resume_document_message">您有一个包含 %1$d 页的未完成文档，是否要继续？</string>
+    <string name="resume_document_resume">继续</string>
+    <string name="resume_document_start_new">新建</string>
+    <string name="share_into_open_title">共享的文件</string>
+    <string name="share_into_open_message">已打开一个包含 %1$d 页的文档。要将共享的文件添加到其中，还是新建文档？</string>
+    <string name="share_add_page">添加到文档</string>
+    <string name="share_new_document">新建文档</string>
+    <string name="share_discard_page_message">当前页面尚未完成。仍要打开共享的文件吗？当前页面将被丢弃。</string>
+    <string name="share_open_anyway">打开</string>
+</resources>

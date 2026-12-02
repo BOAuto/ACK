@@ -1,0 +1,515 @@
+<resources>
+    <string name="app_name">MakeACopy</string>
+
+    <string name="tip_text_mode_editing">Mode texte : les retours à la ligne et la ponctuation sont actuellement
+        normalisés en espaces. Si vous saisissez moins de mots que ceux reconnus, les mots OCR restants restent
+        inchangés. Les modifications sont appliquées après une courte pause.
+    </string>
+
+
+    <!-- New menu items for document scanner -->
+    <string name="title_camera">Appareil photo</string>
+    <string name="title_crop">Recadrer</string>
+    <string name="title_ocr">OCR</string>
+    <string name="title_export">Exporter</string>
+
+    <!-- Button labels -->
+    <string name="btn_scan">Scanner</string>
+    <string name="btn_crop">Recadrer</string>
+    <string name="btn_process">Traiter</string>
+    <string name="btn_share">Partager</string>
+    <string name="btn_share_text">Partager le texte</string>
+    <string name="next">Suivant</string>
+    <string name="back">Retour</string>
+
+    <!-- Messages -->
+    <string name="msg_camera_permission_required">L’autorisation de la caméra est requise pour scanner des documents
+    </string>
+    <string name="confirm">Confirmer</string>
+    <string name="camera_ready_tap_the_button_to_scan_a_document">Caméra prête. Touchez le bouton pour scanner un
+        document.
+    </string>
+    <string name="captured_image">Image capturée</string>
+    <string name="image_to_crop">Image à recadrer</string>
+    <string name="cropped_image">Image recadrée</string>
+    <string name="document_preview">Aperçu du document</string>
+    <string name="include_ocr_text">Exporter l\'OCR en fichier TXT séparé</string>
+    <string name="ocr_results_will_appear_here">Les résultats OCR apparaîtront ici</string>
+    <string name="ocr_no_text_detected">Aucun texte détecté</string>
+    <string name="adjust_the_trapezoid_corners_to_select_the_area_to_crop_then_tap_the_crop_button">Ajustez les coins du
+        trapèze pour sélectionner la zone à recadrer, puis touchez le bouton Recadrer.
+    </string>
+    <string name="no_document_ready_process_ocr_first">Aucun document prêt. Effectuez d’abord l’OCR.</string>
+    <string name="document_ready_for_export">Document prêt pour l’exportation</string>
+    <string name="processing_image">Traitement de l’image…</string>
+    <string name="no_image_processed_crop_an_image_first">Aucune image traitée. Recadrez d’abord une image.</string>
+    <string name="ocr_processing_complete_tap_the_button_to_proceed_to_export">Traitement OCR terminé. Touchez le bouton
+        pour passer à l’exportation.
+    </string>
+
+    <string name="ocr_found_rotation">Rotation détectée : %1$d°</string>
+    <string name="ocr_score">Score OCR : %1$d%%</string>
+    <string name="ocr_found_rotation_with_score">Rotation détectée : %1$d° — score OCR : %2$d%%</string>
+
+    <!-- Explication supplémentaire ajoutée dans la boîte de dialogue « Expliquer les modes de reconnaissance » -->
+
+    <string name="initializing_camera">Initialisation de la caméra…</string>
+    <string name="resetting_camera">Réinitialisation de la caméra…</string>
+    <string name="error_initializing_camera">Erreur lors de l’initialisation de la caméra : %1$s</string>
+    <string name="error_camera_provider_null">Échec de l’initialisation de la caméra – le fournisseur est nul</string>
+    <string name="error_camera_not_initialized">Caméra non initialisée. Veuillez réessayer.</string>
+    <string name="error_image_capture_failed">Échec de la capture de l’image : %1$s</string>
+    <string name="error_displaying_image">Erreur d’affichage de l’image : %1$s</string>
+    <string name="error_resetting_camera">Erreur lors de la réinitialisation de la caméra : %1$s</string>
+    <string name="error_toggling_flashlight">Erreur lors de l’activation de la lampe : %1$s</string>
+    <string name="error_camera_preview_failed">L’aperçu de la caméra n’a pas pu démarrer. Veuillez réessayer.</string>
+    <string name="app_language_label">Langue de l’application</string>
+    <string name="menu_help">Aide</string>
+    <string name="menu_privacy_policy">Politique de confidentialité</string>
+    <string name="menu_licenses">Licences open source</string>
+    <string name="app_language_system_default">Paramètre système par défaut</string>
+
+    <string name="share_logs">Partager les journaux</string>
+    <string name="share_logs_subject">Journaux de diagnostic MakeACopy</string>
+    <string name="share_logs_chooser_title">Partager les journaux via…</string>
+    <string name="share_logs_error">Impossible de préparer les journaux : %1$s</string>
+
+    <!-- Export options -->
+    <string name="convert_to_grayscale">Niveaux de gris</string>
+    <string name="export_format_label">Format d\'exportation</string>
+
+    <!-- Flashlight options -->
+    <string name="toggle_flashlight">Activer/désactiver la lampe</string>
+    <string name="flashlight_on">Lampe allumée</string>
+    <string name="flashlight_off">Lampe éteinte</string>
+    <string name="flashlight_not_available">Lampe non disponible sur cet appareil</string>
+    <string name="low_light_detected">Faible luminosité détectée. Allumer la lampe ?</string>
+    <string name="options_section_scan">Numérisation</string>
+    <string name="options_section_camera">Caméra</string>
+    <string name="options_section_app">Application</string>
+    <string name="options_section_library">Bibliothèque</string>
+    <string name="options_group_expanded">Déplié</string>
+    <string name="options_group_collapsed">Replié</string>
+    <string name="options_group_expand">Déplier</string>
+    <string name="options_group_collapse">Replier</string>
+    <string name="low_light_prompt_option">Proposer la lampe torche en cas de faible luminosité</string>
+    <string name="low_light_dont_ask_again">Ne plus demander</string>
+
+    <!-- Exposure compensation -->
+    <string name="exposure_compensation_label">EV %1$s</string>
+    <string name="exposure_compensation_cd">Curseur de compensation d\'exposition</string>
+    <string name="exposure_compensation_option">Compensation d\'exposition</string>
+    <string name="manual_focus_auto">AF</string>
+    <string name="manual_focus_label">MF %1$d%%</string>
+    <string name="manual_focus_cd">Curseur de mise au point manuelle</string>
+    <string name="manual_focus_af_button_cd">Passer à la mise au point automatique</string>
+    <string name="autofocus_enabled">Mise au point automatique activée</string>
+    <string name="manual_focus_locked">Mise au point manuelle verrouillée</string>
+    <string name="manual_focus_option">Mise au point manuelle</string>
+    <string name="focus_quality_option">Indicateur de qualité de mise au point</string>
+    <string name="tap_to_focus_started">Mise au point…</string>
+    <string name="tap_to_focus_done">Mise au point ajustée</string>
+    <string name="tap_to_focus_not_locked">Impossible de verrouiller la mise au point ici</string>
+    <string name="tap_to_focus_not_supported">La mise au point tactile n’est pas prise en charge ici</string>
+    <string name="tap_to_focus_failed">Impossible de faire la mise au point ici</string>
+    <string name="focus_quality_low">Qualité de mise au point : faible</string>
+    <string name="focus_quality_good">Qualité de mise au point : bonne</string>
+    <string name="focus_quality_excellent">Qualité de mise au point : excellente</string>
+    <string name="camera_zoom_title">Zoom / objectif</string>
+    <string name="camera_zoom_cd">Choisir le zoom ou l\'objectif</string>
+    <string name="camera_zoom_ratio">%1$s×</string>
+    <string name="camera_zoom_not_available">Le zoom n\'est pas disponible sur cet appareil</string>
+    <!-- JPEG mode labels -->
+
+    <string name="pdf_bw_mode_robust">Noir et blanc</string>
+    <string name="skip_ocr_export_only">Ignorer l’OCR (export seulement)</string>
+    <string name="ocr_in_background">OCR en arrière-plan (vérifier le texte depuis l’écran d’export)</string>
+    <string name="skip_cropping">Ignorer le recadrage</string>
+    <string name="skip_edge_detection">Ignorer la détection des bords</string>
+    <string name="preview_corner_detection">Aperçu de la détection des coins</string>
+    <string name="btn_pick_image">Charger</string>
+    <string name="pick_image_cd">Charger une image existante</string>
+    <!-- Multipage Export (v1 increment) -->
+    <string name="add_another_page">Ajouter une page</string>
+    <string name="clear_all_pages">Tout effacer</string>
+    <string name="remove_this_page">Supprimer cette page</string>
+    <string name="multipage_not_implemented">Exportation multi-page non encore implémentée</string>
+
+    <!-- Reorder A11y controls -->
+    <string name="move_page_left">Déplacer la page vers la gauche</string>
+    <string name="move_page_right">Déplacer la page vers la droite</string>
+
+    <!-- Back confirmation for clearing multipage session -->
+    <string name="confirm_clear_multipage_title">Supprimer les pages ?</string>
+    <string name="confirm_clear_multipage_message">Plusieurs pages ont été ajoutées. Voulez-vous supprimer toutes les
+        pages et revenir en arrière ?
+    </string>
+    <string name="cancel">Annuler</string>
+
+    <!-- Clear-all confirmation for trash icon in multipage -->
+    <string name="confirm_clear_pages_title">Effacer toutes les pages ?</string>
+    <string name="confirm_clear_pages_message">Voulez-vous supprimer toutes les pages de la pellicule ?</string>
+
+    <!-- Registry Picker -->
+    <string name="picker_title_completed_scans">Choisir parmi les numérisations terminées</string>
+    <string name="picker_empty">Aucune numérisation terminée trouvée</string>
+    <!-- Library default collection -->
+    <string name="collection_completed_scans">Numérisations terminées</string>
+    <string name="done">Suivant</string>
+    <string name="thumbnail">Vignette</string>
+    <string name="delete">Supprimer</string>
+
+    <!-- Actions groupées du sélecteur -->
+    <string name="select_all">Tout sélectionner</string>
+    <string name="deselect_all">Tout désélectionner</string>
+
+    <string name="added_pages_from_registry">Ajout de %1$d page(s) depuis le registre</string>
+
+    <!-- Add page options dialog -->    <!-- Picker states -->
+    <string name="missing_file">Fichier manquant</string>
+
+    <!-- Inline OCR cues -->
+    <string name="ocr_processing_started">Exécution de l’OCR…</string>
+    <string name="ocr_processing_finished">OCR ajouté pour cette page</string>
+    <string name="ocr_processing_failed">Échec de l’OCR intégré</string>
+
+    <!-- Registry Picker: context action -->
+    <string name="remove_from_registry_title">Supprimer du registre</string>
+    <string name="remove_from_registry_message">Supprimer cette entrée et ses fichiers associés ?</string>
+    <string name="remove">Supprimer</string>
+    <string name="removed_from_registry_toast">Entrée supprimée</string>
+    <!-- PDF quality presets (Phase 1) -->
+    <string name="pdf_preset_high">Élevée (300 dpi, q85)</string>
+    <string name="pdf_preset_standard">Standard (200 dpi, q72)</string>
+    <string name="pdf_preset_small">Petite (150 dpi, q62)</string>
+    <string name="pdf_preset_very_small">Très petite (110 dpi, q52)</string>
+    <string name="btn_options">Options</string>
+    <string name="btn_save">Enregistrer</string>
+    <string name="btn_new">Nouveau scan</string>
+    <string name="btn_review">Vérifier</string>
+    <string name="edit_word_title">Modifier le mot</string>
+    <string name="cm_edit">Modifier…</string>
+    <string name="cm_merge_next">Fusionner avec le suivant</string>
+    <string name="cm_split">Diviser</string>
+    <string name="cm_delete">Supprimer</string>
+    <string name="cm_case">Majuscules/minuscules</string>
+    <string name="cm_lang">Langue…</string>
+    <string name="case_upper">MAJUSCULES</string>
+    <string name="case_lower">minuscules</string>
+    <string name="case_title">Première lettre en majuscule</string>
+    <string name="dialog_language_title">Définir le code de langue</string>
+
+    <!-- Rotation (post-crop) -->
+    <string name="rotate_left_cd">Faire pivoter la page de 90° dans le sens antihoraire</string>
+    <string name="rotate_right_cd">Faire pivoter la page de 90° dans le sens horaire</string>
+
+    <!-- Gestion des modèles OCR (prototype) -->
+
+
+    <!-- Astuce sur les modèles OCR -->
+
+    <!-- Modes de reconnaissance OCR – explication -->
+
+    <!-- Sélection du mode de reconnaissance OCR -->
+    <string name="opt_paddle_best_ocr">Meilleure qualité Paddle OCR (plus lent)</string>
+    <string name="opt_multi_column_ocr">Mise en page multicolonne (journaux, magazines)</string>
+
+    <!-- Labels -->
+    <string name="label_language">Langue</string>
+
+    <!-- OCR Review: Status chips formatting -->
+    <string name="words_count_suffix_format">%1$d M</string>
+    <string name="low_percent_format">Faible %1$d%%</string>
+    <string name="low_placeholder">Faible —</string>
+    <!-- Initial placeholders for status chips -->
+    <string name="words_count_initial">0 M</string>
+    <string name="lang_placeholder">—</string>
+
+    <!-- Accessibility content descriptions -->
+    <string name="cd_close">Fermer</string>
+    <string name="cd_zoom_chip_open_menu">Ouvrir le menu du zoom</string>
+    <string name="cd_minimap">Aperçu du document, touchez pour naviguer
+    </string>    <!-- A11y content descriptions for menu items -->    <!-- Inline edit bottom sheet validation -->
+    <string name="error_empty_input">Veuillez saisir une valeur</string>
+
+    <!-- Collections / Library (feature-flagged) -->
+    <string name="new_collection_title">Nouvelle collection</string>
+    <string name="collection_name_hint">Nom de la collection</string>
+    <string name="create">Créer</string>
+    <string name="collection_not_empty">La collection n’est pas vide</string>
+    <string name="collection_items_count">%1$d élément(s)</string>
+    <string name="deleted">Supprimé</string>
+    <string name="open_collections">Collections</string>
+    <string name="index_existing_scans">Indexer les numérisations existantes</string>
+    <string name="rename">Renommer</string>
+    <string name="ok">OK</string>
+    <string name="no_scans_yet">Aucune numérisation pour le moment</string>
+    <string name="rename_collection_title">Renommer la collection</string>
+    <string name="action_add_to_collection">Ajouter à la collection…</string>
+    <string name="place_in_collection_title">Ajouter à la collection</string>
+    <string name="create_new_collection">Créer une nouvelle collection…</string>
+    <string name="scan_added_to_collection">Numérisation ajoutée à « %1$s »</string>
+
+    <!-- Export: Library actions dialog -->
+    <string name="library_actions">Actions de la bibliothèque</string>    <!-- Library list: collections membership -->
+    <string name="in_collections_prefix">Dans : %1$s</string>
+    <!-- Delete confirmation (ScanDetails) -->
+    <string name="delete_warning_irreversible">Le fichier sera supprimé de l’appareil. Cette action est irréversible.
+    </string>
+
+    <!-- ExportFragment toasts -->
+    <string name="no_document_to_export">Aucun document à exporter</string>
+    <string name="failed_to_export_document">Échec de l’exportation du document</string>
+    <string name="error_during_export_with_reason">Erreur lors de l’exportation : %1$s</string>
+    <string name="document_exported">Document %1$s exporté</string>
+    <string name="document_multipage_exported">Document (multi-page) %1$s exporté</string>
+    <string name="no_target_selected">Aucune destination sélectionnée</string>
+    <string name="image_exported">Image %1$s exportée</string>
+    <string name="failed_to_export_image">Échec de l’exportation de l’image</string>
+    <string name="error_during_jpeg_export_with_reason">Erreur lors de l’exportation JPEG : %1$s</string>
+    <string name="zip_exported">Fichier ZIP %1$s exporté</string>
+    <string name="failed_to_export_zip">Échec de l’exportation du ZIP</string>
+    <string name="error_during_zip_export_with_reason">Erreur lors de l’exportation ZIP : %1$s</string>
+    <string name="ocr_text_exported_as_txt">Texte OCR exporté en TXT</string>
+    <string name="error_exporting_ocr_text_with_reason">Erreur lors de l’exportation du texte OCR : %1$s</string>
+    <string name="no_document_to_share_export_first">Aucun document à partager. Exportez d’abord un document.</string>
+    <string name="error_sharing_document_with_reason">Erreur lors du partage du document : %1$s</string>
+    <string name="feature_scan_library_disabled">La fonction de bibliothèque de numérisations est désactivée</string>
+    <string name="navigation_failed">Échec de la navigation</string>
+
+    <!-- ScanDetailsFragment toasts -->
+    <string name="missing_scan_id">ID de numérisation manquant</string>
+    <string name="picker_failed">Échec de la sélection</string>
+    <string name="share_failed">Échec du partage</string>
+    <string name="no_app_found_to_open_file">Aucune application trouvée pour ouvrir ce fichier</string>
+
+    <!-- ScansLibraryFragment toasts/dialogs -->
+    <string name="remove_from_collection_question">Retirer de cette collection ?</string>
+    <string name="removed_from_collection">Retiré de la collection</string>
+    <string name="indexed_new_items">%1$d nouvel(s) élément(s) indexé(s)</string>
+    <string name="nothing_new_to_index">Aucun nouvel élément à indexer</string>
+
+    <!-- ScansLibraryFragment : sélection multiple pour suppression -->
+    <string name="select_scans">Sélectionner des numérisations</string>
+    <string name="exit_selection">Quitter le mode sélection</string>
+    <string name="selected_count">%1$d sélectionné(s)</string>
+    <string name="delete_selected">Supprimer (%1$d)</string>
+    <plurals name="delete_selected_warning">
+        <item quantity="one">%1$d fichier sera supprimé de l’appareil. Cette action est irréversible.</item>
+        <item quantity="other">%1$d fichiers seront supprimés de l’appareil. Cette action est irréversible.</item>
+    </plurals>
+
+    <!-- Accessibility guidance phrases -->
+    <string name="a11y_hint_ok">Document aligné</string>
+    <string name="a11y_hint_move_left">Déplacez-vous à gauche</string>
+    <string name="a11y_hint_move_right">Déplacez-vous à droite</string>
+    <string name="a11y_hint_move_up">Déplacez-vous vers le haut</string>
+    <string name="a11y_hint_move_down">Déplacez-vous vers le bas</string>
+    <string name="a11y_hint_move_closer">Plus près de la surface</string>
+    <string name="a11y_hint_move_back">Plus loin de la surface</string>
+    <string name="a11y_hint_too_far">Approchez-vous. Le document est trop éloigné.</string>
+    <string name="a11y_hint_tilt_left">Inclinez à gauche</string>
+    <string name="a11y_hint_tilt_right">Inclinez à droite</string>
+    <string name="a11y_hint_tilt_forward">Inclinez vers l’avant</string>
+    <string name="a11y_hint_tilt_back">Inclinez vers l’arrière</string>
+    <string name="a11y_hold_still">Restez immobile</string>
+
+
+    <!-- Accessibility Mode -->
+    <string name="a11y_doc_ready">Document détecté — prêt à capturer.</string>
+    <string name="a11y_no_document_detected">Aucun document détecté.</string>
+    <string name="a11y_orientation_portrait_tip">Cela ressemble à un format portrait. Tenir le téléphone en mode
+        portrait convient généralement mieux aux pages hautes.
+    </string>
+    <string name="a11y_orientation_landscape_tip">Cela ressemble à un format paysage. Essayez de tenir le téléphone en
+        mode paysage pour les pages larges.
+    </string>
+    <string name="a11y_crop_summary_detected">Analyse de l’image capturée : document détecté.</string>
+    <string name="a11y_crop_summary_no_doc">Analyse de l’image capturée : aucun document détecté.</string>
+    <string name="accessibility_mode_label">Mode accessibilité</string>
+    <string name="protect_screen_content_option">Masquer les scans des captures d’écran et des apps récentes</string>
+    <string name="a11y_camera_ready">Caméra prête. Double-tapez sur Scanner pour capturer.</string>
+    <string name="a11y_low_light_toggle_flash">Faible luminosité détectée. Double-tapez sur Flash pour activer.</string>
+    <string name="a11y_capture_failed">Échec de la capture.</string>
+    <string name="a11y_volume_shutter_hint">Astuce : en mode accessibilité, vous pouvez capturer avec les touches de
+        volume.
+    </string>
+    <string name="a11y_capture_success">Image capturée.
+    </string>    <!-- Accessibilité : description des éléments de liste et annonces -->
+    <string name="page_n_of_m">Page %1$d sur %2$d</string>
+    <string name="pages_count_announcement">Pages : %1$d</string>
+    <string name="export_started">Export démarré</string>
+    <string name="page_removed">Page supprimée</string>
+    <string name="page_moved_to_position">Déplacé à la position %1$d</string>
+
+    <!-- Options: OCR auto-rotate toggle -->
+    <string name="opt_ocr_auto_rotate_apply_export">Rotation automatique OCR (appliquer aussi à l’export)</string>
+    <!-- Options: OCR post-processing toggle -->
+    <!-- Options: Experimental directional mapping fallback -->
+    <!-- Developer / Debug options -->
+    <!-- Library / Collections -->    <!-- PDF Import -->
+    <string name="error_unknown_file_type">Type de fichier inconnu</string>
+    <string name="error_unsupported_file_type">Ce type de fichier n’est pas pris en charge</string>
+    <string name="error_cannot_open_pdf">Impossible d’ouvrir le PDF</string>
+    <string name="error_pdf_empty">Le PDF ne contient aucune page</string>
+    <string name="error_pdf_import_failed">Échec de l’importation du PDF</string>
+    <string name="error_pdf_page_render_failed">Impossible d’afficher la page</string>
+    <string name="pdf_select_page">Sélectionner une page</string>
+    <string name="pdf_page_number">Page %1$d</string>
+    <!-- Multi-page PDF import (Session 1) -->
+    <string name="pdf_select_pages">Sélectionner des pages</string>
+    <string name="pdf_select_all">Tout sélectionner</string>
+    <string name="pdf_import_pages">Importer (%1$d)</string>
+    <string name="pdf_import_one_page">Importer (1)</string>
+    <string name="pdf_import_zero_pages">Importer</string>
+    <string name="pdf_importing_title">Importation du PDF</string>
+    <string name="pdf_importing_progress">Page %1$d sur %2$d</string>
+    <string name="pdf_import_summary_failed">%1$d pages importées, %2$d échouées</string>
+    <string name="pdf_import_cancelled">Importation annulée</string>
+    <string name="pdf_import_nothing_imported">Aucune page n’a pu être importée</string>
+    <string name="error_insufficient_storage">Espace de stockage insuffisant pour importer ces pages</string>
+    <!-- Batch OCR (multi-page documents) -->
+    <string name="ocr_batch_title">OCR</string>
+    <string name="ocr_batch_option_current">Page actuelle</string>
+    <string name="ocr_batch_option_selected">Pages sélectionnées…</string>
+    <string name="ocr_batch_option_all">Toutes les pages</string>
+    <string name="ocr_batch_option_language">Langue OCR (%1$s)…</string>
+    <string name="ocr_batch_option_review">Vérifier le texte…</string>
+    <string name="ocr_review_no_text">Cette page n’a pas de texte OCR à vérifier</string>
+    <string name="ocr_review_save_failed">Impossible d’enregistrer le texte vérifié</string>
+    <string name="ocr_batch_select_pages">Sélectionner les pages pour l’OCR</string>
+    <string name="ocr_batch_running_title">Exécution de l’OCR</string>
+    <string name="ocr_batch_already_running">L’OCR est déjà en cours d’exécution</string>
+    <string name="ocr_batch_nothing_to_do">Toutes les pages ont déjà un OCR</string>
+    <string name="ocr_batch_finished_title">OCR terminé</string>
+    <string name="ocr_batch_summary">%1$d réussies, %2$d échouées</string>
+    <string name="ocr_batch_summary_skipped">%1$d ignorées</string>
+    <string name="ocr_batch_retry_failed">Réessayer les échecs</string>
+    <string name="ocr_batch_cancelled">OCR annulé</string>
+
+    <!-- Multi-language OCR selection -->
+    <string name="select_ocr_languages">Sélectionner les langues OCR</string>
+    <!-- OCR Review: Discard changes dialog -->
+    <string name="title_discard_changes">Ignorer les modifications ?</string>
+    <string name="msg_discard_changes">Tu as des modifications non enregistrées. Veux-tu les ignorer ?</string>
+    <string name="btn_discard">Ignorer</string>
+
+    <string name="btn_reocr">Relancer l’OCR</string>
+    <string name="reocr_processing">Relance de l’OCR…</string>
+    <string name="reocr_success">Mot mis à jour : %1$s</string>
+    <string name="reocr_failed">Échec de la relance de l’OCR</string>
+    <string name="reocr_no_language">Veuillez d’abord sélectionner une langue</string>
+
+    <!-- Zoom popover -->
+    <string name="zoom_100">100 %</string>
+    <string name="zoom_200">200 %</string>
+    <string name="zoom_300">300 %</string>
+    <string name="zoom_400">400 %</string>
+    <string name="zoom_fit">Ajuster</string>
+
+    <!-- Segmented control labels -->
+    <string name="label_layout">Mise en page</string>
+    <string name="label_text">Texte</string>
+    <string name="label_document">Document</string>
+
+    <!-- Page format selection (PDF export) -->
+    <string name="page_format_label">Taille de page</string>
+    <string name="dpi_settings_label">Paramètres DPI</string>
+    <string name="page_format_fit">Ajuster à l\'image (recommandé)</string>
+    <string name="page_format_a4">A4</string>
+    <string name="page_format_letter">US Letter</string>
+    <string name="page_format_legal">Legal</string>
+
+    <string name="restore_access">Restaurer l’accès</string>
+    <string name="status">Statut</string>
+    <string name="ocr_text_editor_hint">Modifier le texte OCR</string>
+
+    <!-- Scan cleanup settings -->
+    <string name="scan_cleanup_settings">Paramètres de nettoyage des scans terminés</string>
+    <string name="cleanup_policy">Politique de nettoyage</string>
+    <string name="cleanup_policy_none">Aucune (tout conserver)</string>
+    <string name="cleanup_policy_max_age">Par ancienneté</string>
+    <string name="cleanup_policy_max_count">Par nombre</string>
+    <string name="cleanup_policy_max_storage">Par espace de stockage</string>
+    <string name="cleanup_policy_combined">Combinée</string>
+    <string name="cleanup_max_age_days">Ancienneté maximale (jours)</string>
+    <string name="cleanup_max_count">Nombre maximal</string>
+    <string name="cleanup_max_storage_mb">Espace de stockage maximal (Mo)</string>
+    <string name="inbox_mode">Mode Boîte de réception</string>
+    <string name="inbox_mode_enable">Activer le dossier d\'exportation par défaut</string>
+    <string name="inbox_select_folder">Sélectionner un dossier</string>
+    <string name="inbox_folder_set">Dossier Inbox : %1$s</string>
+    <string name="inbox_folder_none">Aucun dossier sélectionné</string>
+    <string name="inbox_saved">✓ Enregistré dans Inbox</string>
+    <string name="inbox_permission_lost">Accès au dossier Inbox perdu. Veuillez sélectionner un nouveau dossier.</string>
+    <string name="inbox_no_folder_selected">Veuillez d\'abord sélectionner un dossier Inbox.</string>
+    <string name="inbox_clear">Effacer le dossier Inbox</string>
+    <string name="inbox_filename_format">Format du nom de fichier</string>
+    <string name="inbox_auto_new_scan">Démarrer automatiquement un nouveau scan après l\'exportation</string>
+    <string name="inbox_filename_date_scan">Date + Scan (2026-03-04_scan)</string>
+    <string name="inbox_filename_date_time_scan">Date + heure + Scan (2026-03-04_143022_scan)</string>
+    <string name="inbox_filename_date_only">Date uniquement (2026-03-04)</string>
+    <string name="pdf_bw_mode_none">Couleur</string>
+    <!-- Translations added for missing strings -->
+    <string name="confirm_remove_page_title">Supprimer la page ?</string>
+    <string name="confirm_remove_page_message">Voulez-vous supprimer cette page de la pellicule ?</string>
+    <string name="crop_aspect_label">Format d’image</string>
+    <string name="crop_aspect_auto">Auto (recommandé)</string>
+    <string name="crop_aspect_original">Conserver l’original (sans correction)</string>
+    <string name="crop_aspect_a3">A3</string>
+    <string name="crop_aspect_a4">A4</string>
+    <string name="crop_aspect_a5">A5</string>
+    <string name="crop_aspect_letter">US Letter</string>
+    <string name="crop_aspect_legal">Legal</string>
+    <string name="crop_aspect_custom">Personnalisé…</string>
+    <string name="crop_aspect_custom_with_ratio">Personnalisé (%1$s : %2$s)</string>
+    <string name="crop_aspect_custom_dialog_title">Format personnalisé</string>
+    <string name="crop_aspect_custom_width_hint">Largeur</string>
+    <string name="crop_aspect_custom_height_hint">Hauteur</string>
+    <string name="crop_aspect_custom_invalid">Saisissez des nombres positifs entre 1:1 et 1:20.</string>
+    <string name="crop_hint_corner_off_image">Coin hors de l’image — la sortie peut contenir des bords noirs</string>
+    <string name="crop_edge_dragged">Bord sélectionné. Faites glisser pour déplacer le bord.</string>
+    <!-- FR #72: Re-Edit shape from export preview -->
+    <string name="btn_edit_crop">Ajuster le recadrage</string>
+    <string name="edit_crop_original_unavailable">L\'image d\'origine n\'est plus disponible — impossible de modifier à nouveau le recadrage.</string>
+    <!-- FR #72 companion: Snap-to-Right-Angle -->
+    <string name="crop_snap_engaged">Bord aligné sur un angle droit</string>
+    <string name="crop_snap_toggle_cd">Activer/désactiver l\'alignement sur angle droit</string>
+    <string name="crop_snap_toggle_on">Alignement sur angle droit activé</string>
+    <string name="crop_snap_toggle_off">Alignement sur angle droit désactivé</string>
+    <!-- Issue #91: Manual dewarping of curved book pages (curved crop edges) -->
+    <string name="crop_curved_mode">Bords courbés</string>
+    <string name="crop_curved_mode_cd">Activer/désactiver les bords courbés pour les pages de livre</string>
+    <string name="crop_curved_mode_on">Bords courbés activés</string>
+    <string name="crop_curved_mode_off">Bords courbés désactivés</string>
+    <string name="crop_depth_slider_cd">Ajuster la profondeur de perspective</string>
+    <string name="crop_hint_drag_edge_top">Faites glisser pour déplacer le bord supérieur</string>
+    <string name="crop_hint_drag_edge_right">Faites glisser pour déplacer le bord droit</string>
+    <string name="crop_hint_drag_edge_bottom">Faites glisser pour déplacer le bord inférieur</string>
+    <string name="crop_hint_drag_edge_left">Faites glisser pour déplacer le bord gauche</string>
+    <string name="crop_hint_drag_edge_generic">Faites glisser les bords pour ajuster la sélection du document</string>
+    <string name="crop_hint_drag_corner_top_left">Faites glisser pour ajuster le coin supérieur gauche</string>
+    <string name="crop_hint_drag_corner_top_right">Faites glisser pour ajuster le coin supérieur droit</string>
+    <string name="crop_hint_drag_corner_bottom_right">Faites glisser pour ajuster le coin inférieur droit</string>
+    <string name="crop_hint_drag_corner_bottom_left">Faites glisser pour ajuster le coin inférieur gauche</string>
+    <string name="crop_hint_drag_corner_generic">Faites glisser les coins pour ajuster la sélection du document</string>
+    <string name="crop_hint_drag_curve_top">Faites glisser pour façonner la courbe supérieure</string>
+    <string name="crop_hint_drag_curve_bottom">Faites glisser pour façonner la courbe inférieure</string>
+    <!-- Document cleanup -->
+    <string name="document_cleanup_title">Nettoyage du document</string>
+    <string name="document_cleanup_original">Original</string>
+    <string name="document_cleanup_enhanced">Amélioré</string>
+    <string name="workflow_step_description">Étape %1$d sur %2$d : %3$s</string>
+    <string name="search_scans">Rechercher des numérisations</string>
+    <!-- Session 3: persistent document sessions / resume -->
+    <string name="resume_document_title">Document inachevé trouvé</string>
+    <string name="resume_document_message">Vous avez un document inachevé de %1$d page(s). Voulez-vous le reprendre ?</string>
+    <string name="resume_document_resume">Reprendre</string>
+    <string name="resume_document_start_new">Nouveau document</string>
+    <string name="share_into_open_title">Fichier partagé</string>
+    <string name="share_into_open_message">Un document de %1$d page(s) est ouvert. Ajouter le fichier partagé à ce document ou commencer un nouveau document ?</string>
+    <string name="share_add_page">Ajouter au document</string>
+    <string name="share_new_document">Nouveau document</string>
+    <string name="share_discard_page_message">La page actuelle n\'est pas terminée. Ouvrir quand même le fichier partagé ? La page actuelle sera abandonnée.</string>
+    <string name="share_open_anyway">Ouvrir</string>
+</resources>

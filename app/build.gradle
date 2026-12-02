@@ -1,0 +1,609 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.spotless)
+    alias(libs.plugins.errorprone)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.license.report)
+    id 'jacoco'
+}
+
+def enableAbiSplits = (project.findProperty("enableAbiSplits") ?: "true").toBoolean()
+// AGP cannot build an Android App Bundle (AAB) while ABI splits are enabled:
+// `minifyXxxReleaseWithR8` then produces one shrunk-resources-*.ap_ per ABI and
+// `buildXxxReleasePreBundle` fails with "Multiple shrunk-resources files found"
+// (see https://issuetracker.google.com/402800800). When the user/CI requests any
+// bundle task in the same Gradle invocation, transparently disable ABI splits.
+if (enableAbiSplits) {
+    def requestedTasks = gradle.startParameter.taskNames
+    def bundleRequested = requestedTasks.any { it.toLowerCase().contains("bundle") }
+    if (bundleRequested) {
+        logger.lifecycle("Bundle task detected in task graph → forcing enableAbiSplits=false to avoid AGP issue 402800800.")
+        enableAbiSplits = false
+    }
+}
+def edition = (project.findProperty("edition") ?: "full")
+def isLight = edition == "light"
+def signingStorePassword = project.findProperty("SIGNING_STORE_PASSWORD") ?: System.getenv("SIGNING_STORE_PASSWORD")
+def signingKeyAlias = project.findProperty("SIGNING_KEY_ALIAS") ?: System.getenv("SIGNING_KEY_ALIAS")
+def signingKeyPassword = project.findProperty("SIGNING_KEY_PASSWORD") ?: System.getenv("SIGNING_KEY_PASSWORD")
+def hasReleaseSigning = signingStorePassword && signingKeyAlias && signingKeyPassword
+
+android {
+    namespace = 'de.schliweb.makeacopy'
+    compileSdk = 36
+
+    ndkVersion = '28.0.13004108'
+
+    defaultConfig {
+        applicationId "de.schliweb.makeacopy"
+        minSdk = 29
+        targetSdk = 36
+        versionCode 41100
+        versionName "4.11.0"
+
+        // Use default AndroidX test runner
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // Feature flags
+        buildConfigField "boolean", "FEATURE_SCAN_LIBRARY", "true"
+        buildConfigField "boolean", "FEATURE_REVIEW_OCR", "true"
+        buildConfigField "boolean", "FEATURE_FRAMING_LOGGING", "false"
+        buildConfigField "boolean", "FEATURE_A11Y_GUIDANCE", "true"
+        buildConfigField "boolean", "FEATURE_INBOX_MODE", "true"
+        buildConfigField "boolean", "FEATURE_CROP_EDGE_DRAG", "true"
+        buildConfigField "boolean", "FEATURE_CROP_PAN_ZOOM", "true"
+        buildConfigField "boolean", "FEATURE_CORNER_REFINEMENT", "true"
+        buildConfigField "boolean", "FEATURE_DOCQUAD_ROTATION_TTA", "true"
+        buildConfigField "boolean", "FEATURE_FOCUS_QUALITY_INDICATOR", "true"
+
+        if (isLight) {
+            applicationIdSuffix ".light"
+            versionNameSuffix "-light"
+        }
+    }
+
+    dependenciesInfo {
+        // Disables the inclusion of dependency metadata in the APK,
+        // required for F-Droid to comply with its focus on privacy and transparency.
+        // Dependency metadata is unnecessary and could expose additional information.
+        includeInApk = false
+        // Disables the inclusion of dependency metadata in Android App Bundles as well.
+        includeInBundle = false
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+        dex {
+            useLegacyPackaging = false
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file('keystore.jks')
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            enableUnitTestCoverage = true
+        }
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Only use signing config when available (GitHub Actions)
+            // F-Droid will sign with their own keys
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.release
+            }
+        }
+    }
+
+    splits {
+        abi {
+            enable = enableAbiSplits
+            reset()
+            def abisEnv = System.getenv("ABIS")
+            def abisProp = (project.findProperty("ABIS") ?: project.findProperty("abis"))
+            def abisList = ((abisEnv ?: abisProp) ?: "arm64-v8a armeabi-v7a x86_64 x86")
+                    .trim()
+                    .split(/[,\s]+/) as List<String>
+            println "Gradle ABI splits: ${abisList}"
+            abisList.each { include it }
+
+            universalApk = false
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    buildFeatures {
+        viewBinding = true
+        buildConfig = true
+    }
+
+    // Test assets (PDFs, JPEGs, ground-truth TXTs) live under
+    // app/src/androidTest/assets/instrumented_test_data/ and are merged into the
+    // debug APK only via the debug sourceSet below. They are never part of the
+    // release APK (verified by `verifyNoTestDataInApk`).
+
+    sourceSets {
+        main {
+            assets.srcDirs = [
+                    'src/main/assets',
+                    layout.buildDirectory.dir("generated/assets/docs").get().asFile
+            ]
+            jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+        // Add test assets to the debug APK so target-context based asset loading works
+        // (e.g. ApplicationProvider.getApplicationContext().getAssets()). The release build
+        // is verified separately to ensure no test data leaks into production.
+        debug {
+            assets.srcDirs += ['src/androidTest/assets']
+        }
+    }
+}
+
+// Optional real-world corner eval set for CornerPipelineEvalTest (layout: images/ + labels/,
+// see training/EVALUATION.md). It is bundled into the androidTest APK only when
+// -PcornerEvalDir=<dir> is passed, so regular test builds are not bloated by the photos.
+// -PcornerEvalModel=<path/name> additionally bundles a candidate model (<name>.ncnn.param and
+// <name>.ncnn.bin) that is evaluated instead of the shipped one.
+def cornerEvalDir = providers.gradleProperty('cornerEvalDir').orNull
+def cornerEvalModel = providers.gradleProperty('cornerEvalModel').orNull
+if (cornerEvalDir != null) {
+    def cornerEvalSource = rootProject.file(cornerEvalDir)
+    if (!new File(cornerEvalSource, 'labels').isDirectory()) {
+        throw new GradleException("cornerEvalDir has no labels/ directory: ${cornerEvalSource}")
+    }
+    def cornerEvalAssets = layout.buildDirectory.dir("generated/assets/corner_eval")
+    def syncCornerEvalAssets = tasks.register('syncCornerEvalAssets', Sync) {
+        from(cornerEvalSource) {
+            include 'images/**', 'labels/**'
+        }
+        if (cornerEvalModel != null) {
+            def modelFiles = ['.ncnn.param', '.ncnn.bin'].collect { rootProject.file(cornerEvalModel + it) }
+            modelFiles.each {
+                if (!it.isFile()) {
+                    throw new GradleException("cornerEvalModel is missing a file: ${it}")
+                }
+            }
+            from(modelFiles) {
+                into 'model'
+            }
+        }
+        into cornerEvalAssets.map { it.dir('corner_eval') }
+    }
+    android.sourceSets.androidTest.assets.srcDirs += [cornerEvalAssets.get().asFile]
+    tasks.configureEach { t ->
+        if (t.name.startsWith('merge') && t.name.endsWith('AndroidTestAssets')) {
+            t.dependsOn(syncCornerEvalAssets)
+        }
+    }
+}
+dependencies {
+
+    implementation libs.appcompat
+    implementation libs.material
+    implementation libs.constraintlayout
+    implementation libs.lifecycle.livedata.ktx
+    implementation libs.lifecycle.viewmodel.ktx
+    implementation libs.navigation.fragment
+    implementation libs.navigation.ui
+    implementation libs.activity
+
+
+    // JSON serialization for registry
+    implementation libs.gson
+
+    // Lombok dependency
+    compileOnly libs.lombok
+    annotationProcessor libs.lombok
+
+    // CameraX dependencies
+    implementation libs.camerax.core
+    implementation libs.camerax.camera2
+    implementation libs.camerax.lifecycle
+    implementation libs.camerax.view
+
+    // PdfBox-Android: only the tests read the exported PDFs with it; the app writes them itself
+    testImplementation libs.pdfbox.android
+    androidTestImplementation libs.pdfbox.android
+    implementation libs.exifinterface
+    implementation libs.documentfile
+
+    // Room (for scan index)
+    implementation libs.room.runtime
+    annotationProcessor libs.room.compiler
+
+    // Hilt (Dependency Injection)
+    implementation libs.hilt.android
+    annotationProcessor libs.hilt.compiler
+    androidTestImplementation libs.hilt.android.testing
+    androidTestAnnotationProcessor libs.hilt.compiler
+
+    testImplementation libs.junit
+    // AndroidX Test stack (aligned)
+    androidTestImplementation libs.espresso.core
+
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+
+    androidTestImplementation(libs.ext.junit) {
+        exclude group: 'org.hamcrest', module: 'hamcrest-core'
+        exclude group: 'org.hamcrest', module: 'hamcrest-library'
+    }
+    // Keep excludes on other deps to avoid legacy Hamcrest
+    androidTestImplementation(libs.test.rules) {
+        exclude group: 'org.hamcrest', module: 'hamcrest-core'
+        exclude group: 'org.hamcrest', module: 'hamcrest-library'
+    }
+    // fragment-testing must be in the target (debug) APK to provide EmptyFragmentActivity
+    debugImplementation(libs.fragment.testing) {
+        exclude group: 'org.hamcrest', module: 'hamcrest-core'
+        exclude group: 'org.hamcrest', module: 'hamcrest-library'
+    }
+    // Align androidx.test:core on the debug runtime classpath with the androidTest stack
+    // (fragment-testing pulls in an older test:core; consistent resolution would otherwise
+    // pin the androidTest classpath to that older version)
+    debugImplementation(libs.androidx.test.core)
+    // Align Hamcrest to a single modern version to avoid duplicate classes
+    androidTestImplementation libs.hamcrest
+    androidTestImplementation libs.awaitility
+
+    // Error Prone
+    errorprone libs.errorprone.core
+    annotationProcessor libs.errorprone.core
+    testAnnotationProcessor libs.errorprone.core
+    androidTestAnnotationProcessor libs.errorprone.core
+    // Espresso Accessibility Test Framework for automated accessibility checks
+    androidTestImplementation (libs.accessibility.test.framework) {
+        exclude group: 'org.hamcrest', module: 'hamcrest-core'
+        exclude group: 'org.hamcrest', module: 'hamcrest-library'
+    }
+}
+// Guardrail for androidTest classpath: enforce modern Hamcrest and exclude legacy variants
+configurations.matching { it.name.toLowerCase().contains('androidtest') }.all { cfg ->
+    cfg.resolutionStrategy.force 'org.hamcrest:hamcrest:3.0'
+    cfg.exclude group: 'org.hamcrest', module: 'hamcrest-core'
+    cfg.exclude group: 'org.hamcrest', module: 'hamcrest-library'
+}
+
+// The privacy policy (docs/_includes/privacy.md, which GitHub Pages also renders into
+// docs/privacy.html, the page linked on Google Play), the open-source licenses
+// (OPEN-SOURCE-LICENSES.md) and the help (help/HELP*.md, one file per language) are maintained
+// once; DocumentActivity shows them from assets/docs/, so the app stays offline.
+tasks.register("copyDocs", Sync) {
+    into(layout.buildDirectory.dir("generated/assets/docs"))
+    into("docs") {
+        from("$rootDir/docs/_includes/privacy.md") { rename { "PRIVACY.md" } }
+        from("$rootDir/OPEN-SOURCE-LICENSES.md")
+        from("$rootDir/help") { include "*.md" }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("copyDocs")
+}
+
+// MarkdownDocumentTest checks these files in place; without them as inputs Gradle would skip the
+// test as up to date after a change to them.
+tasks.withType(Test).configureEach {
+    inputs.files("$rootDir/OPEN-SOURCE-LICENSES.md", "$rootDir/docs/_includes/privacy.md")
+            .withPropertyName("shippedDocuments").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("$rootDir/help").withPropertyName("help").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// Verifies every model asset against the SHA256SUMS file next to it: the PaddleOCR models and
+// dictionaries under assets/paddleocr/v5 and the corner model under assets/docquad. A listed file
+// that is missing or differs fails the build, and so does a model or dictionary that is not listed.
+tasks.register("verifyModelAssetSha256") {
+    description = "Verifies the model assets against their SHA256SUMS files"
+    group = "verification"
+    def assetDirs = [file("$projectDir/src/main/assets/paddleocr/v5"), file("$projectDir/src/main/assets/docquad")]
+    assetDirs.each { inputs.dir(it) }
+    doLast {
+        def md = java.security.MessageDigest.getInstance("SHA-256")
+        assetDirs.each { assetsDir ->
+            def sumsFile = new File(assetsDir, "SHA256SUMS")
+            if (!sumsFile.exists()) {
+                throw new GradleException("Missing SHA256SUMS file: ${sumsFile.absolutePath}")
+            }
+            def expected = [:]
+            sumsFile.eachLine { line ->
+                def trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) return
+                def parts = trimmed.split(/\s+/, 2)
+                if (parts.length == 2) {
+                    expected[parts[1].trim()] = parts[0].trim().toLowerCase()
+                }
+            }
+            def pinned = assetsDir.listFiles().findAll {
+                it.isFile() && (it.name.endsWith(".ncnn.param") || it.name.endsWith(".ncnn.bin") || it.name.endsWith("_dict.txt"))
+            }
+            pinned.each { f ->
+                if (!expected.containsKey(f.name)) {
+                    throw new GradleException("No SHA256 for ${f.name} in ${sumsFile.absolutePath}")
+                }
+            }
+            expected.each { name, exp ->
+                def f = new File(assetsDir, name)
+                if (!f.isFile() || f.length() <= 0) {
+                    throw new GradleException("Missing or empty model asset: ${f.absolutePath}")
+                }
+                md.reset()
+                f.withInputStream { is ->
+                    def buf = new byte[65536]
+                    int n
+                    while ((n = is.read(buf)) > 0) md.update(buf, 0, n)
+                }
+                def actual = md.digest().collect { String.format("%02x", it & 0xff) }.join("")
+                if (!actual.equalsIgnoreCase(exp)) {
+                    throw new GradleException(
+                        "SHA256 mismatch for ${f.absolutePath}\n" +
+                        "  expected: ${exp}\n" +
+                        "  actual:   ${actual}")
+                }
+            }
+            logger.lifecycle("✓ ${expected.size()} model assets verified in ${assetsDir.name}")
+        }
+    }
+}
+
+// Hook the verification into the asset merge so it runs as part of
+// assembleDebug / assembleRelease.
+tasks.whenTaskAdded { task ->
+    if (task.name == "mergeDebugAssets" || task.name == "mergeReleaseAssets") {
+        task.dependsOn("verifyModelAssetSha256")
+    }
+}
+
+// Verify that no test data leaks into production APKs
+tasks.register("verifyNoTestDataInApk") {
+    description = "Checks that release and debug APKs do not contain test data"
+    group = "verification"
+    doLast {
+        def forbidden = ["instrumented_test_data", "layout_test_data", "test_pdfs",
+                         "ground_truth", "layout_ground_truth"]
+        // APK output layout: app/build/outputs/apk/release/*.apk. Walk the whole apk dir and
+        // pick up all release APKs.
+        def apkDir = layout.buildDirectory.dir("outputs/apk").get().asFile
+        if (!apkDir.exists()) {
+            logger.lifecycle("verifyNoTestDataInApk: ${apkDir.absolutePath} does not exist (no release APKs assembled)")
+            return
+        }
+        def checked = 0
+        apkDir.eachFileRecurse { f ->
+            if (f.name.endsWith(".apk")
+                    && !f.name.contains("androidTest")
+                    && !f.name.contains("debug")
+                    && f.absolutePath.contains(File.separator + "release" + File.separator)) {
+                checked++
+                def zip = new java.util.zip.ZipFile(f)
+                try {
+                    zip.entries().each { entry ->
+                        forbidden.each { pattern ->
+                            if (entry.name.contains(pattern)) {
+                                throw new GradleException(
+                                    "Test data found in ${f.name}: ${entry.name}")
+                            }
+                        }
+                    }
+                } finally {
+                    zip.close()
+                }
+                logger.lifecycle("✓ ${f.name}: no test data found")
+            }
+        }
+        if (checked == 0) {
+            logger.lifecycle("verifyNoTestDataInApk: no release APKs found under ${apkDir.absolutePath} (nothing to check)")
+        } else {
+            logger.lifecycle("verifyNoTestDataInApk: ${checked} release APK(s) verified clean")
+        }
+    }
+}
+
+// Pulls JSON eval reports written by the Paddle eval tests (e.g. PaddlePdfEvalTest) from the connected
+// device's externalFilesDir("eval") into app/build/eval-reports/. Used by
+// step 10c of the PaddleOCR-V5 integration plan (see
+// docs/paddleocr_v5_integration_concept.md §13.3 and docs/eval/README.md).
+//
+// Skips with a clear error message if no device is connected.
+tasks.register("pullEvalReports") {
+    description = "Pulls PaddleOCR eval JSON reports from device externalFilesDir('eval') into app/build/eval-reports/"
+    group = "verification"
+    doLast {
+        def appId = "de.schliweb.makeacopy"
+        def remoteDir = "/sdcard/Android/data/${appId}/files/eval"
+        def localDir = layout.buildDirectory.dir("eval-reports").get().asFile
+        localDir.mkdirs()
+
+        // adb binary: prefer ANDROID_HOME/platform-tools, fall back to PATH.
+        def adbCandidates = []
+        def sdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+        if (sdkRoot) adbCandidates << "${sdkRoot}/platform-tools/adb"
+        adbCandidates << "adb"
+        def adb = adbCandidates.find { p -> p == "adb" || new File(p).canExecute() } ?: "adb"
+
+        // Check that at least one device is connected.
+        def devOut = new ByteArrayOutputStream()
+        def devErr = new ByteArrayOutputStream()
+        def devResult = project.exec {
+            commandLine adb, "devices"
+            standardOutput = devOut
+            errorOutput = devErr
+            ignoreExitValue = true
+        }
+        if (devResult.exitValue != 0) {
+            throw new GradleException("Failed to run '${adb} devices': ${devErr.toString()}")
+        }
+        def deviceLines = devOut.toString().readLines()
+            .drop(1) // skip "List of devices attached"
+            .findAll { it.trim() && it.contains("\tdevice") }
+        if (deviceLines.isEmpty()) {
+            throw new GradleException(
+                "No Android device/emulator connected (adb devices is empty). " +
+                "Start an emulator (e.g. arm64-v8a) or attach a device, then re-run :app:pullEvalReports.")
+        }
+        logger.lifecycle("pullEvalReports: found ${deviceLines.size()} device(s) — pulling from ${remoteDir}")
+
+        // List remote eval files.
+        def lsOut = new ByteArrayOutputStream()
+        def lsErr = new ByteArrayOutputStream()
+        def lsResult = project.exec {
+            commandLine adb, "shell", "ls", remoteDir
+            standardOutput = lsOut
+            errorOutput = lsErr
+            ignoreExitValue = true
+        }
+        if (lsResult.exitValue != 0) {
+            throw new GradleException(
+                "Could not list ${remoteDir} on device. " +
+                "Did you run :app:connectedDebugAndroidTest first?\n" +
+                "adb stderr: ${lsErr.toString().trim()}")
+        }
+        def files = lsOut.toString().readLines().findAll { it.trim().endsWith(".json") }
+        if (files.isEmpty()) {
+            throw new GradleException(
+                "No JSON eval reports found under ${remoteDir}. " +
+                "Run :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.schliweb.makeacopy.utils.ocr.PaddlePdfEvalTest first.")
+        }
+
+        files.each { name ->
+            def remote = "${remoteDir}/${name.trim()}"
+            def localFile = new File(localDir, name.trim())
+            def pullResult = project.exec {
+                commandLine adb, "pull", remote, localFile.absolutePath
+                ignoreExitValue = true
+            }
+            if (pullResult.exitValue != 0) {
+                throw new GradleException("adb pull failed for ${remote}")
+            }
+            logger.lifecycle("✓ pulled ${remote} → ${localFile.absolutePath}")
+        }
+        logger.lifecycle("pullEvalReports: ${files.size()} report(s) in ${localDir.absolutePath}")
+    }
+}
+
+androidComponents {
+    // Die NCNN-Bibliothek (libmakeacopy_ncnn.so) liegt für alle vier ABIs
+    // (arm64-v8a, armeabi-v7a, x86, x86_64) unter src/main/jniLibs/, F-Droid liefert
+    // pro ABI ein eigenes APK aus. Die ABI-Auswahl bleibt der enableAbiSplits-Mechanik überlassen.
+
+    // Assign per-ABI versionCode: baseVersionCode * 10 + abiCode
+    onVariants(selector().all()) { variant ->
+        def baseCode = (project.android.defaultConfig.versionCode ?: 1)
+        def abiCodes = [
+                "armeabi-v7a": 1,
+                "arm64-v8a" : 2,
+                "x86"       : 3,
+                "x86_64"    : 4
+        ]
+        variant.outputs.each { output ->
+            def abiFilter = output.filters.find { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }
+            if (abiFilter != null) {
+                def abi = abiFilter.identifier
+                def code = abiCodes.get(abi, 0)
+                output.versionCode.set(baseCode * 10 + code)
+            } else {
+                // For non-ABI outputs (e.g., no splits) keep deterministic ordering
+                output.versionCode.set(baseCode * 10)
+            }
+        }
+    }
+}
+
+
+// Ensure Java compiler shows deprecation and unchecked warnings in builds
+// This helps us review all deprecated APIs in use during the build
+// and aligns with the task to verify deprecation warnings.
+tasks.withType(JavaCompile).configureEach {
+    options.deprecation = true
+    options.compilerArgs += [
+            '-Xlint:deprecation',
+            '-Xlint:unchecked'
+    ]
+    options.errorprone {
+        enabled = true
+        disableWarningsInGeneratedCode = true
+        allErrorsAsWarnings = true
+        excludedPaths = ".*/data_binding_base_class_source_out/.*"
+    }
+}
+// Light edition after asset merge: only the Latin PaddleOCR recognition model (plus detection). The
+// app offers the language groups whose model is bundled (OcrModelManager.getAvailableLanguageCodes).
+def lightRecModels = ["latin_PP-OCRv5_mobile_rec"]
+if (isLight) {
+    tasks.whenTaskAdded { task ->
+        if (task.name.matches("merge(Debug|Release)Assets")) {
+            task.doLast {
+                def outDir = task.outputDir.get().asFile
+                def paddleDir = new File(outDir, "paddleocr/v5")
+                def dropped = []
+                paddleDir.listFiles()?.each { f ->
+                    def m = f.name =~ /^(.+_rec)(\.ncnn\.param|\.ncnn\.bin|_dict\.txt)$/
+                    if (m.matches() && !lightRecModels.contains(m.group(1))) {
+                        f.delete()
+                        dropped << f.name
+                    }
+                }
+                println "Dropped PaddleOCR models from light edition: ${dropped.sort()}"
+            }
+        }
+    }
+}
+
+spotless {
+    java {
+        target("src/main/java/de/schliweb/**/*.java")
+        licenseHeaderFile(rootProject.file("HEADER"))
+        googleJavaFormat("1.17.0")
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
+// JaCoCo coverage report for the debug build type.
+tasks.register("jacocoTestReport", JacocoReport) {
+    dependsOn "testDebugUnitTest"
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+    def mainSrc = "$projectDir/src/main/java"
+    sourceDirectories.setFrom(mainSrc)
+    classDirectories.setFrom(
+            fileTree("$buildDir/intermediates/javac/debug") {
+                exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.class")
+            }
+    )
+    executionData.setFrom(fileTree(buildDir) {
+        include(
+                "jacoco/testDebugUnitTest.exec",
+                "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+        )
+    })
+}
+
+// Disable ArtProfile / baseline-prof generation for deterministic builds.
+// This only affects build artefacts (no functional change for users).
+tasks.whenTaskAdded { task ->
+    if (task.name.toLowerCase().contains("artprofile")) {
+        task.enabled = false
+    }
+}

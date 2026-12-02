@@ -1,0 +1,506 @@
+<resources>
+    <string name="app_name">MakeACopy</string>
+
+    <string name="tip_text_mode_editing">โหมดข้อความ:
+        การขึ้นบรรทัดใหม่และเครื่องหมายวรรคตอนจะถูกปรับให้เป็นช่องว่างในขณะนี้ หากป้อนคำจำนวนน้อยกว่าที่ระบบรู้จำได้ คำ
+        OCR ที่เหลือจะไม่เปลี่ยนแปลง การเปลี่ยนแปลงจะถูกนำไปใช้หลังจากหยุดชั่วคราวสั้น ๆ
+    </string>
+
+    <!-- New menu items for document scanner -->
+    <string name="title_camera">กล้อง</string>
+    <string name="title_crop">ครอบตัด</string>
+    <string name="title_ocr">OCR</string>
+    <string name="title_export">ส่งออก</string>
+
+    <!-- Button labels -->
+    <string name="btn_scan">สแกน</string>
+    <string name="btn_crop">ครอบตัด</string>
+    <string name="btn_process">ประมวลผล</string>
+    <string name="btn_share">แชร์</string>
+    <string name="btn_share_text">แชร์ข้อความ</string>
+    <string name="next">ถัดไป</string>
+    <string name="back">ย้อนกลับ</string>
+
+    <!-- Messages -->
+    <string name="msg_camera_permission_required">ต้องการสิทธิ์กล้องเพื่อสแกนเอกสาร</string>
+    <string name="confirm">ยืนยัน</string>
+    <string name="camera_ready_tap_the_button_to_scan_a_document">กล้องพร้อมแล้ว แตะปุ่มเพื่อสแกนเอกสาร</string>
+    <string name="captured_image">รูปที่ถ่าย</string>
+    <string name="image_to_crop">รูปภาพสำหรับครอบตัด</string>
+    <string name="cropped_image">รูปที่ครอบตัดแล้ว</string>
+    <string name="document_preview">ตัวอย่างเอกสาร</string>
+    <string name="include_ocr_text">ส่งออก OCR เป็นไฟล์ TXT แยก</string>
+    <string name="ocr_results_will_appear_here">ผลลัพธ์ OCR จะแสดงที่นี่</string>
+    <string name="ocr_no_text_detected">ไม่พบข้อความ</string>
+    <string name="adjust_the_trapezoid_corners_to_select_the_area_to_crop_then_tap_the_crop_button">
+        ปรับมุมสี่เหลี่ยมคางหมูเพื่อเลือกพื้นที่ที่ต้องการครอบตัด แล้วแตะปุ่มครอบตัด
+    </string>
+    <string name="no_document_ready_process_ocr_first">ยังไม่มีเอกสารพร้อม ประมวลผล OCR ก่อน</string>
+    <string name="document_ready_for_export">เอกสารพร้อมสำหรับการส่งออก</string>
+    <string name="processing_image">กำลังประมวลผลรูปภาพ…</string>
+    <string name="no_image_processed_crop_an_image_first">ยังไม่มีรูปประมวลผล ครอบตัดรูปก่อน</string>
+    <string name="ocr_processing_complete_tap_the_button_to_proceed_to_export">OCR เสร็จสิ้น
+        แตะปุ่มเพื่อไปยังการส่งออก
+    </string>
+
+    <string name="ocr_found_rotation">ตรวจพบการหมุน: %1$d°</string>
+    <string name="ocr_score">คะแนน OCR: %1$d%%</string>
+    <string name="ocr_found_rotation_with_score">ตรวจพบการหมุน: %1$d° — คะแนน OCR: %2$d%%</string>
+
+    <!-- คำอธิบายเพิ่มเติมที่แสดงในกล่องโต้ตอบ “อธิบายโหมดการรู้จำ” -->
+
+    <string name="initializing_camera">กำลังเริ่มต้นกล้อง…</string>
+    <string name="resetting_camera">กำลังกำหนดค่ากล้องใหม่…</string>
+    <string name="error_initializing_camera">ไม่สามารถเริ่มต้นกล้อง: %1$s</string>
+    <string name="error_camera_provider_null">ไม่สามารถเริ่มต้นกล้อง – provider เป็น null</string>
+    <string name="error_camera_not_initialized">กล้องยังไม่ได้เริ่มต้น กรุณาลองใหม่</string>
+    <string name="error_image_capture_failed">การถ่ายรูปผิดพลาด: %1$s</string>
+    <string name="error_displaying_image">ไม่สามารถแสดงรูปภาพ: %1$s</string>
+    <string name="error_resetting_camera">ข้อผิดพลาดในการรีเซ็ตกล้อง: %1$s</string>
+    <string name="error_toggling_flashlight">เปิด/ปิดไฟฉายผิดพลาด: %1$s</string>
+    <string name="error_camera_preview_failed">ไม่สามารถเริ่มพรีวิวกล้อง กรุณาลองใหม่</string>
+    <string name="app_language_label">ภาษาของแอป</string>
+    <string name="menu_help">ความช่วยเหลือ</string>
+    <string name="menu_privacy_policy">นโยบายความเป็นส่วนตัว</string>
+    <string name="menu_licenses">สัญญาอนุญาตโอเพนซอร์ส</string>
+    <string name="app_language_system_default">ค่าเริ่มต้นของระบบ</string>
+
+    <string name="share_logs">แชร์บันทึก</string>
+    <string name="share_logs_subject">บันทึกการวินิจฉัยของ MakeACopy</string>
+    <string name="share_logs_chooser_title">แชร์บันทึกผ่าน…</string>
+    <string name="share_logs_error">ไม่สามารถเตรียมบันทึกได้: %1$s</string>
+
+    <!-- Export options -->
+    <string name="convert_to_grayscale">ระดับเทา</string>
+    <string name="export_format_label">รูปแบบการส่งออก</string>
+
+    <!-- Flashlight options -->
+    <string name="toggle_flashlight">เปิด/ปิดไฟฉาย</string>
+    <string name="flashlight_on">ไฟฉายเปิด</string>
+    <string name="flashlight_off">ไฟฉายปิด</string>
+    <string name="flashlight_not_available">อุปกรณ์นี้ไม่มีไฟฉาย</string>
+    <string name="low_light_detected">ตรวจพบแสงน้อย เปิดไฟฉายหรือไม่?</string>
+    <string name="options_section_scan">การสแกน</string>
+    <string name="options_section_camera">กล้อง</string>
+    <string name="options_section_app">แอป</string>
+    <string name="options_section_library">คลังเอกสาร</string>
+    <string name="options_group_expanded">ขยายแล้ว</string>
+    <string name="options_group_collapsed">ยุบแล้ว</string>
+    <string name="options_group_expand">ขยาย</string>
+    <string name="options_group_collapse">ยุบ</string>
+    <string name="low_light_prompt_option">ถามเรื่องไฟฉายเมื่อแสงน้อย</string>
+    <string name="low_light_dont_ask_again">ไม่ต้องถามอีก</string>
+
+    <!-- Exposure compensation -->
+    <string name="exposure_compensation_label">EV %1$s</string>
+    <string name="exposure_compensation_cd">แถบเลื่อนชดเชยแสง</string>
+    <string name="exposure_compensation_option">การชดเชยแสง</string>
+    <string name="manual_focus_auto">AF</string>
+    <string name="manual_focus_label">MF %1$d%%</string>
+    <string name="manual_focus_cd">แถบเลื่อนโฟกัสด้วยตนเอง</string>
+    <string name="manual_focus_af_button_cd">สลับไปใช้โฟกัสอัตโนมัติ</string>
+    <string name="autofocus_enabled">เปิดใช้โฟกัสอัตโนมัติแล้ว</string>
+    <string name="manual_focus_locked">ล็อกโฟกัสด้วยตนเองแล้ว</string>
+    <string name="manual_focus_option">โฟกัสด้วยตนเอง</string>
+    <string name="focus_quality_option">ตัวบ่งชี้คุณภาพโฟกัส</string>
+    <string name="tap_to_focus_started">กำลังโฟกัส…</string>
+    <string name="tap_to_focus_done">ปรับโฟกัสแล้ว</string>
+    <string name="tap_to_focus_not_locked">ไม่สามารถล็อกโฟกัสที่นี่ได้</string>
+    <string name="tap_to_focus_not_supported">ไม่รองรับการแตะเพื่อโฟกัสที่นี่</string>
+    <string name="tap_to_focus_failed">ไม่สามารถโฟกัสที่นี่ได้</string>
+    <string name="focus_quality_low">คุณภาพโฟกัส: ต่ำ</string>
+    <string name="focus_quality_good">คุณภาพโฟกัส: ดี</string>
+    <string name="focus_quality_excellent">คุณภาพโฟกัส: ดีเยี่ยม</string>
+    <string name="camera_zoom_title">ซูม / เลนส์</string>
+    <string name="camera_zoom_cd">เลือกซูมหรือเลนส์</string>
+    <string name="camera_zoom_ratio">%1$s×</string>
+    <string name="camera_zoom_not_available">อุปกรณ์นี้ไม่รองรับการซูม</string>
+
+    <!-- JPEG mode labels -->
+
+    <string name="pdf_bw_mode_robust">ขาวดำ</string>
+    <string name="skip_ocr_export_only">ข้าม OCR (ส่งออกเท่านั้น)</string>
+    <string name="ocr_in_background">OCR ในเบื้องหลัง (ตรวจข้อความจากหน้าส่งออก)</string>
+    <string name="skip_cropping">ข้ามการครอบตัด</string>
+    <string name="skip_edge_detection">ข้ามการตรวจจับขอบ</string>
+    <string name="preview_corner_detection">แสดงตัวอย่างการตรวจจับมุม</string>
+    <string name="btn_pick_image">โหลด</string>
+    <string name="pick_image_cd">โหลดรูปที่มีอยู่</string>
+    <!-- Multipage Export (v1 increment) -->
+    <string name="add_another_page">เพิ่มหน้า</string>
+
+    <string name="clear_all_pages">ล้างทั้งหมด</string>
+    <string name="remove_this_page">ลบหน้านี้</string>
+    <string name="multipage_not_implemented">ยังไม่รองรับการส่งออกหลายหน้า</string>
+
+    <!-- Reorder A11y controls -->
+    <string name="move_page_left">ย้ายหน้าไปทางซ้าย</string>
+    <string name="move_page_right">ย้ายหน้าไปทางขวา</string>
+
+    <!-- Back confirmation for clearing multipage session -->
+    <string name="confirm_clear_multipage_title">ลบหน้าทั้งหมด?</string>
+    <string name="confirm_clear_multipage_message">มีหลายหน้า คุณต้องการลบทั้งหมดและย้อนกลับหรือไม่?</string>
+    <string name="cancel">ยกเลิก</string>
+
+    <!-- Clear-all confirmation for trash icon in multipage -->
+    <string name="confirm_clear_pages_title">ล้างหน้าทั้งหมด?</string>
+    <string name="confirm_clear_pages_message">คุณต้องการลบหน้าทั้งหมดจากฟิล์มสตริปหรือไม่?</string>
+
+    <!-- Registry Picker -->
+    <string name="picker_title_completed_scans">เลือกจากการสแกนที่เสร็จแล้ว</string>
+    <string name="picker_empty">ไม่พบการสแกนที่เสร็จแล้ว</string>
+    <!-- Library default collection -->
+    <string name="collection_completed_scans">การสแกนที่เสร็จสมบูรณ์</string>
+    <string name="done">ถัดไป</string>
+    <string name="thumbnail">ภาพขนาดย่อ</string>
+    <string name="delete">ลบ</string>
+
+    <!-- Picker bulk actions -->
+    <string name="select_all">เลือกทั้งหมด</string>
+    <string name="deselect_all">ยกเลิกเลือกทั้งหมด</string>
+
+    <string name="added_pages_from_registry">เพิ่ม %1$d หน้า จาก registry</string>
+
+    <!-- Add page options dialog -->    <!-- Picker states -->
+    <string name="missing_file">ไฟล์หายไป</string>
+
+    <!-- Inline OCR cues -->
+    <string name="ocr_processing_started">กำลังทำ OCR…</string>
+    <string name="ocr_processing_finished">เพิ่ม OCR สำหรับหน้านี้แล้ว</string>
+    <string name="ocr_processing_failed">OCR ล้มเหลว</string>
+
+    <!-- Registry Picker: context action -->
+    <string name="remove_from_registry_title">ลบออกจาก registry</string>
+    <string name="remove_from_registry_message">ลบรายการนี้และไฟล์ที่เกี่ยวข้องหรือไม่?</string>
+    <string name="remove">ลบ</string>
+    <string name="removed_from_registry_toast">ลบเรียบร้อยแล้ว</string>
+
+    <!-- PDF quality presets (Phase 1) -->
+    <string name="pdf_preset_high">สูง (300 dpi, q85)</string>
+    <string name="pdf_preset_standard">มาตรฐาน (200 dpi, q72)</string>
+    <string name="pdf_preset_small">เล็ก (150 dpi, q62)</string>
+    <string name="pdf_preset_very_small">เล็กมาก (110 dpi, q52)</string>
+    <string name="btn_options">ตัวเลือก</string>
+    <string name="btn_save">บันทึก</string>
+    <string name="btn_new">สแกนใหม่</string>
+
+    <string name="btn_review">ตรวจทาน</string>
+    <string name="edit_word_title">แก้ไขคำ</string>
+    <string name="cm_edit">แก้ไข…</string>
+    <string name="cm_merge_next">รวมกับคำถัดไป</string>
+    <string name="cm_split">แยก</string>
+    <string name="cm_delete">ลบ</string>
+    <string name="cm_case">ตัวพิมพ์ใหญ่/เล็ก</string>
+    <string name="cm_lang">ภาษา…</string>
+    <string name="case_upper">ตัวพิมพ์ใหญ่</string>
+    <string name="case_lower">ตัวพิมพ์เล็ก</string>
+    <string name="case_title">ตัวอักษรแรกเป็นตัวพิมพ์ใหญ่</string>
+    <string name="dialog_language_title">ตั้งรหัสภาษา</string>
+
+    <!-- Rotation (post-crop) -->
+    <string name="rotate_left_cd">หมุนหน้า 90° ทวนเข็มนาฬิกา</string>
+    <string name="rotate_right_cd">หมุนหน้า 90° ตามเข็มนาฬิกา</string>
+
+
+    <!-- การจัดการโมเดล OCR (ต้นแบบ) -->
+
+
+    <!-- คำแนะนำเกี่ยวกับโมเดล OCR -->
+
+    <!-- โหมดการรู้จำ OCR – คำอธิบาย -->
+
+    <!-- การเลือกโหมดการรู้จำ OCR -->
+    <string name="opt_paddle_best_ocr">คุณภาพ Paddle OCR ดีที่สุด (ช้าลง)</string>
+    <string name="opt_multi_column_ocr">เลย์เอาต์หลายคอลัมน์ (หนังสือพิมพ์ นิตยสาร)</string>
+
+    <!-- Labels -->
+    <string name="label_language">ภาษา</string>
+
+    <!-- OCR Review: Status chips formatting -->
+    <string name="words_count_suffix_format">%1$d คำ</string>
+    <string name="low_percent_format">ความมั่นใจต่ำ %1$d%%</string>
+    <string name="low_placeholder">ต่ำ —</string>
+    <!-- Initial placeholders for status chips -->
+    <string name="words_count_initial">0 คำ</string>
+    <string name="lang_placeholder">—</string>
+
+    <!-- Accessibility content descriptions -->
+    <string name="cd_close">ปิด</string>
+    <string name="cd_zoom_chip_open_menu">เปิดเมนูการซูม</string>
+    <string name="cd_minimap">ภาพรวมของเอกสาร แตะเพื่อไปยังตำแหน่ง
+    </string>    <!-- A11y content descriptions for menu items -->    <!-- Inline edit bottom sheet validation -->
+    <string name="error_empty_input">กรุณากรอกค่า</string>
+
+    <!-- Collections / Library (feature-flagged) -->
+    <string name="new_collection_title">คอลเลกชันใหม่</string>
+    <string name="collection_name_hint">ชื่อคอลเลกชัน</string>
+    <string name="create">สร้าง</string>
+    <string name="collection_not_empty">คอลเลกชันนี้ไม่ว่างเปล่า</string>
+    <string name="collection_items_count">%1$d รายการ</string>
+    <string name="deleted">ลบแล้ว</string>
+    <string name="open_collections">คอลเลกชัน</string>
+    <string name="index_existing_scans">จัดทำดัชนีการสแกนที่มีอยู่</string>
+    <string name="rename">เปลี่ยนชื่อ</string>
+    <string name="ok">ตกลง</string>
+    <string name="no_scans_yet">ยังไม่มีการสแกน</string>
+    <string name="rename_collection_title">เปลี่ยนชื่อคอลเลกชัน</string>
+    <string name="action_add_to_collection">เพิ่มไปยังคอลเลกชัน…</string>
+    <string name="place_in_collection_title">เพิ่มไปยังคอลเลกชัน</string>
+    <string name="create_new_collection">สร้างคอลเลกชันใหม่…</string>
+    <string name="scan_added_to_collection">เพิ่มการสแกนไปยัง “%1$s” แล้ว</string>
+
+    <!-- Export: Library actions dialog -->
+    <string name="library_actions">การทำงานของไลบรารี</string>    <!-- Library list: collections membership -->
+    <string name="in_collections_prefix">อยู่ใน: %1$s</string>
+    <!-- Delete confirmation (ScanDetails) -->
+    <string name="delete_warning_irreversible">ไฟล์จะถูกลบออกจากอุปกรณ์ การดำเนินการนี้ไม่สามารถยกเลิกได้</string>
+
+    <!-- ExportFragment toasts -->
+    <string name="no_document_to_export">ไม่มีเอกสารสำหรับส่งออก</string>
+    <string name="failed_to_export_document">ไม่สามารถส่งออกเอกสารได้</string>
+    <string name="error_during_export_with_reason">เกิดข้อผิดพลาดระหว่างการส่งออก: %1$s</string>
+    <string name="document_exported">ส่งออกเอกสาร %1$s แล้ว</string>
+    <string name="document_multipage_exported">ส่งออกเอกสาร (หลายหน้า) %1$s แล้ว</string>
+    <string name="no_target_selected">ยังไม่ได้เลือกปลายทาง</string>
+    <string name="image_exported">ส่งออกภาพ %1$s แล้ว</string>
+    <string name="failed_to_export_image">ไม่สามารถส่งออกภาพได้</string>
+    <string name="error_during_jpeg_export_with_reason">เกิดข้อผิดพลาดระหว่างการส่งออก JPEG: %1$s</string>
+    <string name="zip_exported">ส่งออก ZIP %1$s แล้ว</string>
+    <string name="failed_to_export_zip">ไม่สามารถส่งออก ZIP ได้</string>
+    <string name="error_during_zip_export_with_reason">เกิดข้อผิดพลาดระหว่างการส่งออก ZIP: %1$s</string>
+    <string name="ocr_text_exported_as_txt">ส่งออกข้อความ OCR เป็น TXT แล้ว</string>
+    <string name="error_exporting_ocr_text_with_reason">เกิดข้อผิดพลาดในการส่งออกข้อความ OCR: %1$s</string>
+    <string name="no_document_to_share_export_first">ไม่มีเอกสารสำหรับแชร์ โปรดส่งออกเอกสารก่อน</string>
+    <string name="error_sharing_document_with_reason">เกิดข้อผิดพลาดในการแชร์เอกสาร: %1$s</string>
+    <string name="feature_scan_library_disabled">ฟีเจอร์คลังสแกนถูกปิดใช้งาน</string>
+    <string name="navigation_failed">การนำทางล้มเหลว</string>
+
+    <!-- ScanDetailsFragment toasts -->
+    <string name="missing_scan_id">ไม่มีรหัสสแกน</string>
+    <string name="picker_failed">การเลือกไม่สำเร็จ</string>
+    <string name="share_failed">การแชร์ไม่สำเร็จ</string>
+    <string name="no_app_found_to_open_file">ไม่พบแอปสำหรับเปิดไฟล์นี้</string>
+
+    <!-- ScansLibraryFragment toasts/dialogs -->
+    <string name="remove_from_collection_question">ลบออกจากคอลเลกชันนี้หรือไม่?</string>
+    <string name="removed_from_collection">ลบออกจากคอลเลกชันแล้ว</string>
+    <string name="indexed_new_items">จัดทำดัชนี %1$d รายการใหม่แล้ว</string>
+    <string name="nothing_new_to_index">ไม่มีรายการใหม่สำหรับจัดทำดัชนี</string>
+
+    <!-- ScansLibraryFragment: เลือกหลายรายการเพื่อลบ -->
+    <string name="select_scans">เลือกเอกสารสแกน</string>
+    <string name="exit_selection">ออกจากโหมดเลือก</string>
+    <string name="selected_count">เลือกแล้ว %1$d รายการ</string>
+    <string name="delete_selected">ลบ (%1$d)</string>
+    <plurals name="delete_selected_warning">
+        <item quantity="other">%1$d ไฟล์จะถูกลบออกจากอุปกรณ์ การดำเนินการนี้ไม่สามารถยกเลิกได้</item>
+    </plurals>
+
+    <!-- Accessibility guidance phrases -->
+    <string name="a11y_hint_ok">จัดแนวเอกสารแล้ว</string>
+    <string name="a11y_hint_move_left">ขยับไปทางซ้าย</string>
+    <string name="a11y_hint_move_right">ขยับไปทางขวา</string>
+    <string name="a11y_hint_move_up">ขยับขึ้น</string>
+    <string name="a11y_hint_move_down">ขยับลง</string>
+    <string name="a11y_hint_move_closer">เข้าใกล้พื้นผิวมากขึ้น</string>
+    <string name="a11y_hint_move_back">ถอยห่างจากพื้นผิวมากขึ้น</string>
+    <string name="a11y_hint_too_far">ขยับเข้าใกล้ขึ้น เอกสารอยู่ไกลเกินไป</string>
+    <string name="a11y_hint_tilt_left">เอียงไปทางซ้าย</string>
+    <string name="a11y_hint_tilt_right">เอียงไปทางขวา</string>
+    <string name="a11y_hint_tilt_forward">เอียงไปข้างหน้า</string>
+    <string name="a11y_hint_tilt_back">เอียงไปข้างหลัง</string>
+    <string name="a11y_hold_still">อยู่นิ่งๆ</string>
+
+    <!-- Accessibility Mode -->
+    <string name="a11y_doc_ready">ตรวจพบเอกสาร — พร้อมถ่ายภาพ</string>
+    <string name="a11y_no_document_detected">ไม่พบเอกสาร</string>
+    <string name="a11y_orientation_portrait_tip">ดูเหมือนเป็นโหมดตั้ง
+        โทรศัพท์ในแนวตั้งมักเหมาะที่สุดสำหรับหน้ากระดาษที่มีความสูง
+    </string>
+    <string name="a11y_orientation_landscape_tip">ดูเหมือนเป็นโหมดแนวนอน
+        ลองถือโทรศัพท์ในแนวนอนสำหรับหน้ากระดาษที่กว้าง
+    </string>
+    <string name="a11y_crop_summary_detected">การวิเคราะห์ภาพที่บันทึกไว้: ตรวจพบเอกสาร</string>
+    <string name="a11y_crop_summary_no_doc">การวิเคราะห์ภาพที่บันทึก: ไม่พบเอกสาร</string>
+    <string name="accessibility_mode_label">โหมดการเข้าถึง</string>
+    <string name="protect_screen_content_option">ซ่อนการสแกนจากภาพหน้าจอและแอปล่าสุด</string>
+    <string name="a11y_camera_ready">กล้องพร้อมแล้ว แตะสองครั้งที่ “สแกน” เพื่อถ่ายภาพ</string>
+    <string name="a11y_low_light_toggle_flash">ตรวจพบแสงน้อย แตะสองครั้งที่ “แฟลช” เพื่อเปิดใช้งาน</string>
+    <string name="a11y_capture_failed">ถ่ายภาพไม่สำเร็จ</string>
+    <string name="a11y_volume_shutter_hint">เคล็ดลับ: ในโหมดการเข้าถึง คุณสามารถถ่ายภาพด้วยปุ่มเพิ่ม/ลดเสียงได้</string>
+    <string name="a11y_capture_success">ถ่ายภาพเรียบร้อยแล้ว
+    </string>    <!-- การช่วยการเข้าถึง: คำอธิบายรายการและการประกาศ -->
+    <string name="page_n_of_m">หน้า %1$d จาก %2$d</string>
+    <string name="pages_count_announcement">จำนวนหน้า: %1$d</string>
+    <string name="export_started">เริ่มการส่งออกแล้ว</string>
+    <string name="page_removed">ลบหน้าแล้ว</string>
+    <string name="page_moved_to_position">ย้ายไปยังตำแหน่ง %1$d</string>
+
+    <!-- Options: OCR auto-rotate toggle -->
+    <string name="opt_ocr_auto_rotate_apply_export">หมุน OCR อัตโนมัติ (ใช้กับการส่งออกด้วย)</string>
+    <string name="error_unknown_file_type">ไม่ทราบประเภทไฟล์</string>
+    <!-- Options: OCR post-processing toggle -->
+    <string name="error_unsupported_file_type">ไม่รองรับไฟล์ประเภทนี้</string>
+    <string name="error_cannot_open_pdf">ไม่สามารถเปิดไฟล์ PDF ได้</string>
+    <string name="error_pdf_empty">ไฟล์ PDF ไม่มีหน้า</string>
+    <string name="error_pdf_import_failed">การนำเข้าไฟล์ PDF ล้มเหลว</string>
+    <string name="error_pdf_page_render_failed">ไม่สามารถแสดงผลหน้าได้</string>
+    <string name="pdf_select_page">เลือกหน้า</string>
+    <string name="pdf_page_number">หน้า %1$d</string>
+    <!-- Multi-page PDF import (Session 1) -->
+    <string name="pdf_select_pages">เลือกหน้า</string>
+    <string name="pdf_select_all">เลือกทั้งหมด</string>
+    <string name="pdf_import_pages">นำเข้า (%1$d)</string>
+    <string name="pdf_import_one_page">นำเข้า (1)</string>
+    <string name="pdf_import_zero_pages">นำเข้า</string>
+    <string name="pdf_importing_title">กำลังนำเข้า PDF</string>
+    <string name="pdf_importing_progress">หน้า %1$d จาก %2$d</string>
+    <string name="pdf_import_summary_failed">นำเข้าแล้ว %1$d หน้า, ล้มเหลว %2$d หน้า</string>
+    <string name="pdf_import_cancelled">ยกเลิกการนำเข้าแล้ว</string>
+    <string name="pdf_import_nothing_imported">ไม่สามารถนำเข้าหน้าใดได้เลย</string>
+    <string name="error_insufficient_storage">พื้นที่จัดเก็บว่างไม่เพียงพอสำหรับการนำเข้าหน้าเหล่านี้</string>
+    <!-- Batch OCR (multi-page documents) -->
+    <string name="ocr_batch_title">OCR</string>
+    <string name="ocr_batch_option_current">หน้าปัจจุบัน</string>
+    <string name="ocr_batch_option_selected">หน้าที่เลือก…</string>
+    <string name="ocr_batch_option_all">ทุกหน้า</string>
+    <string name="ocr_batch_option_language">ภาษา OCR (%1$s)…</string>
+    <string name="ocr_batch_option_review">ตรวจทานข้อความ…</string>
+    <string name="ocr_review_no_text">หน้านี้ไม่มีข้อความ OCR ให้ตรวจทาน</string>
+    <string name="ocr_review_save_failed">ไม่สามารถบันทึกข้อความที่ตรวจทานแล้ว</string>
+    <string name="ocr_batch_select_pages">เลือกหน้าสำหรับ OCR</string>
+    <string name="ocr_batch_running_title">กำลังทำ OCR</string>
+    <string name="ocr_batch_already_running">OCR กำลังทำงานอยู่แล้ว</string>
+    <string name="ocr_batch_nothing_to_do">ทุกหน้ามี OCR แล้ว</string>
+    <string name="ocr_batch_finished_title">OCR เสร็จสมบูรณ์</string>
+    <string name="ocr_batch_summary">สำเร็จ %1$d, ล้มเหลว %2$d</string>
+    <string name="ocr_batch_summary_skipped">ข้าม %1$d รายการ</string>
+    <string name="ocr_batch_retry_failed">ลองอีกครั้งสำหรับรายการที่ล้มเหลว</string>
+    <string name="ocr_batch_cancelled">ยกเลิก OCR แล้ว</string>
+
+    <!-- Multi-language OCR selection -->
+    <string name="select_ocr_languages">เลือกภาษา OCR</string>
+    <!-- OCR Review: Discard changes dialog -->
+    <string name="title_discard_changes">ยกเลิกการเปลี่ยนแปลง?</string>
+    <string name="msg_discard_changes">คุณมีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก ต้องการยกเลิกหรือไม่?</string>
+    <string name="btn_discard">ยกเลิก</string>
+
+    <string name="btn_reocr">รัน OCR อีกครั้ง</string>
+    <string name="reocr_processing">กำลังรัน OCR อีกครั้ง…</string>
+    <string name="reocr_success">อัปเดตคำแล้ว: %1$s</string>
+    <string name="reocr_failed">การรัน OCR ล้มเหลว</string>
+    <string name="reocr_no_language">โปรดเลือกภาษาก่อน</string>
+
+    <!-- Zoom popover -->
+    <string name="zoom_100">100%</string>
+    <string name="zoom_200">200%</string>
+    <string name="zoom_300">300%</string>
+    <string name="zoom_400">400%</string>
+    <string name="zoom_fit">พอดี</string>
+
+    <!-- Segmented control labels -->
+    <string name="label_layout">เค้าโครง</string>
+    <string name="label_text">ข้อความ</string>
+    <string name="label_document">เอกสาร</string>
+
+    <!-- Page format selection (PDF export) -->
+    <string name="page_format_label">ขนาดหน้า</string>
+    <string name="dpi_settings_label">การตั้งค่า DPI</string>
+    <string name="page_format_fit">ปรับตามภาพ (แนะนำ)</string>
+    <string name="page_format_a4">A4</string>
+    <string name="page_format_letter">US Letter</string>
+    <string name="page_format_legal">Legal</string>
+
+    <string name="restore_access">กู้คืนการเข้าถึง</string>
+    <string name="status">สถานะ</string>
+    <string name="ocr_text_editor_hint">แก้ไขข้อความ OCR</string>
+
+    <!-- Scan cleanup settings -->
+    <string name="scan_cleanup_settings">การตั้งค่าการล้างข้อมูลสแกนที่เสร็จสิ้น</string>
+    <string name="cleanup_policy">นโยบายการล้างข้อมูล</string>
+    <string name="cleanup_policy_none">ไม่มี (เก็บทั้งหมด)</string>
+    <string name="cleanup_policy_max_age">ตามอายุ</string>
+    <string name="cleanup_policy_max_count">ตามจำนวน</string>
+    <string name="cleanup_policy_max_storage">ตามพื้นที่จัดเก็บ</string>
+    <string name="cleanup_policy_combined">รวมกัน</string>
+    <string name="cleanup_max_age_days">อายุสูงสุด (วัน)</string>
+    <string name="cleanup_max_count">จำนวนสูงสุด</string>
+    <string name="cleanup_max_storage_mb">พื้นที่จัดเก็บสูงสุด (MB)</string>
+    <string name="inbox_mode">โหมดกล่องขาเข้า</string>
+    <string name="inbox_mode_enable">เปิดใช้โฟลเดอร์ส่งออกเริ่มต้น</string>
+    <string name="inbox_select_folder">เลือกโฟลเดอร์</string>
+    <string name="inbox_folder_set">โฟลเดอร์ Inbox: %1$s</string>
+    <string name="inbox_folder_none">ไม่ได้เลือกโฟลเดอร์</string>
+    <string name="inbox_saved">✓ บันทึกไปยัง Inbox แล้ว</string>
+    <string name="inbox_permission_lost">สูญเสียการเข้าถึงโฟลเดอร์ Inbox กรุณาเลือกโฟลเดอร์ใหม่</string>
+    <string name="inbox_no_folder_selected">กรุณาเลือกโฟลเดอร์ Inbox ก่อน</string>
+    <string name="inbox_clear">ล้างโฟลเดอร์ Inbox</string>
+    <string name="inbox_filename_format">รูปแบบชื่อไฟล์</string>
+    <string name="inbox_auto_new_scan">เริ่มสแกนใหม่โดยอัตโนมัติหลังส่งออก</string>
+    <string name="inbox_filename_date_scan">วันที่ + Scan (2026-03-04_scan)</string>
+    <string name="inbox_filename_date_time_scan">วันที่ + เวลา + Scan (2026-03-04_143022_scan)</string>
+    <string name="inbox_filename_date_only">วันที่เท่านั้น (2026-03-04)</string>
+    <string name="pdf_bw_mode_none">สี</string>
+    <!-- Translations added for missing strings -->
+    <string name="confirm_remove_page_title">ลบหน้านี้หรือไม่?</string>
+    <string name="confirm_remove_page_message">คุณต้องการลบหน้านี้ออกจากแถบฟิล์มหรือไม่?</string>
+    <string name="crop_aspect_label">อัตราส่วนภาพ</string>
+    <string name="crop_aspect_auto">อัตโนมัติ (แนะนำ)</string>
+    <string name="crop_aspect_original">คงต้นฉบับไว้ (ไม่ปรับอัตราส่วน)</string>
+    <string name="crop_aspect_a3">A3</string>
+    <string name="crop_aspect_a4">A4</string>
+    <string name="crop_aspect_a5">A5</string>
+    <string name="crop_aspect_letter">US Letter</string>
+    <string name="crop_aspect_legal">Legal</string>
+    <string name="crop_aspect_custom">กำหนดเอง…</string>
+    <string name="crop_aspect_custom_with_ratio">กำหนดเอง (%1$s : %2$s)</string>
+    <string name="crop_aspect_custom_dialog_title">อัตราส่วนภาพแบบกำหนดเอง</string>
+    <string name="crop_aspect_custom_width_hint">ความกว้าง</string>
+    <string name="crop_aspect_custom_height_hint">ความสูง</string>
+    <string name="crop_aspect_custom_invalid">กรุณาใส่ตัวเลขบวกระหว่าง 1:1 ถึง 1:20</string>
+    <string name="crop_hint_corner_off_image">มุมอยู่นอกภาพ — ผลลัพธ์อาจมีขอบสีดำ</string>
+    <string name="crop_edge_dragged">เลือกขอบแล้ว ลากเพื่อย้ายขอบ</string>
+    <!-- FR #72: Re-Edit shape from export preview -->
+    <string name="btn_edit_crop">ปรับการครอบตัด</string>
+    <string name="edit_crop_original_unavailable">ไม่มีภาพต้นฉบับอีกต่อไป — ไม่สามารถแก้ไขการครอบตัดใหม่ได้</string>
+    <!-- FR #72 companion: Snap-to-Right-Angle -->
+    <string name="crop_snap_engaged">ขอบถูกดึงเข้ามุมฉาก</string>
+    <string name="crop_snap_toggle_cd">สลับการดึงเข้ามุมฉาก</string>
+    <string name="crop_snap_toggle_on">เปิดการดึงเข้ามุมฉาก</string>
+    <string name="crop_snap_toggle_off">ปิดการดึงเข้ามุมฉาก</string>
+    <!-- Issue #91: Manual dewarping of curved book pages (curved crop edges) -->
+    <string name="crop_curved_mode">ขอบโค้ง</string>
+    <string name="crop_curved_mode_cd">สลับขอบโค้งสำหรับหน้าหนังสือ</string>
+    <string name="crop_curved_mode_on">เปิดขอบโค้ง</string>
+    <string name="crop_curved_mode_off">ปิดขอบโค้ง</string>
+    <string name="crop_depth_slider_cd">ปรับความลึกของมุมมอง</string>
+    <string name="crop_hint_drag_edge_top">ลากเพื่อย้ายขอบบน</string>
+    <string name="crop_hint_drag_edge_right">ลากเพื่อย้ายขอบขวา</string>
+    <string name="crop_hint_drag_edge_bottom">ลากเพื่อย้ายขอบล่าง</string>
+    <string name="crop_hint_drag_edge_left">ลากเพื่อย้ายขอบซ้าย</string>
+    <string name="crop_hint_drag_edge_generic">ลากขอบเพื่อปรับการเลือกเอกสาร</string>
+    <string name="crop_hint_drag_corner_top_left">ลากเพื่อปรับมุมซ้ายบน</string>
+    <string name="crop_hint_drag_corner_top_right">ลากเพื่อปรับมุมขวาบน</string>
+    <string name="crop_hint_drag_corner_bottom_right">ลากเพื่อปรับมุมขวาล่าง</string>
+    <string name="crop_hint_drag_corner_bottom_left">ลากเพื่อปรับมุมซ้ายล่าง</string>
+    <string name="crop_hint_drag_corner_generic">ลากมุมเพื่อปรับการเลือกเอกสาร</string>
+    <string name="crop_hint_drag_curve_top">ลากเพื่อปรับรูปทรงเส้นโค้งด้านบน</string>
+    <string name="crop_hint_drag_curve_bottom">ลากเพื่อปรับรูปทรงเส้นโค้งด้านล่าง</string>
+    <!-- Document cleanup -->
+    <string name="document_cleanup_title">การทำความสะอาดเอกสาร</string>
+    <string name="document_cleanup_original">ต้นฉบับ</string>
+    <string name="document_cleanup_enhanced">ปรับปรุง</string>
+    <string name="workflow_step_description">ขั้นตอนที่ %1$d จาก %2$d: %3$s</string>
+    <string name="search_scans">ค้นหาเอกสารสแกน</string>
+    <!-- Session 3: persistent document sessions / resume -->
+    <string name="resume_document_title">พบเอกสารที่ยังไม่เสร็จ</string>
+    <string name="resume_document_message">คุณมีเอกสารที่ยังไม่เสร็จซึ่งมี %1$d หน้า ต้องการดำเนินการต่อหรือไม่?</string>
+    <string name="resume_document_resume">ดำเนินการต่อ</string>
+    <string name="resume_document_start_new">เริ่มใหม่</string>
+    <string name="share_into_open_title">ไฟล์ที่แชร์</string>
+    <string name="share_into_open_message">มีเอกสาร %1$d หน้าเปิดอยู่ ต้องการเพิ่มไฟล์ที่แชร์ลงในเอกสารนี้หรือเริ่มเอกสารใหม่?</string>
+    <string name="share_add_page">เพิ่มลงในเอกสาร</string>
+    <string name="share_new_document">เอกสารใหม่</string>
+    <string name="share_discard_page_message">หน้าปัจจุบันยังไม่เสร็จ ต้องการเปิดไฟล์ที่แชร์ต่อหรือไม่? หน้าปัจจุบันจะถูกละทิ้ง</string>
+    <string name="share_open_anyway">เปิด</string>
+</resources>

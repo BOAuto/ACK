@@ -1,0 +1,159 @@
+NOTICE
+
+This project is licensed under the Apache License 2.0 (see LICENSE). It also
+includes third-party components under their respective licenses as noted below.
+
+The app shows the components it contains, with copyright holders and full
+license texts, under Options → App → Open-source licenses: that page is
+OPEN-SOURCE-LICENSES.md. Update it together with this file whenever a
+dependency is added, removed or changes its license.
+
+1) OpenCV – no longer used (image processing is plain Java in
+    app/src/main/java/de/schliweb/makeacopy/utils/image/raster/)
+
+2) NCNN (submodule, required runtime)
+    - Project: https://github.com/Tencent/ncnn
+    - Path: external/ncnn (Git submodule, tag 20261020)
+    - Copyright (C) 2017 Tencent. All rights reserved.
+    - License: BSD 3-Clause License. NCNN contains math routines under the
+      zlib License (neon_mathfun.h, Copyright (C) 2011 Julien Pommier;
+      sse_mathfun.h, Copyright (C) 2007 Julien Pommier; avx_mathfun.h,
+      Copyright (C) 2012 Giovanni Garberoglio, Fondazione Bruno Kessler and
+      University of Trento), which are compiled into the library.
+    - Notes: Built from source for Android via scripts/build_ncnn_android.sh:
+      CPU only, single precision only, reduced to the layers of the bundled
+      models (app/src/main/cpp/ncnn_config.cmake), and linked statically into
+      app/src/main/jniLibs/<ABI>/libmakeacopy_ncnn.so together with the JNI
+      bridge app/src/main/cpp/ncnn_jni.cpp. The NCNN sources are not modified.
+      The full license text is included at third_party_licenses/ncnn_LICENSE.txt.
+      The library also contains the LLVM OpenMP runtime and libc++ of the
+      Android NDK (Apache License 2.0 with LLVM Exceptions).
+
+3) Noto Sans CJK / Noto Sans JP – no longer bundled (the PDF text layer uses a glyphless
+    font built in code, see app/src/main/java/de/schliweb/makeacopy/utils/export/GlyphlessFont.java)
+
+4) Tesseract OCR language data (tessdata) – no longer bundled (OCR runs on PaddleOCR only)
+
+5) Tesseract4Android (Android Tesseract wrapper) – no longer used (OCR runs on PaddleOCR only)
+
+6) Noto Sans – no longer bundled (the PDF text layer uses a glyphless
+    font built in code, see app/src/main/java/de/schliweb/makeacopy/utils/export/GlyphlessFont.java)
+
+7) Noto Naskh Arabic – no longer bundled (the PDF text layer uses a glyphless
+    font built in code, see app/src/main/java/de/schliweb/makeacopy/utils/export/GlyphlessFont.java)
+
+8) Noto Sans Devanagari – no longer bundled (the PDF text layer uses a glyphless
+    font built in code, see app/src/main/java/de/schliweb/makeacopy/utils/export/GlyphlessFont.java)
+
+9) FrequencyWords (OCR dictionaries) – no longer bundled (the dictionary-based
+    post-processing belonged to the Tesseract OCR path)
+
+10) Training Datasets (not redistributed)
+
+The datasets below were used to train and evaluate the corner model. No
+datasets, images, labels, or training checkpoints are included or
+redistributed in this repository or the app. The trained corner model
+shipped with the app (see 12) contains weights learned from these datasets,
+but none of their images or labels.
+
+The following datasets were used:
+
+10.1) UVDoc Dataset
+     - Project: https://github.com/tanguymagne/UVDoc-Dataset
+     - License: MIT License
+     - Reference: Floor Verhoeven et al., "Neural Grid-based Document Unwarping"
+       (SIGGRAPH Asia 2023)
+     - Usage: Pretraining of document geometry and perspective.
+
+10.2) SmartDoc Dataset
+     - Reference: Jean-Christophe Burie et al.,
+       "ICDAR 2015 Competition on Smartphone Document Capture and OCR (SmartDoc)"
+     - License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+       https://creativecommons.org/licenses/by/4.0/
+     - Usage: Finetuning and robustness training on real smartphone document images.
+     - Notes: Original images remain the property of their respective authors.
+       Attribution is provided here as required by the CC BY 4.0 license.
+
+10.3) Describable Textures Dataset (DTD)
+
+     - Project: https://www.robots.ox.ac.uk/~vgg/data/dtd/
+     - Reference: M. Cimpoi et al., "Describing Textures in the Wild"
+       (CVPR 2014)
+     - License: No license file is included in the dataset distribution.
+       The project page states that the data is made available to the
+       computer vision community for research purposes. The images were
+       originally collected from Google and Flickr; their copyright remains
+       with the respective authors.
+     - Usage: Background textures for training the shipped corner model
+       (see 12): SmartDoc backgrounds replaced with DTD textures
+       (training/scripts/augment_smartdoc_bg_dtd.py) and receipts composited
+       onto DTD backgrounds (training/scripts/synthesize_receipt_on_background.py).
+     - Notes: No DTD images, or images derived from them, are included in
+       this repository or the app, and they cannot be extracted from the
+       model. Whether the dataset's terms affect the trained weights is not
+       settled; downstream users should assess this for their own use.
+
+10.4) CORD Dataset (Consolidated Receipt Dataset)
+     - Project: https://github.com/clovaai/cord
+     - Reference: Jaewook Kim et al.,
+       "CORD: A Consolidated Receipt Dataset for Post-OCR Parsing"
+       (ICDAR 2019)
+     - License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+       https://creativecommons.org/licenses/by/4.0/
+     - Usage: Finetuning and evaluation for receipt-specific document geometry
+       and robustness.
+     - Notes: Original images and annotations remain the property of their
+       respective authors. Attribution is provided here as required by the
+       CC BY 4.0 license. No CORD images, annotations, or derivatives are
+       redistributed with this project.
+
+11) PaddleOCR PP-OCRv5 mobile and PP-OCRv6 small (models, required for OCR)
+    - Projects:
+        * PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
+        * PaddleX:   https://github.com/PaddlePaddle/PaddleX
+        * Paddle2ONNX: https://github.com/PaddlePaddle/Paddle2ONNX
+    - License: Apache License, Version 2.0
+    - Notes: Part of every build (Google Play and F-Droid, all ABIs). The
+      shipped artifacts under app/src/main/assets/paddleocr/v5/ are:
+        * 1× detection model: det.ncnn.param / det.ncnn.bin
+          (PP-OCRv5_mobile_det)
+        * 8× PP-OCRv5 recognition models: latin_, eslav_, cyrillic_,
+          arabic_, devanagari_, th_, el_, and the generic
+          PP-OCRv5_mobile_rec (each as .ncnn.param / .ncnn.bin)
+        * 1× PP-OCRv6 recognition model: PP-OCRv6_small_rec
+          (.ncnn.param / .ncnn.bin), which reads again the lines the
+          PP-OCRv5 models are unsure of
+        * Per-model character dictionaries (*_dict.txt)
+        * SHA256SUMS, SUMMARY.txt
+      The original PaddleOCR PP-OCRv5 mobile checkpoints were obtained via
+      PaddleX, converted to ONNX with paddle2onnx, and finally to the NCNN
+      format with NCNN's converter pnnx, weights in single precision.
+      PP-OCRv6_small_rec comes as ONNX from the Hugging Face release
+      PaddlePaddle/PP-OCRv6_small_rec_onnx (Apache License 2.0) and is
+      converted with pnnx in the same way.
+      Conversion scripts live under scripts/ (download_paddleocr_v5_*,
+      convert_paddleocr_v5_*, convert_models_to_ncnn.sh). Intermediate
+      *.onnx artifacts are not shipped. The Apache 2.0 license text
+      and a detailed provenance README are included at
+      third_party_licenses/paddleocr/ (LICENSE-Apache-2.0.txt, README.md,
+      SHA256SUMS).
+
+12) DocQuadNet-256 (corner model, trained weights)
+    - Files: app/src/main/assets/docquad/docquadnet256_trained_opset17.ncnn.param
+      and .ncnn.bin; SHA-256 in app/src/main/assets/docquad/SHA256SUMS
+    - Copyright (C) 2026 Christian Kierdorf
+    - License: Apache License, Version 2.0 (as this project, see LICENSE)
+    - Notes: MobileNetV3-Large with a small feature pyramid, 256x256 input,
+      four corner heatmaps and a page mask. Trained from scratch (no
+      pretrained backbone weights) with the code under training/, on the
+      datasets listed in 10. The files are the ONNX export of the training
+      run docquad_v6_rot40_from_v2_receipts, epoch 35, converted to the NCNN
+      format with weights in single precision. They contain the trained
+      weights. Earlier versions shipped the same weights as ONNX Runtime
+      model docquadnet256_trained_opset17.ort (SHA-256
+      f0f2f52d7d79ff02d346c8f9d0c9e903407366aeea1747cdcff160c401e3e72a).
+      The Apache License covers the author's own rights in the model; for
+      the training data, see 10.
+
+For full license texts, see the corresponding upstream repositories and their
+LICENSE files. The Apache License 2.0 for this project is provided in LICENSE.

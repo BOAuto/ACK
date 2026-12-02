@@ -1,0 +1,13 @@
+{
+  "mask_area_definition": "mask_prob_gt_0.5",
+  "samples": {
+    "sample0": {
+      "corner_heatmaps_mean": -15.705098106472178,
+      "corner_heatmaps_std": 5.8898597850366095,
+      "mask_area": 625,
+      "mask_logits_mean": -14.921300655149935,
+      "mask_logits_std": 12.390112181446757
+    }
+  },
+  "version": 1
+}

@@ -1,0 +1,484 @@
+# MakeACopy
+
+MakeACopy is an open-source **offline document scanner with OCR** for Android, designed for privacy-friendly and self-hosted document workflows.
+
+It allows you to digitize paper documents into **searchable PDFs** while
+keeping the entire processing pipeline on your device. The app works
+completely offline and avoids any cloud services, telemetry, or tracking.
+
+MakeACopy is designed to be a **reliable building block for privacy-friendly
+document workflows**, especially when combined with self-hosted storage
+systems.
+
+## Looking for a Microsoft Lens alternative?
+
+With the discontinuation of Microsoft Lens, many users are looking for a reliable way to scan documents on Android.
+
+MakeACopy offers the same core building blocks — document scanning, OCR, and searchable PDF export — while following a fundamentally different design:
+
+- **Fully offline** – no cloud services required
+- **No tracking or telemetry**
+- **Open source and auditable**
+- **Designed for long-term, self-hosted workflows**
+
+Instead of integrating into a cloud ecosystem, MakeACopy focuses on local processing and interoperability with tools like SambaLite, paperless-ngx, and Syncthing.
+
+This makes it especially suitable for users who prefer **control, privacy, and predictable behavior** over cloud-based convenience features.
+
+## Mobile Document Pipeline
+
+MakeACopy can be combined with
+[SambaLite](https://github.com/egdels/SambaLite) to create a fully automated
+mobile document workflow:
+
+```
+Paper document
+      ↓
+Scan with MakeACopy
+      ↓
+Inbox folder
+      ↓
+SambaLite folder sync
+      ↓
+NAS / archive (e.g. paperless-ngx)
+```
+
+This setup effectively turns your smartphone into a **privacy-friendly mobile
+network scanner** for self-hosted document archives.
+
+## Design Philosophy
+
+MakeACopy treats privacy and offline operation as technical design decisions, not as moral or political statements.
+The app works fully offline, is open source, and avoids tracking or cloud services because this results in a simpler, more robust, and more auditable system.
+Users are encouraged to evaluate MakeACopy based on its concrete features and implementation rather than on positioning or narratives.
+
+### App Size Note
+
+To ensure fully offline operation, MakeACopy bundles OCR language models, fonts, and image processing components locally.
+This significantly increases the app size, but avoids any cloud dependencies or on-demand downloads.
+
+**100 MB are not a sign of excess, but of consistency.**
+
+### Editions
+
+MakeACopy is available in two editions (controlled via the Gradle property `edition`):
+
+| Edition | OCR Languages | Fonts | APK Size (arm64-v8a) |
+|---------|--------------|-------|---------------------|
+| **Full** | all PaddleOCR language groups (Latin incl. English, Chinese/Japanese, East Slavic, Cyrillic, Arabic, Devanagari, Thai, Greek) | none (glyphless text layer) | ~110 MB |
+| **Light** | Latin script only (English, German, French, Spanish, Polish, Turkish, …) | none (glyphless text layer) | ~42 MB |
+
+Both editions include the same ML-based document detection (NCNN model, converted from the ONNX export), image processing, and full offline functionality. Both editions use a reduced NCNN build that includes only the layers required for document detection and PaddleOCR. Inference runs on the CPU with NCNN in both editions (see "How the app uses the model"). The Light edition ships only the PaddleOCR Latin recognition model.
+
+OCR runs on PaddleOCR V5 in both editions. The Full edition is what is published on F-Droid and Google Play; the Light edition is available via [GitHub Releases](https://github.com/egdels/makeacopy/releases).
+
+Prefer a scanner without options? See [Sheet](#sheet), a simpler sibling of MakeACopy.
+
+[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
+alt="Get it on F-Droid"
+height="80">](https://f-droid.org/packages/de.schliweb.makeacopy/)
+[<img src="https://play.google/badges/static/images/badges/en_badge_web_generic.png"
+alt="Get it on Google Play"
+height="80">](https://play.google.com/store/apps/details?id=de.schliweb.makeacopy)
+
+[![Downloads last month](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fkitswas%2Ffdroid-metrics-dashboard%2Fraw%2Frefs%2Fheads%2Fmain%2Fprocessed%2Fmonthly%2Fde.schliweb.makeacopy.json&query=%24.total_downloads&logo=fdroid&label=Downloads%20last%20month)](https://f-droid.org/packages/de.schliweb.makeacopy/)
+[![Downloads all time](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fkitswas%2Ffdroid-metrics-dashboard%2Fraw%2Frefs%2Fheads%2Fmain%2Fprocessed%2Ftotal%2Fde.schliweb.makeacopy.json&query=%24.total_downloads&logo=fdroid&label=Downloads%20(all%20time))](https://f-droid.org/packages/de.schliweb.makeacopy/)
+
+Or download the latest APK from the [Releases Section](https://github.com/egdels/makeacopy/releases/latest).
+
+> **Official app ID:** `de.schliweb.makeacopy` (Light edition: `de.schliweb.makeacopy.light`).
+> MakeACopy is only distributed via F-Droid, Google Play under this ID, and
+> GitHub Releases of this repository. Apps with the same name but a different
+> package ID or developer are not affiliated with this project.
+
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+
+## APK Verification
+
+All official releases of MakeACopy are signed with one of the following certificates:
+
+- **Upload key** (used for GitHub releases, F-Droid, and sideload APKs)  
+  SHA-256: AE:32:2D:3F:B7:1A:FE:21:DF:47:27:E3:7A:5C:68:03:51:1D:5A:2F:E1:FC:31:35:43:0C:EE:06:99:FA:1B:34
+
+- **Google Play App Signing key** (used for Play Store releases)  
+  SHA-256: C0:71:44:39:CB:51:62:32:A4:47:91:7A:6F:C2:28:1E:45:FA:AA:DD:37:F8:30:B1:01:1F:B4:85:68:8E:0D:64
+
+### Verify with apksigner
+```bash
+apksigner verify --print-certs MakeACopy-vX.Y.Z.apk
+```
+
+## Features
+
+- **Camera Scanning**: Capture documents using the device camera
+- **Edge Detection**: Automatic document edge detection with a custom-trained machine learning model (Apache 2.0), snapped to the page edges
+- **Perspective Correction**: Adjust and crop documents with manual or automatic perspective correction
+- **Image Enhancement**: Output in color, grayscale or black and white, as scanned (Original) or cleaned up (Enhanced)
+- **OCR**: Offline text recognition with PaddleOCR
+- **OCR Review**: Interactive review and correction of OCR results with word-level editing, confidence highlighting, and re-OCR for individual words
+- **PDF Export**: Save as searchable PDF with recognized text
+- **JPEG Export**: Export scans as high-quality JPEG images (configurable quality, color/BW)
+- **Multi-page Scanning**: Combine multiple pages into one document; reorder and manage pages before export
+- **Last Scans**: Quickly access and reuse your most recent scans
+- **Inbox Mode**: Automatically save scans to a predefined folder — ideal for paperless-ngx, Nextcloud, or Syncthing workflows
+- **Share & Save**: Export locally or share with other apps
+- **Dark Mode**: Material 3 theme with day/night support
+- **Privacy-Focused**: 100% offline functionality, no internet connection required
+
+### Accessibility Mode
+- MakeACopy includes an Accessibility Mode that provides spoken and haptic feedback and lets you use the hardware volume keys as the shutter.
+- Guide:
+  - English: [docs/accessibility_mode_guide_en.md](docs/accessibility_mode_guide_en.md)
+  - Deutsch: [docs/accessibility_mode_guide_de.md](docs/accessibility_mode_guide_de.md)
+  - Français: [docs/accessibility_mode_guide_fr.md](docs/accessibility_mode_guide_fr.md)
+
+### Inbox Mode
+- MakeACopy includes an Inbox Mode that automatically saves scans to a predefined folder — ideal for integration with paperless-ngx, Nextcloud, or Syncthing workflows.
+- Guide:
+  - English: [docs/inbox_mode_guide_en.md](docs/inbox_mode_guide_en.md)
+  - Deutsch: [docs/inbox_mode_guide_de.md](docs/inbox_mode_guide_de.md)
+  - Français: [docs/inbox_mode_guide_fr.md](docs/inbox_mode_guide_fr.md)
+
+### OCR Languages
+
+MakeACopy supports fully offline OCR with PaddleOCR; choose the closest script or language group in the OCR language selector during the OCR step.
+
+Supported out of the box:
+- English (English)
+- German (Latin), French (Latin), Italian (Latin), Spanish (Latin), Portuguese (Latin), Dutch (Latin), Polish (Latin), Czech (Latin), Slovak (Latin), Hungarian (Latin), Romanian (Latin), Danish (Latin), Norwegian (Latin), Swedish (Latin), Turkish (Latin)
+- Chinese (Simplified) (Chinese), Chinese (Traditional) (Chinese)
+- Russian (East Slavic), Thai (Thai)
+- Arabic (Arabic), Persian/Farsi (Arabic)
+- Hindi (Devanagari)
+- Greek (Greek)
+
+Select the visible OCR language group for your document:
+
+| Document language | Choose in the OCR language selector |
+|-------------------|-------------------------------------|
+| English | English |
+| German, French, Italian, Spanish, Portuguese, Dutch, Polish, Czech, Slovak, Hungarian, Romanian, Danish, Norwegian, Swedish, Turkish | Latin |
+| Chinese Simplified or Traditional | Chinese |
+| Russian | East Slavic |
+| Thai | Thai |
+| Arabic and Persian/Farsi | Arabic |
+| Hindi | Devanagari |
+| Greek | Greek |
+
+Notes:
+- All OCR runs fully offline on-device.
+- The searchable text layer of a PDF export is invisible and uses a font without visible glyphs that is built into the app (as Tesseract and OCRmyPDF do), so text in every script, Arabic and Persian right-to-left included, can be searched and copied without bundling a font per script.
+
+## Screenshots
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" alt="MakeACopy screenshot 1" width="110" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" alt="MakeACopy screenshot 2" width="110" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_en-US.png" alt="MakeACopy screenshot 3" width="110" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_en-US.png" alt="MakeACopy screenshot 4" width="110" />
+</p>
+
+## Installation
+
+### F-Droid
+
+MakeACopy is F-Droid compliant. The app builds all required native components from source during CI/local builds:
+
+1. **NCNN Native Library**: For ML-assisted edge detection and OCR, NCNN is built from source (CPU only) using the submodule at `external/ncnn` via `scripts/build_ncnn_android.sh`. The result is one library per ABI, `app/src/main/jniLibs/<ABI>/libmakeacopy_ncnn.so` (NCNN linked statically plus a small JNI bridge).
+
+Image processing (perspective correction, dewarping, Enhanced, black and white) is plain Java in the app; NCNN is the only native component. No pre-compiled binaries are stored in the repository.
+
+### GitHub Releases
+
+You can download the latest APKs from the [Releases](https://github.com/egdels/makeacopy/releases) page. Use GitHub Releases if you need the Light edition.
+
+#### Automated Builds
+
+All automated builds are handled by a single GitHub Actions workflow:
+
+- Workflow: [.github/workflows/build-release.yml](.github/workflows/build-release.yml)
+- Triggers: on push to main, pull_request to main, and tags starting with v*
+
+The workflow contains two parallel jobs:
+
+**Full build** (`build`):
+- Sets up JDK 21 (Temurin) and installs Android NDK 28.0.13004108
+- Pins CMake 3.31.6 for deterministic native builds
+- Checks out the external/ncnn submodule
+- Builds NCNN for Android (CPU only, plus the JNI bridge) via scripts/build_ncnn_android.sh — reduced to the layers used by DocQuad corner detection and PaddleOCR V5
+- Builds the Full edition Android app with Gradle
+- Verifies that no test data leaks into release APKs via `:app:verifyNoTestDataInApk`
+- Renames artifacts to `MakeACopy-vX.Y.Z-<abi>-release.apk`, plus the release AAB
+
+**Light build** (`build-light`):
+- Depends on the Full build job and downloads the native libraries (jniLibs) built from source
+- Sets up JDK 21 only (no native build scripts needed)
+- Builds the Light edition: `./gradlew :app:assembleRelease -Pedition=light`
+- Produces per-ABI APKs named `MakeACopy-Light-vX.Y.Z-<abi>-release.apk`
+
+Behavior by event type:
+- Push/PR to main (non-tag):
+  - Builds unsigned artifacts (Full: Release AAB and per-ABI Release APKs; Light: per-ABI Release APKs)
+  - Uploads all artifacts for download from the workflow run
+- Tag (refs/tags/vX.Y.Z):
+  - Optionally decodes a keystore from repository secrets and signs the builds
+  - Verifies APK signatures using apksigner
+  - Renames artifacts to `MakeACopy-vX.Y.Z-<abi>-release.apk` and `MakeACopy-Light-vX.Y.Z-<abi>-release.apk`, plus the release AAB
+  - Generates SHA-256 checksum files for each artifact
+  - Loads release notes from fastlane/metadata/android/en-US/changelogs/<versionCode>.txt
+  - Creates a GitHub Release and attaches all Full and Light APKs, the release AAB, and their .sha256 files
+  - Uploads artifacts to the workflow as well
+
+How to trigger a release build:
+1. Create a tag starting with v (e.g., v1.0.0)
+2. Push the tag to GitHub
+3. The workflow will build NCNN from source, build the app, sign (if secrets provided), verify, checksum, and publish a GitHub Release with artifacts
+
+Notes:
+- All native components are built from source to stay F-Droid compatible; no prebuilt binaries are stored in the repo.
+- Both editions use the same reduced NCNN build, built via `scripts/build_ncnn_android.sh` (CPU only). The Light edition reuses the NCNN libraries from the Full build.
+- The edition is controlled via the Gradle property `edition` (default: `full`). F-Droid builds use the default and require no special configuration.
+- A look at [.github/workflows/build-release.yml](.github/workflows/build-release.yml) shows you how the build process works and how you can reproduce it in your own development environment.
+
+#### Building the Light Edition
+
+```bash
+./gradlew :app:assembleRelease -Pedition=light -PenableAbiSplits=true
+```
+
+The Light edition uses `applicationIdSuffix ".light"` (`de.schliweb.makeacopy.light`) and includes only the PaddleOCR detection model and the Latin recognition model; the OCR language selector offers the Latin group only.
+
+## Architecture
+
+MakeACopy follows the Single-Activity + Multi-Fragment pattern with MVVM architecture.
+
+- **Camera Fragment**: Capture via CameraX/Camera2
+- **Crop Fragment**: Perspective correction
+- **OCR Fragment**: Offline recognition via PaddleOCR
+- **Export Fragment**: PDF/text export
+
+## Libraries Used
+
+| Purpose | Library / Model | License |
+|---------|-----------------|--------|
+| ML Inference | [NCNN](https://github.com/Tencent/ncnn) | BSD 3-Clause |
+| Document Corner Detection | Custom-trained model (NCNN, converted from the ONNX export) | Apache 2.0 |
+| OCR | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 mobile (det + 8× rec) and PP-OCRv6 small (1× rec), converted to NCNN | Apache 2.0 |
+| PDF | own PDF writer (export), Android PdfRenderer (import) | – |
+| UI | Material Components | Apache 2.0 |
+
+Third-party license texts are included in the [`third_party_licenses/`](third_party_licenses/) directory.
+For full attribution details, see the [`NOTICE`](NOTICE) file.
+The app lists every component it contains, with copyright holders and full license texts, under
+Options → App → Open-source licenses; that page is [`OPEN-SOURCE-LICENSES.md`](OPEN-SOURCE-LICENSES.md).
+
+## Submodules
+
+- external/ncnn — NCNN source (tag 20261020) required for ML-assisted corner detection and OCR; BSD 3-Clause License.
+  - Built from source via scripts/build_ncnn_android.sh (CPU only, reduced to the layers the bundled models use).
+  - Result integrated into app/src/main/jniLibs/<ABI>/ (libmakeacopy_ncnn.so: NCNN linked statically plus a small JNI bridge).
+  - See [NOTICE](NOTICE) for attributions.
+
+## Training data & models
+
+This project includes a machine-learning model for document corner detection.
+Only the **exported inference model** (converted to NCNN format) is distributed with the application.
+No training datasets, images, labels, or intermediate checkpoints are included
+or redistributed.
+
+### How the app uses the model
+
+- **Live preview**: one model pass per analysed frame (throttled), smoothed with a One-Euro filter; without a confident result no outline is shown.
+- **Crop screen**: if the first pass is not confident, the image is additionally evaluated at a few fixed rotations (test-time rotation), because strongly tilted documents are the model's main weakness. Confidence is the heatmap peak probability × the agreement between the corner quad and the segmentation mask. The quad is finally snapped to image gradients at full resolution; there is no contour fallback.
+- **Inference** runs on the CPU with NCNN, using two threads.
+
+Accuracy and latency of this pipeline are measured on the device with instrumented tests (`CornerPipelineEvalTest`, `DocQuadLatencyBenchmarkTest`); see [training/EVALUATION.md](training/EVALUATION.md).
+
+### Training documentation
+
+Details about the model architecture, training pipeline, datasets used for
+pretraining and fine-tuning, evaluation methodology, and reproducibility
+considerations are documented separately.
+
+See: [Training README](training/README.md)
+
+### Datasets used during training (not redistributed)
+
+The following publicly available datasets were used **internally** for training
+and evaluation purposes only:
+
+- **UVDoc Dataset**  
+  Used for pretraining to learn generic document geometry and perspective
+  across a wide range of layouts and capture conditions.
+
+- **SmartDoc Dataset (ICDAR 2015)**  
+  Used for fine-tuning and robustness training on real smartphone document
+  capture scenarios.
+
+- **Describable Textures Dataset (DTD)**  
+  Used exclusively during internal training experiments for background
+  diversification (background replacement) to reduce dataset bias.  
+  The dataset itself and any derived images are **not included** in this
+  repository or the application.
+
+- **CORD Dataset (Consolidated Receipt Dataset)**  
+  Used for fine-tuning and evaluation on receipt-specific document layouts
+  and capture conditions (e.g. narrow formats, long aspect ratios, cluttered
+  backgrounds).
+
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)  
+  https://creativecommons.org/licenses/by/4.0/
+
+  The dataset and its annotations remain the property of their respective
+  authors. No CORD images, labels, or derivatives are included or redistributed
+  with this project or the application.
+
+### Licensing note
+
+The exported inference model is an independently created work and is
+licensed under the **Apache License 2.0**, consistent with the rest of this
+project.
+
+Dataset licenses remain with their respective authors.
+All datasets mentioned above (including UVDoc, SmartDoc, DTD, and CORD) are used
+strictly for **internal training and evaluation**. No dataset images, labels,
+derived images, or training checkpoints are redistributed as part of this
+project or the application.
+
+For details, see the [`NOTICE`](NOTICE) file.
+
+## Privacy
+
+MakeACopy respects your privacy:
+
+- Works 100% offline
+- No tracking, telemetry, or analytics
+- No cloud upload
+- Requires only the camera permission (plus vibration for haptic feedback); files are reached through the system file dialogs, not a storage permission
+
+See our [Privacy Policy](https://egdels.github.io/makeacopy/privacy.html) for details.
+
+## Related Projects
+
+### SambaLite
+
+[SambaLite](https://github.com/egdels/SambaLite) is a lightweight open-source
+SMB client for Android that provides secure access to NAS and network shares.
+
+When used together with MakeACopy, it enables a fully automated document
+workflow:
+
+```
+Paper
+   ↓
+Scan with MakeACopy
+   ↓
+Inbox folder
+   ↓
+SambaLite sync
+   ↓
+NAS / archive
+```
+
+This combination turns an Android phone into a **mobile document scanner
+for network-based archives**.
+
+### Sheet
+
+[Sheet](https://github.com/egdels/sheet) is a rewrite of MakeACopy in Kotlin,
+developed entirely by prompting an AI coding agent, directed and checked by the
+same developer.
+
+The two apps take different paths. MakeACopy is powerful and offers many
+options: document library, import of images and PDFs, filters, OCR review,
+Inbox Mode, Accessibility Mode. Sheet is simple from the user's point of view:
+point the camera at a page, get a searchable PDF in a folder you chose. No
+settings screen, and the OCR language is detected automatically. Both share the
+same corner model and PaddleOCR pipeline.
+
+Several results from Sheet have already flowed back into MakeACopy: image
+processing in plain Java instead of OpenCV, a single PaddleOCR path instead of
+Tesseract, edge snapping without a contour fallback, and a PDF writer of its
+own instead of PDFBox. Code ported from Sheet is contributed to MakeACopy by its
+author under the Apache License 2.0.
+
+Sheet is a demonstration and is not published on F-Droid or Google Play. Its
+README also documents an experiment on how AI-assisted code can, and cannot,
+be recognised.
+
+## Contributing
+
+Contributions welcome!
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
+
+## Future Enhancements
+
+- Add more languages to OCR detection
+- Extend and refine the PaddleOCR V5 path
+
+## 🙌 Community Hall of Fame
+
+A big thank you to the people who make *MakeACopy* better:
+
+- Our very first supporter — created an issue, helped with a fix, and even made a donation.  
+  This is the spirit of open source: collaboration, improvement, and appreciation.
+- **KalleMerkt** (from the [android-hilfe.de](https://www.android-hilfe.de/) community) – provided valuable suggestions to make the user experience smoother and more intuitive.
+- **tofg** – stayed persistent and helped track down a tricky SD card issue affecting some devices. Thanks to thorough testing, the fix now benefits all users.
+- **Felix H.** – supported the project with a kind donation at a moment of self-doubt,  
+  a reminder that *MakeACopy* truly means something to people out there.
+- **teastrainer** – tested several release candidates with remarkable precision and patience,  
+  helping to refine the crop and rotation workflow step by step.  
+  A great example of constructive collaboration.
+- **dansseg** – provided a highly precise bug report and helped validate the fix by testing multiple release candidates.  
+  His report made it possible to identify and resolve a critical Android 15 crash on the Redmi Note 13 Pro 5G quickly and reliably.  
+  A great example of how fast and precise open-source collaboration can be.
+- **hekele1022** – tested multiple release candidates on a Sony Xperia device, providing logs and feedback that confirmed the new camera system works reliably without any device-specific hacks.  
+  A key contribution that helped make *MakeACopy* fully cross-device compatible.
+- **djayko** – helped test Sony builds with great patience in real-world use, confirming the stability of the new camera flow.  
+  A calm, steady tester spirit that every open-source project dreams of.
+- **pvagner (Peter)** – initiated and co-shaped the **Accessibility Mode** through issue-driven discussion and extensive real-world testing.  
+  His detailed feedback led to substantial improvements in camera guidance, OCR rotation and export behavior, and the accessibility documentation (see issue #44).
+
+  Working together with Peter on accessibility was genuinely enjoyable.  
+  The collaboration was constructive, thoughtful, and ultimately helped improve *MakeACopy* as a whole.
+
+### 📝 Notes from the Field
+
+- A public review claimed that *MakeACopy* installs other apps and drains the battery.  
+  This is technically impossible, as the app only requests the `CAMERA` and `VIBRATE` permissions and has no Internet access.  
+  This highlights how misunderstandings can sometimes appear in public reviews.
+
+- An anonymous email criticized the application size without providing actionable feedback.  
+  While not directly addressable, it serves as a reminder that open-source projects may also receive non-constructive input.
+
+Want to join the Hall of Fame?  
+Contribute code, file helpful issues, or support the project.
+
+## ❤️ Support this project
+MakeACopy is free and open source.
+If you find it useful, please consider supporting development:
+
+[![Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-orange)](https://ko-fi.com/egdels)
+[![PayPal](https://img.shields.io/badge/Donate-PayPal-blue)](https://www.paypal.com/paypalme/egdels)
+
+## License
+
+```
+Copyright 2025 Christian Kierdorf
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```

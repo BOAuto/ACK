@@ -1,0 +1,517 @@
+<resources>
+    <string name="app_name">MakeACopy</string>
+
+    <string name="tip_text_mode_editing">Textový režim: Zalomenia riadkov a interpunkcia sa momentálne normalizujú na
+        medzery. Ak sa zadá menej slov, ako bolo rozpoznaných, zvyšné slová OCR zostanú nezmenené. Zmeny sa použijú po
+        krátkej prestávke.
+    </string>
+
+    <!-- New menu items for document scanner -->
+    <string name="title_camera">Fotoaparát</string>
+    <string name="title_crop">Orezať</string>
+    <string name="title_ocr">OCR</string>
+    <string name="title_export">Exportovať</string>
+
+    <!-- Button labels -->
+    <string name="btn_scan">Skenovať</string>
+    <string name="btn_crop">Orezať</string>
+    <string name="btn_process">Spracovať</string>
+    <string name="btn_share">Zdieľať</string>
+    <string name="btn_share_text">Zdieľať text</string>
+    <string name="next">Ďalej</string>
+    <string name="back">Späť</string>
+
+    <!-- Messages -->
+    <string name="msg_camera_permission_required">Na skenovanie dokumentov je potrebné povolenie na používanie
+        fotoaparátu
+    </string>
+    <string name="confirm">Potvrdiť</string>
+    <string name="camera_ready_tap_the_button_to_scan_a_document">Fotoaparát je pripravený. Klepnite na tlačidlo pre
+        skenovanie dokumentu.
+    </string>
+    <string name="captured_image">Zachytený obrázok</string>
+    <string name="image_to_crop">Obrázok na orezanie</string>
+    <string name="cropped_image">Orezaný obrázok</string>
+    <string name="document_preview">Náhľad dokumentu</string>
+    <string name="include_ocr_text">Exportovať OCR ako samostatný TXT</string>
+    <string name="ocr_results_will_appear_here">Výsledky OCR sa zobrazia tu</string>
+    <string name="ocr_no_text_detected">Text nebol rozpoznaný</string>
+    <string name="adjust_the_trapezoid_corners_to_select_the_area_to_crop_then_tap_the_crop_button">Upravte rohy
+        lichobežníka pre výber oblasti orezania, potom klepnite na tlačidlo Orezať.
+    </string>
+    <string name="no_document_ready_process_ocr_first">Žiadny dokument nie je pripravený. Najprv spustite OCR.</string>
+    <string name="document_ready_for_export">Dokument pripravený na export</string>
+    <string name="processing_image">Spracováva sa obrázok…</string>
+    <string name="no_image_processed_crop_an_image_first">Žiadny obrázok nebol spracovaný. Najprv orežte obrázok.
+    </string>
+    <string name="ocr_processing_complete_tap_the_button_to_proceed_to_export">Spracovanie OCR dokončené. Klepnite na
+        tlačidlo pre pokračovanie na export.
+    </string>
+
+    <string name="ocr_found_rotation">Nájdená rotácia: %1$d°</string>
+    <string name="ocr_score">Skóre OCR: %1$d%%</string>
+    <string name="ocr_found_rotation_with_score">Nájdená rotácia: %1$d° — skóre OCR: %2$d%%</string>
+
+    <!-- Dodatočné vysvetlenie pridané v dialógu „Vysvetliť režimy rozpoznávania“ -->
+
+    <string name="initializing_camera">Inicializuje sa fotoaparát…</string>
+    <string name="resetting_camera">Resetuje sa fotoaparát…</string>
+    <string name="error_initializing_camera">Chyba pri inicializácii fotoaparátu: %1$s</string>
+    <string name="error_camera_provider_null">Inicializácia fotoaparátu zlyhala – poskytovateľ je null</string>
+    <string name="error_camera_not_initialized">Fotoaparát nie je inicializovaný. Skúste to znova.</string>
+    <string name="error_image_capture_failed">Zachytenie obrázka zlyhalo: %1$s</string>
+    <string name="error_displaying_image">Chyba pri zobrazovaní obrázka: %1$s</string>
+    <string name="error_resetting_camera">Chyba pri resete fotoaparátu: %1$s</string>
+    <string name="error_toggling_flashlight">Chyba pri prepínaní blesku: %1$s</string>
+    <string name="error_camera_preview_failed">Náhľad fotoaparátu sa nepodarilo spustiť. Skúste to znova.</string>
+    <string name="app_language_label">Jazyk aplikácie</string>
+    <string name="menu_help">Pomocník</string>
+    <string name="menu_privacy_policy">Zásady ochrany osobných údajov</string>
+    <string name="menu_licenses">Licencie open source</string>
+    <string name="app_language_system_default">Predvolené systémom</string>
+
+    <string name="share_logs">Zdieľať záznamy</string>
+    <string name="share_logs_subject">Diagnostické záznamy MakeACopy</string>
+    <string name="share_logs_chooser_title">Zdieľať záznamy cez…</string>
+    <string name="share_logs_error">Záznamy sa nepodarilo pripraviť: %1$s</string>
+
+    <!-- Export options -->
+    <string name="convert_to_grayscale">Odtiene sivej</string>
+    <string name="export_format_label">Formát exportu</string>
+
+    <!-- Flashlight options -->
+    <string name="toggle_flashlight">Prepnúť blesk</string>
+    <string name="flashlight_on">Blesk zapnutý</string>
+    <string name="flashlight_off">Blesk vypnutý</string>
+    <string name="flashlight_not_available">Blesk nie je dostupný na tomto zariadení</string>
+    <string name="low_light_detected">Zistené slabé osvetlenie. Zapnúť blesk?</string>
+    <string name="options_section_scan">Skenovanie</string>
+    <string name="options_section_camera">Fotoaparát</string>
+    <string name="options_section_app">Aplikácia</string>
+    <string name="options_section_library">Knižnica</string>
+    <string name="options_group_expanded">Rozbalené</string>
+    <string name="options_group_collapsed">Zbalené</string>
+    <string name="options_group_expand">Rozbaliť</string>
+    <string name="options_group_collapse">Zbaliť</string>
+    <string name="low_light_prompt_option">Pri slabom svetle ponúknuť baterku</string>
+    <string name="low_light_dont_ask_again">Už sa nepýtať</string>
+
+    <!-- Exposure compensation -->
+    <string name="exposure_compensation_label">EV %1$s</string>
+    <string name="exposure_compensation_cd">Posuvník kompenzácie expozície</string>
+    <string name="exposure_compensation_option">Kompenzácia expozície</string>
+    <string name="manual_focus_auto">AF</string>
+    <string name="manual_focus_label">MF %1$d%%</string>
+    <string name="manual_focus_cd">Posuvník manuálneho zaostrenia</string>
+    <string name="manual_focus_af_button_cd">Prepnúť na automatické zaostrovanie</string>
+    <string name="autofocus_enabled">Automatické zaostrovanie zapnuté</string>
+    <string name="manual_focus_locked">Manuálne zaostrenie uzamknuté</string>
+    <string name="manual_focus_option">Manuálne zaostrenie</string>
+    <string name="focus_quality_option">Indikátor kvality zaostrenia</string>
+    <string name="tap_to_focus_started">Zaostrovanie…</string>
+    <string name="tap_to_focus_done">Zaostrenie upravené</string>
+    <string name="tap_to_focus_not_locked">Tu sa nepodarilo uzamknúť zaostrenie</string>
+    <string name="tap_to_focus_not_supported">Zaostrenie klepnutím tu nie je podporované</string>
+    <string name="tap_to_focus_failed">Tu sa nepodarilo zaostriť</string>
+    <string name="focus_quality_low">Kvalita zaostrenia: nízka</string>
+    <string name="focus_quality_good">Kvalita zaostrenia: dobrá</string>
+    <string name="focus_quality_excellent">Kvalita zaostrenia: vynikajúca</string>
+    <string name="camera_zoom_title">Priblíženie / objektív</string>
+    <string name="camera_zoom_cd">Vybrať priblíženie alebo objektív</string>
+    <string name="camera_zoom_ratio">%1$s×</string>
+    <string name="camera_zoom_not_available">Priblíženie nie je na tomto zariadení dostupné</string>
+
+    <!-- JPEG mode labels -->
+
+    <string name="pdf_bw_mode_robust">Čiernobiely</string>
+    <string name="skip_ocr_export_only">Preskočiť OCR (iba export)</string>
+    <string name="ocr_in_background">OCR na pozadí (kontrola textu na obrazovke exportu)</string>
+    <string name="skip_cropping">Preskočiť orezanie</string>
+    <string name="skip_edge_detection">Preskočiť detekciu okrajov</string>
+    <string name="preview_corner_detection">Náhľad detekcie rohov</string>
+    <string name="btn_pick_image">Načítať</string>
+    <string name="pick_image_cd">Načítať existujúci obrázok</string>
+    <!-- Multipage Export -->
+    <string name="add_another_page">Pridať stránku</string>
+
+    <string name="clear_all_pages">Vymazať všetko</string>
+    <string name="remove_this_page">Odstrániť túto stránku</string>
+    <string name="multipage_not_implemented">Viacstránkový export zatiaľ nie je implementovaný</string>
+
+    <!-- Reorder controls -->
+    <string name="move_page_left">Presunúť stránku doľava</string>
+    <string name="move_page_right">Presunúť stránku doprava</string>
+
+    <!-- Back confirmation -->
+    <string name="confirm_clear_multipage_title">Vymazať stránky?</string>
+    <string name="confirm_clear_multipage_message">Bolo pridaných viac stránok. Chcete všetky vymazať a vrátiť sa
+        späť?
+    </string>
+    <string name="cancel">Zrušiť</string>
+
+    <!-- Clear all confirmation -->
+    <string name="confirm_clear_pages_title">Vymazať všetky stránky?</string>
+    <string name="confirm_clear_pages_message">Chcete odstrániť všetky stránky z náhľadu?</string>
+
+    <!-- Registry Picker -->
+    <string name="picker_title_completed_scans">Vyberte z dokončených skenov</string>
+    <string name="picker_empty">Neboli nájdené žiadne dokončené skeny</string>
+    <!-- Library default collection -->
+    <string name="collection_completed_scans">Dokončené skeny</string>
+    <string name="done">Ďalej</string>
+    <string name="thumbnail">Miniatúra</string>
+    <string name="delete">Odstrániť</string>
+
+    <!-- Picker bulk actions -->
+    <string name="select_all">Vybrať všetko</string>
+    <string name="deselect_all">Zrušiť výber</string>
+
+    <string name="added_pages_from_registry">Pridané %1$d stránok z registra</string>
+
+    <!-- Add page options -->    <!-- Picker states -->
+    <string name="missing_file">Chýbajúci súbor</string>
+
+    <!-- Inline OCR -->
+    <string name="ocr_processing_started">Prebieha OCR…</string>
+    <string name="ocr_processing_finished">OCR pridané pre túto stránku</string>
+    <string name="ocr_processing_failed">Vložené OCR zlyhalo</string>
+
+    <!-- Registry Picker: context action -->
+    <string name="remove_from_registry_title">Odstrániť z registra</string>
+    <string name="remove_from_registry_message">Odstrániť túto položku a súvisiace súbory?</string>
+    <string name="remove">Odstrániť</string>
+    <string name="removed_from_registry_toast">Položka odstránená</string>
+
+    <!-- PDF quality presets -->
+    <string name="pdf_preset_high">Vysoká (300 dpi, q85)</string>
+    <string name="pdf_preset_standard">Štandardná (200 dpi, q72)</string>
+    <string name="pdf_preset_small">Malá (150 dpi, q62)</string>
+    <string name="pdf_preset_very_small">Veľmi malá (110 dpi, q52)</string>
+    <string name="btn_options">Možnosti</string>
+    <string name="btn_save">Uložiť</string>
+    <string name="btn_new">Nové skenovanie</string>
+    <string name="btn_review">Kontrola</string>
+    <string name="edit_word_title">Upraviť slovo</string>
+    <string name="cm_edit">Upraviť…</string>
+    <string name="cm_merge_next">Zlúčiť s nasledujúcim</string>
+    <string name="cm_split">Rozdeliť</string>
+    <string name="cm_delete">Odstrániť</string>
+    <string name="cm_case">Veľké/malé písmená</string>
+    <string name="cm_lang">Jazyk…</string>
+    <string name="case_upper">VEĽKÉ PÍSMENÁ</string>
+    <string name="case_lower">malé písmená</string>
+    <string name="case_title">Veľké začiatočné písmená</string>
+    <string name="dialog_language_title">Nastaviť kód jazyka</string>
+
+    <!-- Rotation -->
+    <string name="rotate_left_cd">Otočiť stránku o 90° doľava</string>
+    <string name="rotate_right_cd">Otočiť stránku o 90° doprava</string>
+
+    <!-- OCR models management -->
+
+
+    <!-- OCR models hint -->
+
+    <!-- Režimy rozpoznávania OCR – vysvetlenie -->
+
+    <!-- Výber režimu rozpoznávania OCR -->
+    <string name="opt_paddle_best_ocr">Najlepšia kvalita Paddle OCR (pomalšie)</string>
+    <string name="opt_multi_column_ocr">Viacstĺpcové rozloženie (noviny, časopisy)</string>
+
+    <!-- Labels -->
+    <string name="label_language">Jazyk</string>
+
+    <!-- OCR Review: Status chips formatting -->
+    <string name="words_count_suffix_format">%1$d S</string>
+    <string name="low_percent_format">Nízka %1$d%%</string>
+    <string name="low_placeholder">Nízka —</string>
+    <!-- Initial placeholders for status chips -->
+    <string name="words_count_initial">0 S</string>
+    <string name="lang_placeholder">—</string>
+
+    <!-- Accessibility content descriptions -->
+    <string name="cd_close">Zavrieť</string>
+    <string name="cd_zoom_chip_open_menu">Otvoriť ponuku priblíženia</string>
+    <string name="cd_minimap">Prehľad dokumentu, klepnite pre preskočenie
+    </string>    <!-- A11y content descriptions for menu items -->    <!-- Inline edit bottom sheet validation -->
+    <string name="error_empty_input">Zadajte prosím hodnotu</string>
+
+    <!-- Collections / Library (feature-flagged) -->
+    <string name="new_collection_title">Nová kolekcia</string>
+    <string name="collection_name_hint">Názov kolekcie</string>
+    <string name="create">Vytvoriť</string>
+    <string name="collection_not_empty">Kolekcia nie je prázdna</string>
+    <string name="collection_items_count">%1$d položka(y)</string>
+    <string name="deleted">Odstránené</string>
+    <string name="open_collections">Kolekcie</string>
+    <string name="index_existing_scans">Indexovať existujúce skeny</string>
+    <string name="rename">Premenovať</string>
+    <string name="ok">OK</string>
+    <string name="no_scans_yet">Zatiaľ žiadne skeny</string>
+    <string name="rename_collection_title">Premenovať kolekciu</string>
+    <string name="action_add_to_collection">Pridať do kolekcie…</string>
+    <string name="place_in_collection_title">Pridať do kolekcie</string>
+    <string name="create_new_collection">Vytvoriť novú kolekciu…</string>
+    <string name="scan_added_to_collection">Sken pridaný do „%1$s“</string>
+
+    <!-- Export: Library actions dialog -->
+    <string name="library_actions">Akcie knižnice</string>    <!-- Library list: collections membership -->
+    <string name="in_collections_prefix">V: %1$s</string>
+    <!-- Delete confirmation (ScanDetails) -->
+    <string name="delete_warning_irreversible">Súbor bude odstránený zo zariadenia. Túto akciu nie je možné vrátiť
+        späť.
+    </string>
+
+    <!-- ExportFragment toasts -->
+    <string name="no_document_to_export">Žiadny dokument na export</string>
+    <string name="failed_to_export_document">Export dokumentu zlyhal</string>
+    <string name="error_during_export_with_reason">Chyba počas exportu: %1$s</string>
+    <string name="document_exported">Dokument %1$s exportovaný</string>
+    <string name="document_multipage_exported">Dokument (viacstranový) %1$s exportovaný</string>
+    <string name="no_target_selected">Nie je vybraný cieľ</string>
+    <string name="image_exported">Obrázok %1$s exportovaný</string>
+    <string name="failed_to_export_image">Export obrázka zlyhal</string>
+    <string name="error_during_jpeg_export_with_reason">Chyba počas exportu JPEG: %1$s</string>
+    <string name="zip_exported">ZIP %1$s exportovaný</string>
+    <string name="failed_to_export_zip">Export ZIP zlyhal</string>
+    <string name="error_during_zip_export_with_reason">Chyba počas exportu ZIP: %1$s</string>
+    <string name="ocr_text_exported_as_txt">OCR text exportovaný ako TXT</string>
+    <string name="error_exporting_ocr_text_with_reason">Chyba pri exporte OCR textu: %1$s</string>
+    <string name="no_document_to_share_export_first">Žiadny dokument na zdieľanie. Najprv exportujte dokument.</string>
+    <string name="error_sharing_document_with_reason">Chyba pri zdieľaní dokumentu: %1$s</string>
+    <string name="feature_scan_library_disabled">Funkcia knižnice skenov je deaktivovaná</string>
+    <string name="navigation_failed">Navigácia zlyhala</string>
+
+    <!-- ScanDetailsFragment toasts -->
+    <string name="missing_scan_id">Chýba ID skenu</string>
+    <string name="picker_failed">Výber zlyhal</string>
+    <string name="share_failed">Zdieľanie zlyhalo</string>
+    <string name="no_app_found_to_open_file">Nenašla sa aplikácia na otvorenie tohto súboru</string>
+
+    <!-- ScansLibraryFragment toasts/dialogs -->
+    <string name="remove_from_collection_question">Odstrániť z tejto kolekcie?</string>
+    <string name="removed_from_collection">Odstránené z kolekcie</string>
+    <string name="indexed_new_items">Zindexovaných %1$d nových položiek</string>
+    <string name="nothing_new_to_index">Žiadne nové položky na indexovanie</string>
+
+    <!-- ScansLibraryFragment: viacnásobný výber na odstránenie -->
+    <string name="select_scans">Vybrať skeny</string>
+    <string name="exit_selection">Ukončiť režim výberu</string>
+    <string name="selected_count">Vybraté: %1$d</string>
+    <string name="delete_selected">Odstrániť (%1$d)</string>
+    <plurals name="delete_selected_warning">
+        <item quantity="one">%1$d súbor bude odstránený zo zariadenia. Túto akciu nie je možné vrátiť späť.</item>
+        <item quantity="few">%1$d súbory budú odstránené zo zariadenia. Túto akciu nie je možné vrátiť späť.</item>
+        <item quantity="many">%1$d súboru bude odstránené zo zariadenia. Túto akciu nie je možné vrátiť späť.</item>
+        <item quantity="other">%1$d súborov bude odstránených zo zariadenia. Túto akciu nie je možné vrátiť späť.</item>
+    </plurals>
+
+    <!-- Accessibility guidance phrases -->
+    <string name="a11y_hint_ok">Dokument zarovnaný</string>
+    <string name="a11y_hint_move_left">Posuňte doľava</string>
+    <string name="a11y_hint_move_right">Posuňte doprava</string>
+    <string name="a11y_hint_move_up">Posuňte nahor</string>
+    <string name="a11y_hint_move_down">Posuňte nadol</string>
+    <string name="a11y_hint_move_closer">Bližšie k povrchu</string>
+    <string name="a11y_hint_move_back">Ďalej od povrchu</string>
+    <string name="a11y_hint_too_far">Priblížte sa. Dokument je príliš ďaleko.</string>
+    <string name="a11y_hint_tilt_left">Nakloňte doľava</string>
+    <string name="a11y_hint_tilt_right">Nakloňte doprava</string>
+    <string name="a11y_hint_tilt_forward">Nakloňte dopredu</string>
+    <string name="a11y_hint_tilt_back">Nakloňte dozadu</string>
+    <string name="a11y_hold_still">Držte nehybne</string>
+
+    <!-- Accessibility Mode -->
+    <string name="a11y_doc_ready">Dokument zistený — pripravený na zachytenie.</string>
+    <string name="a11y_no_document_detected">Nebol zistený žiadny dokument.</string>
+    <string name="a11y_orientation_portrait_tip">Vyzerá to na portrét. Držanie telefónu na výšku zvyčajne najlepšie
+        vyhovuje vysokým stránkam.
+    </string>
+    <string name="a11y_orientation_landscape_tip">Vyzerá to na krajinu. Skúste držať telefón na šírku pre široké
+        stránky.
+    </string>
+    <string name="a11y_crop_summary_detected">Analýza zachyteného obrázka: dokument bol rozpoznaný.</string>
+    <string name="a11y_crop_summary_no_doc">Analýza zachyteného obrázka: nebol zistený žiadny dokument.</string>
+    <string name="accessibility_mode_label">Režim prístupnosti</string>
+    <string name="protect_screen_content_option">Skryť skeny pred snímkami obrazovky a nedávnymi aplikáciami</string>
+    <string name="a11y_camera_ready">Fotoaparát pripravený. Dvojitým ťuknutím na „Skenovať“ zachytíte.</string>
+    <string name="a11y_low_light_toggle_flash">Zistené slabé osvetlenie. Dvojitým ťuknutím na „Blesk“ ho zapnete.
+    </string>
+    <string name="a11y_capture_failed">Zachytenie zlyhalo.</string>
+    <string name="a11y_volume_shutter_hint">Tip: V režime prístupnosti môžete snímať aj tlačidlami hlasitosti.</string>
+    <string name="a11y_capture_success">Obrázok zachytený.
+    </string>    <!-- Prístupnosť: popis položiek zoznamu a oznámenia -->
+    <string name="page_n_of_m">Strana %1$d z %2$d</string>
+    <string name="pages_count_announcement">Počet strán: %1$d</string>
+    <string name="export_started">Export spustený</string>
+    <string name="page_removed">Strana odstránená</string>
+    <string name="page_moved_to_position">Presunuté na pozíciu %1$d</string>
+
+    <!-- Options: OCR auto-rotate toggle -->
+    <string name="opt_ocr_auto_rotate_apply_export">Automatické otočenie OCR (použiť aj pri exporte)</string>
+    <string name="error_unknown_file_type">Neznámy typ súboru</string>
+    <!-- Options: OCR post-processing toggle -->
+    <string name="error_unsupported_file_type">Tento typ súboru nie je podporovaný</string>
+    <string name="error_cannot_open_pdf">Nie je možné otvoriť PDF</string>
+    <string name="error_pdf_empty">PDF neobsahuje žiadne stránky</string>
+    <string name="error_pdf_import_failed">Import PDF zlyhal</string>
+    <string name="error_pdf_page_render_failed">Stránku sa nepodarilo vykresliť</string>
+    <string name="pdf_select_page">Vybrať stránku</string>
+    <string name="pdf_page_number">Stránka %1$d</string>
+    <!-- Multi-page PDF import (Session 1) -->
+    <string name="pdf_select_pages">Vybrať strany</string>
+    <string name="pdf_select_all">Vybrať všetko</string>
+    <string name="pdf_import_pages">Importovať (%1$d)</string>
+    <string name="pdf_import_one_page">Importovať (1)</string>
+    <string name="pdf_import_zero_pages">Importovať</string>
+    <string name="pdf_importing_title">Importuje sa PDF</string>
+    <string name="pdf_importing_progress">Strana %1$d z %2$d</string>
+    <string name="pdf_import_summary_failed">Importovaných strán: %1$d, zlyhalo: %2$d</string>
+    <string name="pdf_import_cancelled">Import zrušený</string>
+    <string name="pdf_import_nothing_imported">Nepodarilo sa importovať žiadnu stranu</string>
+    <string name="error_insufficient_storage">Nedostatok voľného úložiska na import týchto strán</string>
+    <!-- Batch OCR (multi-page documents) -->
+    <string name="ocr_batch_title">OCR</string>
+    <string name="ocr_batch_option_current">Aktuálna stránka</string>
+    <string name="ocr_batch_option_selected">Vybrané stránky…</string>
+    <string name="ocr_batch_option_all">Všetky stránky</string>
+    <string name="ocr_batch_option_language">Jazyk OCR (%1$s)…</string>
+    <string name="ocr_batch_option_review">Skontrolovať text…</string>
+    <string name="ocr_review_no_text">Táto strana nemá žiadny text OCR na kontrolu</string>
+    <string name="ocr_review_save_failed">Skontrolovaný text sa nepodarilo uložiť</string>
+    <string name="ocr_batch_select_pages">Vybrať stránky pre OCR</string>
+    <string name="ocr_batch_running_title">Prebieha OCR</string>
+    <string name="ocr_batch_already_running">OCR už prebieha</string>
+    <string name="ocr_batch_nothing_to_do">Všetky stránky už majú OCR</string>
+    <string name="ocr_batch_finished_title">OCR dokončené</string>
+    <string name="ocr_batch_summary">%1$d úspešných, %2$d neúspešných</string>
+    <string name="ocr_batch_summary_skipped">%1$d preskočených</string>
+    <string name="ocr_batch_retry_failed">Zopakovať neúspešné</string>
+    <string name="ocr_batch_cancelled">OCR zrušené</string>
+
+    <!-- Multi-language OCR selection -->
+    <string name="select_ocr_languages">Vyberte jazyky OCR</string>
+    <!-- OCR Review: Discard changes dialog -->
+    <string name="title_discard_changes">Zahodiť zmeny?</string>
+    <string name="msg_discard_changes">Máš neuložené zmeny. Chceš ich zahodiť?</string>
+    <string name="btn_discard">Zahodiť</string>
+
+    <string name="btn_reocr">Znova spustiť OCR</string>
+    <string name="reocr_processing">Prebieha opätovné spustenie OCR…</string>
+    <string name="reocr_success">Slovo aktualizované: %1$s</string>
+    <string name="reocr_failed">Opätovné spustenie OCR zlyhalo</string>
+    <string name="reocr_no_language">Najprv vyber jazyk</string>
+
+    <!-- Zoom popover -->
+    <string name="zoom_100">100 %</string>
+    <string name="zoom_200">200 %</string>
+    <string name="zoom_300">300 %</string>
+    <string name="zoom_400">400 %</string>
+    <string name="zoom_fit">Prispôsobiť</string>
+
+    <!-- Segmented control labels -->
+    <string name="label_layout">Rozloženie</string>
+    <string name="label_text">Text</string>
+    <string name="label_document">Dokument</string>
+
+    <!-- Page format selection (PDF export) -->
+    <string name="page_format_label">Veľkosť stránky</string>
+    <string name="dpi_settings_label">Nastavenia DPI</string>
+    <string name="page_format_fit">Prispôsobiť obrázku (odporúčané)</string>
+    <string name="page_format_a4">A4</string>
+    <string name="page_format_letter">US Letter</string>
+    <string name="page_format_legal">Legal</string>
+
+    <string name="restore_access">Obnoviť prístup</string>
+    <string name="status">Stav</string>
+    <string name="ocr_text_editor_hint">Upraviť text OCR</string>
+
+    <!-- Scan cleanup settings -->
+    <string name="scan_cleanup_settings">Nastavenia čistenia dokončených skenov</string>
+    <string name="cleanup_policy">Zásady čistenia</string>
+    <string name="cleanup_policy_none">Žiadne (ponechať všetko)</string>
+    <string name="cleanup_policy_max_age">Podľa veku</string>
+    <string name="cleanup_policy_max_count">Podľa počtu</string>
+    <string name="cleanup_policy_max_storage">Podľa úložiska</string>
+    <string name="cleanup_policy_combined">Kombinované</string>
+    <string name="cleanup_max_age_days">Maximálny vek (dni)</string>
+    <string name="cleanup_max_count">Maximálny počet</string>
+    <string name="cleanup_max_storage_mb">Maximálne úložisko (MB)</string>
+    <string name="inbox_mode">Režim Inbox</string>
+    <string name="inbox_mode_enable">Povoliť predvolený priečinok exportu</string>
+    <string name="inbox_select_folder">Vybrať priečinok</string>
+    <string name="inbox_folder_set">Priečinok Inbox: %1$s</string>
+    <string name="inbox_folder_none">Žiadny priečinok nevybraný</string>
+    <string name="inbox_saved">✓ Uložené do Inboxu</string>
+    <string name="inbox_permission_lost">Prístup k priečinku Inbox stratený. Vyberte nový priečinok.</string>
+    <string name="inbox_no_folder_selected">Najprv vyberte priečinok Inbox.</string>
+    <string name="inbox_clear">Vymazať priečinok Inbox</string>
+    <string name="inbox_filename_format">Formát názvu súboru</string>
+    <string name="inbox_auto_new_scan">Po exporte automaticky spustiť nové skenovanie</string>
+    <string name="inbox_filename_date_scan">Dátum + Scan (2026-03-04_scan)</string>
+    <string name="inbox_filename_date_time_scan">Dátum + čas + Scan (2026-03-04_143022_scan)</string>
+    <string name="inbox_filename_date_only">Iba dátum (2026-03-04)</string>
+    <string name="pdf_bw_mode_none">Farba</string>
+    <!-- Translations added for missing strings -->
+    <string name="confirm_remove_page_title">Odstrániť stranu?</string>
+    <string name="confirm_remove_page_message">Chcete odstrániť túto stranu z filmového pásu?</string>
+    <string name="crop_aspect_label">Pomer strán</string>
+    <string name="crop_aspect_auto">Auto (odporúčané)</string>
+    <string name="crop_aspect_original">Ponechať originál (bez korekcie)</string>
+    <string name="crop_aspect_a3">A3</string>
+    <string name="crop_aspect_a4">A4</string>
+    <string name="crop_aspect_a5">A5</string>
+    <string name="crop_aspect_letter">US Letter</string>
+    <string name="crop_aspect_legal">Legal</string>
+    <string name="crop_aspect_custom">Vlastné…</string>
+    <string name="crop_aspect_custom_with_ratio">Vlastné (%1$s : %2$s)</string>
+    <string name="crop_aspect_custom_dialog_title">Vlastný pomer strán</string>
+    <string name="crop_aspect_custom_width_hint">Šírka</string>
+    <string name="crop_aspect_custom_height_hint">Výška</string>
+    <string name="crop_aspect_custom_invalid">Zadajte kladné čísla v rozsahu 1:1 až 1:20.</string>
+    <string name="crop_hint_corner_off_image">Roh mimo obrázka — výstup môže obsahovať čierne okraje</string>
+    <string name="crop_edge_dragged">Hrana vybraná. Potiahnutím presuňte hranu.</string>
+    <!-- FR #72: Re-Edit shape from export preview -->
+    <string name="btn_edit_crop">Upraviť orezanie</string>
+    <string name="edit_crop_original_unavailable">Pôvodný obrázok už nie je k dispozícii — orezanie nie je možné znova upraviť.</string>
+    <!-- FR #72 companion: Snap-to-Right-Angle -->
+    <string name="crop_snap_engaged">Hrana bola zarovnaná na pravý uhol</string>
+    <string name="crop_snap_toggle_cd">Prepnúť zarovnávanie na pravý uhol</string>
+    <string name="crop_snap_toggle_on">Zarovnávanie na pravý uhol zapnuté</string>
+    <string name="crop_snap_toggle_off">Zarovnávanie na pravý uhol vypnuté</string>
+    <!-- Issue #91: Manual dewarping of curved book pages (curved crop edges) -->
+    <string name="crop_curved_mode">Zakrivené hrany</string>
+    <string name="crop_curved_mode_cd">Prepnúť zakrivené hrany pre knižné strany</string>
+    <string name="crop_curved_mode_on">Zakrivené hrany zapnuté</string>
+    <string name="crop_curved_mode_off">Zakrivené hrany vypnuté</string>
+    <string name="crop_depth_slider_cd">Upraviť hĺbku perspektívy</string>
+    <string name="crop_hint_drag_edge_top">Potiahnutím presuniete hornú hranu</string>
+    <string name="crop_hint_drag_edge_right">Potiahnutím presuniete pravú hranu</string>
+    <string name="crop_hint_drag_edge_bottom">Potiahnutím presuniete dolnú hranu</string>
+    <string name="crop_hint_drag_edge_left">Potiahnutím presuniete ľavú hranu</string>
+    <string name="crop_hint_drag_edge_generic">Potiahnutím hrán upravte výber dokumentu</string>
+    <string name="crop_hint_drag_corner_top_left">Potiahnutím upravíte ľavý horný roh</string>
+    <string name="crop_hint_drag_corner_top_right">Potiahnutím upravíte pravý horný roh</string>
+    <string name="crop_hint_drag_corner_bottom_right">Potiahnutím upravíte pravý dolný roh</string>
+    <string name="crop_hint_drag_corner_bottom_left">Potiahnutím upravíte ľavý dolný roh</string>
+    <string name="crop_hint_drag_corner_generic">Potiahnutím rohov upravte výber dokumentu</string>
+    <string name="crop_hint_drag_curve_top">Potiahnutím tvarujte hornú krivku</string>
+    <string name="crop_hint_drag_curve_bottom">Potiahnutím tvarujte dolnú krivku</string>
+    <!-- Document cleanup -->
+    <string name="document_cleanup_title">Vyčistenie dokumentu</string>
+    <string name="document_cleanup_original">Originál</string>
+    <string name="document_cleanup_enhanced">Vylepšené</string>
+    <string name="workflow_step_description">Krok %1$d z %2$d: %3$s</string>
+    <string name="search_scans">Hľadať skeny</string>
+    <!-- Session 3: persistent document sessions / resume -->
+    <string name="resume_document_title">Nájdený nedokončený dokument</string>
+    <string name="resume_document_message">Máte nedokončený dokument s %1$d stranami. Chcete v ňom pokračovať?</string>
+    <string name="resume_document_resume">Pokračovať</string>
+    <string name="resume_document_start_new">Začať nový</string>
+    <string name="share_into_open_title">Zdieľaný súbor</string>
+    <string name="share_into_open_message">Je otvorený dokument s počtom strán: %1$d. Pridať zdieľaný súbor, alebo začať nový dokument?</string>
+    <string name="share_add_page">Pridať do dokumentu</string>
+    <string name="share_new_document">Nový dokument</string>
+    <string name="share_discard_page_message">Aktuálna strana ešte nie je hotová. Napriek tomu otvoriť zdieľaný súbor? Aktuálna strana bude zahodená.</string>
+    <string name="share_open_anyway">Otvoriť</string>
+</resources>

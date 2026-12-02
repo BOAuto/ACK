@@ -1,0 +1,3 @@
+[submodule "external/ncnn"]
+	path = external/ncnn
+	url = https://github.com/Tencent/ncnn
