@@ -62,6 +62,13 @@ jobs:
       - name: Run Ack and Upstream Unit Tests
         run: ./gradlew --no-daemon :app:testAckDebugUnitTest :app:testUpstreamDebugUnitTest
 
+      - name: Upload Test Results on Failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: app/build/test-results/
+
       - name: Build Testable BOS (Ack) Debug APK
         run: ./gradlew --no-daemon :app:assembleAckDebug -PenableAbiSplits=false
 

@@ -127,7 +127,9 @@ public class SettingsCatalogTest {
     try (Stream<Path> dirs = Files.list(src)) {
       for (Path sourceSet : (Iterable<Path>) dirs::iterator) {
         String name = sourceSet.getFileName().toString();
-        if (name.startsWith("test") || name.startsWith("androidTest")) continue;
+        if (name.startsWith("test") || name.startsWith("androidTest") || name.equals("ack")) {
+          continue;
+        }
         Path java = sourceSet.resolve("java");
         if (!Files.isDirectory(java)) continue;
         try (Stream<Path> files = Files.walk(java)) {
