@@ -54,9 +54,9 @@ jobs:
         if: steps.cache-ncnn.outputs.cache-hit != 'true'
         env:
           ABIS: "arm64-v8a armeabi-v7a"
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.0.13004108
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export NCNN_CMAKE=$(which cmake)
           chmod +x scripts/build_ncnn_android.sh
           ./scripts/build_ncnn_android.sh
