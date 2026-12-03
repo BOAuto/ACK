@@ -27,7 +27,9 @@
     { "name": "Driver" },
     { "name": "courier" },
     { "name": "verify" },
+    { "name": "order" },
     { "name": "invoice" }
   ],
-  "tasks": []
+  "tasks": [],
+  "courierPartners": []
 }

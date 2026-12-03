@@ -22,6 +22,7 @@ public class BosStore {
   public List<BosSegment> segments = new ArrayList<>();
   public List<BosRole> roles = new ArrayList<>();
   public List<DeliveryTask> tasks = new ArrayList<>();
+  public List<CourierPartner> courierPartners = new ArrayList<>();
 
   public BosStore() {}
 
@@ -41,6 +42,9 @@ public class BosStore {
     }
     if (tasks != null) {
       for (DeliveryTask t : tasks) copy.tasks.add(t.copy());
+    }
+    if (courierPartners != null) {
+      for (CourierPartner c : courierPartners) copy.courierPartners.add(c.copy());
     }
     return copy;
   }

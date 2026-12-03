@@ -37,9 +37,11 @@ import de.schliweb.makeacopy.ack.data.BosSegment;
 import de.schliweb.makeacopy.ack.data.BosStore;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
+import de.schliweb.makeacopy.ack.data.CourierPartner;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
+import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosValidation;
 import de.schliweb.makeacopy.databinding.FragmentWarehouseAssignTabBinding;
@@ -65,11 +67,14 @@ public class WarehouseAssignTabFragment extends Fragment {
   private BosUser warehouseUser;
   private String selectedTargetSegment = "BLR";
   private final List<BosUser> availableDrivers = new ArrayList<>();
+  private final List<CourierPartner> availablePartners = new ArrayList<>();
   private final List<String> panIndiaSegments = new ArrayList<>();
   private final List<DeliveryTask> stagedTasks = new ArrayList<>();
   private final List<CompanyPair> stagedCompanyPairs = new ArrayList<>();
   private WarehouseStagedTasksAdapter stagedAdapter;
   private String restoredDriverPhone;
+  private String restoredPartnerId;
+  private String selectedCourierPartnerId;
   private String docketCopyUri;
   private String invCompany;
   private String dcCompany;
@@ -105,6 +110,7 @@ public class WarehouseAssignTabFragment extends Fragment {
     boolean courierMode;
     boolean manualEntryExpanded;
     String driverPhone;
+    String courierPartnerId;
     String courierParty;
     String awbNumber;
     String docketCopyUri;
@@ -171,6 +177,28 @@ public class WarehouseAssignTabFragment extends Fragment {
             saveDraft();
           }
         });
+    binding.buttonAddCourierPartner.setOnClickListener(
+        v ->
+            BosUiUtils.showCourierPartnerNameDialog(
+                requireContext(), storeRepository, null, saved -> restoredPartnerId = saved.id));
+    binding.spinnerCourierPartner.setOnItemSelectedListener(
+        new AdapterView.OnItemSelectedListener() {
+          @Override
+          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+            if (position > 0 && position - 1 < availablePartners.size()) {
+              CourierPartner selected = availablePartners.get(position - 1);
+              selectedCourierPartnerId = selected.id;
+              binding.editCourierParty.setText(selected.name);
+              binding.tilCourierParty.setVisibility(View.GONE);
+            } else {
+              selectedCourierPartnerId = null;
+              binding.tilCourierParty.setVisibility(View.VISIBLE);
+            }
+          }
+
+          @Override
+          public void onNothingSelected(AdapterView<?> parent) {}
+        });
     binding.buttonPickContact.setOnClickListener(v -> launchContactPicker());
     binding.buttonAddToBatch.setOnClickListener(v -> addCurrentTaskToBatch());
     binding.buttonAssign.setOnClickListener(v -> submitBatchOrSingle());
@@ -193,6 +221,7 @@ public class WarehouseAssignTabFragment extends Fragment {
                 refreshPanIndiaSegments(store);
                 updatePrefixHints(store);
                 refreshDriverDropdown();
+                refreshCourierPartnerDropdown(store);
               }
             });
   }
@@ -511,6 +540,33 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.textNoDrivers.setVisibility(empty ? View.VISIBLE : View.GONE);
   }
 
+  private void refreshCourierPartnerDropdown(BosStore store) {
+    if (binding == null) return;
+    availablePartners.clear();
+    if (store.courierPartners != null) {
+      availablePartners.addAll(store.courierPartners);
+    }
+    List<String> labels = new ArrayList<>();
+    labels.add("Select / Custom Courier Partner");
+    for (CourierPartner p : availablePartners) {
+      labels.add(p.isTrackingConfigured() ? p.name + " (Tracking Ready)" : p.name);
+    }
+    ArrayAdapter<String> adapter =
+        new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, labels);
+    binding.spinnerCourierPartner.setAdapter(adapter);
+
+    String targetId = restoredPartnerId != null ? restoredPartnerId : selectedCourierPartnerId;
+    if (targetId != null) {
+      for (int i = 0; i < availablePartners.size(); i++) {
+        if (targetId.equals(availablePartners.get(i).id)) {
+          binding.spinnerCourierPartner.setSelection(i + 1);
+          break;
+        }
+      }
+      restoredPartnerId = null;
+    }
+  }
+
   @Nullable
   private DeliveryTask buildCurrentFormTask(boolean showErrors) {
     if (binding == null || warehouseUser == null) return null;
@@ -575,6 +631,7 @@ public class WarehouseAssignTabFragment extends Fragment {
       task.fulfillmentType = DeliveryTask.FULFILLMENT_DRIVER;
       task.driverPhone = driver.phone;
       task.driverName = driver.name;
+      task.courierPartnerId = null;
       task.courierParty = null;
       task.awbNumber = null;
       task.docketCopyUri = null;
@@ -590,6 +647,7 @@ public class WarehouseAssignTabFragment extends Fragment {
         return false;
       }
       task.fulfillmentType = DeliveryTask.FULFILLMENT_COURIER;
+      task.courierPartnerId = selectedCourierPartnerId;
       task.courierParty = courierParty;
       task.awbNumber = awb;
       task.docketCopyUri =
@@ -829,6 +887,7 @@ public class WarehouseAssignTabFragment extends Fragment {
     if (pos >= 0 && pos < availableDrivers.size()) {
       draft.driverPhone = availableDrivers.get(pos).phone;
     }
+    draft.courierPartnerId = selectedCourierPartnerId;
     draft.courierParty = textOf(binding.editCourierParty);
     draft.awbNumber = textOf(binding.editAwbNumber);
     draft.docketCopyUri = docketCopyUri;
@@ -865,6 +924,8 @@ public class WarehouseAssignTabFragment extends Fragment {
       }
       manualEntryExpanded = draft.manualEntryExpanded;
       restoredDriverPhone = draft.driverPhone;
+      restoredPartnerId = draft.courierPartnerId;
+      selectedCourierPartnerId = draft.courierPartnerId;
       if (draft.courierParty != null) binding.editCourierParty.setText(draft.courierParty);
       if (draft.awbNumber != null) binding.editAwbNumber.setText(draft.awbNumber);
       docketCopyUri = draft.docketCopyUri;

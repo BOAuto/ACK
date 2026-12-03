@@ -50,6 +50,11 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
   private final boolean driverCollapsibleMode;
   private boolean readOnlyActions;
   private boolean handoverSelectionEnabled;
+
+  @NonNull
+  private java.util.function.Predicate<DeliveryTask> selectionEligibilityPredicate =
+      DeliveryTaskAdapter::hasUploadedDocument;
+
   @Nullable private final DriverInteractionListener listener;
 
   public DeliveryTaskAdapter(
@@ -78,11 +83,21 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     notifyDataSetChanged();
   }
 
+  public void setHandoverSelectionEligibility(
+      @NonNull java.util.function.Predicate<DeliveryTask> eligibilityPredicate) {
+    this.selectionEligibilityPredicate = eligibilityPredicate;
+    notifyDataSetChanged();
+  }
+
+  private boolean isEligibleForSelection(@Nullable DeliveryTask t) {
+    return t != null && selectionEligibilityPredicate.test(t);
+  }
+
   public void setAllEligibleSelected(boolean selectAll) {
     selectedHandoverIds.clear();
     if (selectAll && handoverSelectionEnabled) {
       for (DeliveryTask t : tasks) {
-        if (hasUploadedDocument(t)) {
+        if (isEligibleForSelection(t)) {
           selectedHandoverIds.add(t.id);
         }
       }
@@ -95,7 +110,7 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
   public List<String> getSelectedHandoverIds() {
     List<String> valid = new ArrayList<>();
     for (DeliveryTask t : tasks) {
-      if (hasUploadedDocument(t) && selectedHandoverIds.contains(t.id)) {
+      if (isEligibleForSelection(t) && selectedHandoverIds.contains(t.id)) {
         valid.add(t.id);
       }
     }
@@ -105,7 +120,7 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
   public int getEligibleHandoverCount() {
     int count = 0;
     for (DeliveryTask t : tasks) {
-      if (hasUploadedDocument(t)) count++;
+      if (isEligibleForSelection(t)) count++;
     }
     return count;
   }
@@ -123,7 +138,7 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     // Prune selections that are no longer in the visible eligible list
     Set<String> validIds = new HashSet<>();
     for (DeliveryTask t : tasks) {
-      if (hasUploadedDocument(t)) {
+      if (isEligibleForSelection(t)) {
         validIds.add(t.id);
       }
     }
@@ -146,7 +161,7 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
   public void onBindViewHolder(@NonNull TaskHolder holder, int position) {
     DeliveryTask t = tasks.get(position);
 
-    boolean showCheckBox = handoverSelectionEnabled && hasUploadedDocument(t);
+    boolean showCheckBox = handoverSelectionEnabled && isEligibleForSelection(t);
     holder.binding.checkboxHandover.setOnCheckedChangeListener(null);
     if (showCheckBox) {
       holder.binding.checkboxHandover.setVisibility(View.VISIBLE);
@@ -318,8 +333,11 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     }
     if (t.attachedDocumentTitle != null && !t.attachedDocumentTitle.isEmpty()) {
       sb.append("\nAck Doc: ").append(t.attachedDocumentTitle);
-    } else if (t.note != null && !t.note.isEmpty()) {
-      sb.append("\nReason: ").append(t.note);
+    }
+    if (t.attentionReason != null && !t.attentionReason.trim().isEmpty()) {
+      sb.append("\nAttention: ").append(t.attentionReason.trim());
+    } else if (t.note != null && !t.note.trim().isEmpty()) {
+      sb.append("\nNote: ").append(t.note.trim());
     }
     return sb.toString();
   }
@@ -333,13 +351,13 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     } else if (DeliveryTask.STATUS_UNDELIVERED.equals(t.status)) {
       base = "Undelivered";
     } else if (DeliveryTask.STATUS_COURIER_DISPATCHED.equals(t.status)) {
-      base = "Courier Dispatched";
+      base = "New (Dispatched)";
     } else if (DeliveryTask.STATUS_COURIER_DELIVERED.equals(t.status)) {
       base = "Delivered (Courier)";
     } else if (DeliveryTask.STATUS_COURIER_MAILED.equals(t.status)) {
       base = "Mailed";
     } else if (DeliveryTask.STATUS_COURIER_ACK_RECEIVED.equals(t.status)) {
-      base = "Ack Received";
+      base = "Acknowledged";
     } else {
       base = "Assigned";
     }
@@ -347,6 +365,46 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
       return t.handoverVerifierName != null && !t.handoverVerifierName.trim().isEmpty()
           ? "Handover Received • By: " + t.handoverVerifierName.trim()
           : "Handover Received";
+    }
+    if (DeliveryTask.HANDOVER_VERIFIER_ACCEPTED.equals(t.handoverStage)) {
+      return "Accepted by Verify • Pending Verification";
+    }
+    if (DeliveryTask.HANDOVER_VERIFIED.equals(t.handoverStage)) {
+      return "Verified • Ready for Invoice";
+    }
+    if (DeliveryTask.HANDOVER_NEEDS_ATTENTION.equals(t.handoverStage)) {
+      return "Needs Attention • Ready for Order";
+    }
+    if (DeliveryTask.ORDER_PENDING_ACCEPT.equals(t.handoverStage)) {
+      return t.orderAssigneeName != null && !t.orderAssigneeName.trim().isEmpty()
+          ? "Pending Order Acceptance • To: " + t.orderAssigneeName.trim()
+          : "Pending Order Acceptance";
+    }
+    if (DeliveryTask.ORDER_ACCEPTED.equals(t.handoverStage)) {
+      return "Order Reviewing (Needs Attention)";
+    }
+    if (DeliveryTask.INVOICE_PENDING_ACCEPT.equals(t.handoverStage)) {
+      return t.invoiceAssigneeName != null && !t.invoiceAssigneeName.trim().isEmpty()
+          ? base + " • Pending Invoice Accept (" + t.invoiceAssigneeName.trim() + ")"
+          : base + " • Pending Invoice Acceptance";
+    }
+    if (DeliveryTask.INVOICE_STAGE_NEW.equals(t.handoverStage)) {
+      return "Invoice: New";
+    }
+    if (DeliveryTask.INVOICE_STAGE_MONTHEND.equals(t.handoverStage)) {
+      return "Invoice: MonthEnd";
+    }
+    if (DeliveryTask.INVOICE_STAGE_PO_BASED.equals(t.handoverStage)) {
+      return "Invoice: PO Based";
+    }
+    if (DeliveryTask.INVOICE_STAGE_INVOICED.equals(t.handoverStage)) {
+      if (DeliveryTask.INVOICE_ACK_OBTAINED.equals(t.invoiceAckStatus)) {
+        return "Invoiced • Ack obtained";
+      }
+      if (DeliveryTask.INVOICE_ACK_NOT_NEEDED.equals(t.invoiceAckStatus)) {
+        return "Invoiced • Ack not needed";
+      }
+      return "Invoiced";
     }
     if (t.handoverStage != null && !t.handoverStage.isEmpty()) {
       return t.handoverVerifierName != null && !t.handoverVerifierName.trim().isEmpty()

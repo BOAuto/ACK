@@ -42,7 +42,7 @@ public class LocalJsonBosStoreRepositoryTest {
 
     BosStore snapshot = repo.getSnapshot();
     assertEquals(8, snapshot.segments.size());
-    assertEquals(6, snapshot.roles.size());
+    assertEquals(7, snapshot.roles.size());
 
     assertSegmentPrefixes(snapshot, "BLR", "BOSI", "BODC", true);
     assertSegmentPrefixes(snapshot, "MUM", "MUSI", "MUDC", true);
@@ -237,8 +237,93 @@ public class LocalJsonBosStoreRepositoryTest {
     repo.markCourierAckReceived(task.id, "content://pdf/courier1", "courier_ack.pdf", "signed");
     DeliveryTask completed = repo.findTaskById(task.id);
     assertEquals(DeliveryTask.STATUS_COURIER_ACK_RECEIVED, completed.status);
-    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, completed.handoverStage);
+    assertNull(completed.handoverStage);
     assertEquals("content://pdf/courier1", completed.attachedDocumentUri);
+
+    // Courier Partner creation, WebView DOM selector config, and handover to Invoice
+    CourierPartner partner = repo.upsertCourierPartner("BlueDart", null);
+    repo.configureCourierPartnerTracking(
+        partner.id, "https://track.example.com", "#awb-input", "input#awb-input");
+    List<CourierPartner> savedPartners = repo.getCourierPartners();
+    assertEquals(1, savedPartners.size());
+    assertTrue(savedPartners.get(0).isTrackingConfigured());
+    assertEquals("#awb-input", savedPartners.get(0).inputSelector);
+
+    repo.upsertUser(new BosUser("9666666666", "Meera", "BLR", "invoice", "1234"), null);
+    repo.submitCourierToInvoice(Arrays.asList(task.id), "9666666666", "Meera");
+    assertEquals(DeliveryTask.INVOICE_PENDING_ACCEPT, repo.findTaskById(task.id).handoverStage);
+
+    List<DeliveryTask> invoiceQueue = repo.getInvoiceTasksForUser("9666666666", "BLR");
+    assertEquals(1, invoiceQueue.size());
+    repo.acceptInvoiceHandovers(Arrays.asList(task.id));
+    assertEquals(DeliveryTask.INVOICE_STAGE_NEW, repo.findTaskById(task.id).handoverStage);
+    assertEquals(0, repo.getCourierTasksForSegmentScope("BLR").size());
+  }
+
+  @Test
+  public void verifyFourStageOrderNeedsAttentionAndInvoiceLifecycle() throws Exception {
+    LocalJsonBosStoreRepository repo = newRepo();
+    repo.upsertUser(new BosUser("9222222222", "Ravi", "BLR", "Driver", "1234"), null);
+    repo.upsertUser(new BosUser("9444444444", "Vikram", "BLR", "verify", "1234"), null);
+    repo.upsertUser(new BosUser("9555555551", "Arjun", "BLR", "order", "1234"), null);
+    repo.upsertUser(new BosUser("9666666666", "Meera", "BLR", "invoice", "1234"), null);
+
+    DeliveryTask t = new DeliveryTask();
+    t.targetSegment = "BLR";
+    t.warehouseSegment = "BLR";
+    t.invoiceNumber = "BOSI/00701/26-27";
+    t.customerCompany = "Orion Engineering";
+    t.fulfillmentType = DeliveryTask.FULFILLMENT_DRIVER;
+    t.driverPhone = "9222222222";
+    t.driverName = "Ravi";
+    t.createdByPhone = "8792879325";
+
+    DeliveryTask saved = repo.assignDeliveryTask(t);
+    repo.markTaskDeliveredWithAck(saved.id, "content://pdf/ack701", "ack701.pdf", "signed");
+    repo.submitDriverHandover(Arrays.asList(saved.id), "9444444444", "Vikram");
+
+    // 1. Verify accepts handover -> clears from Driver, enters Verify tab
+    repo.acceptVerifyHandovers(Arrays.asList(saved.id));
+    assertEquals(0, repo.getTasksForDriver("9222222222").size());
+    assertEquals(
+        DeliveryTask.HANDOVER_VERIFIER_ACCEPTED, repo.findTaskById(saved.id).handoverStage);
+
+    // 2. Verify flags Needs Attention -> hands over to Order -> Order accepts & returns to Verify
+    repo.markVerifyNeedsAttention(saved.id, "Missing stamp");
+    repo.submitVerifyToOrder(Arrays.asList(saved.id), "9555555551", "Arjun");
+    assertEquals(DeliveryTask.ORDER_PENDING_ACCEPT, repo.findTaskById(saved.id).handoverStage);
+
+    repo.acceptOrderHandovers(Arrays.asList(saved.id));
+    assertEquals(DeliveryTask.ORDER_ACCEPTED, repo.findTaskById(saved.id).handoverStage);
+    assertEquals(0, repo.getVerifyTasksForUser("9444444444", "BLR").size());
+
+    repo.returnOrderTaskToVerify(saved.id, "Corrected");
+    assertEquals(
+        DeliveryTask.HANDOVER_VERIFIER_ACCEPTED, repo.findTaskById(saved.id).handoverStage);
+
+    // 3. Verify approves -> submits for Invoice -> Invoice accepts -> MonthEnd/PO/Invoiced + Ack
+    // status
+    repo.markVerifyApproved(saved.id);
+    repo.submitVerifyToInvoice(Arrays.asList(saved.id), "9666666666", "Meera");
+    repo.acceptInvoiceHandovers(Arrays.asList(saved.id));
+    assertEquals(0, repo.getVerifyTasksForUser("9444444444", "BLR").size());
+    assertEquals(DeliveryTask.INVOICE_STAGE_NEW, repo.findTaskById(saved.id).handoverStage);
+
+    repo.moveInvoiceTaskStage(saved.id, DeliveryTask.INVOICE_STAGE_MONTHEND, null);
+    assertEquals(DeliveryTask.INVOICE_STAGE_MONTHEND, repo.findTaskById(saved.id).handoverStage);
+
+    repo.moveInvoiceTaskStage(saved.id, DeliveryTask.INVOICE_STAGE_PO_BASED, null);
+    assertEquals(DeliveryTask.INVOICE_STAGE_PO_BASED, repo.findTaskById(saved.id).handoverStage);
+
+    repo.moveInvoiceTaskStage(
+        saved.id, DeliveryTask.INVOICE_STAGE_INVOICED, DeliveryTask.INVOICE_ACK_OBTAINED);
+    DeliveryTask invoiced = repo.findTaskById(saved.id);
+    assertEquals(DeliveryTask.INVOICE_STAGE_INVOICED, invoiced.handoverStage);
+    assertEquals(DeliveryTask.INVOICE_ACK_OBTAINED, invoiced.invoiceAckStatus);
+
+    repo.moveInvoiceTaskStage(
+        saved.id, DeliveryTask.INVOICE_STAGE_INVOICED, DeliveryTask.INVOICE_ACK_NOT_NEEDED);
+    assertEquals(DeliveryTask.INVOICE_ACK_NOT_NEEDED, repo.findTaskById(saved.id).invoiceAckStatus);
   }
 
   @Test

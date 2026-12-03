@@ -50,6 +50,12 @@ public interface BosStoreRepository {
   @NonNull
   List<BosUser> getVerifiersForSegment(@NonNull String segment);
 
+  @NonNull
+  List<BosUser> getOrderUsersForSegment(@NonNull String segment);
+
+  @NonNull
+  List<BosUser> getInvoiceUsersForSegment(@NonNull String segment);
+
   void resetDriverPasscode(@NonNull String driverPhone);
 
   @NonNull
@@ -71,6 +77,17 @@ public interface BosStoreRepository {
   List<DeliveryTask> getTasksPendingVerifyForVerifier(
       @NonNull String verifierPhone, @NonNull String verifierSegment);
 
+  @NonNull
+  List<DeliveryTask> getVerifyTasksForUser(
+      @NonNull String verifierPhone, @NonNull String verifierSegment);
+
+  @NonNull
+  List<DeliveryTask> getOrderTasksForUser(@NonNull String orderPhone, @NonNull String orderSegment);
+
+  @NonNull
+  List<DeliveryTask> getInvoiceTasksForUser(
+      @NonNull String invoicePhone, @NonNull String invoiceSegment);
+
   @Nullable
   DeliveryTask findTaskById(@NonNull String taskId);
 
@@ -91,6 +108,28 @@ public interface BosStoreRepository {
 
   void markVerifierHandoverReceived(@NonNull String taskId);
 
+  void acceptVerifyHandovers(@NonNull List<String> taskIds);
+
+  void markVerifyApproved(@NonNull String taskId);
+
+  void markVerifyNeedsAttention(@NonNull String taskId, @Nullable String reason);
+
+  void submitVerifyToInvoice(
+      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName);
+
+  void submitVerifyToOrder(
+      @NonNull List<String> taskIds, @NonNull String orderPhone, @Nullable String orderName);
+
+  void acceptOrderHandovers(@NonNull List<String> taskIds);
+
+  void returnOrderTaskToVerify(@NonNull String taskId, @Nullable String resolutionNote);
+
+  void submitOrderTaskToInvoice(
+      @NonNull String taskId,
+      @NonNull String invoicePhone,
+      @Nullable String invoiceName,
+      @Nullable String resolutionNote);
+
   void updateCourierTaskStatus(@NonNull String taskId, @NonNull String status);
 
   void markCourierAckReceived(
@@ -98,6 +137,28 @@ public interface BosStoreRepository {
       @Nullable String documentUri,
       @Nullable String documentTitle,
       @Nullable String ocrText);
+
+  void submitCourierToInvoice(
+      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName);
+
+  void acceptInvoiceHandovers(@NonNull List<String> taskIds);
+
+  void moveInvoiceTaskStage(
+      @NonNull String taskId, @NonNull String targetStage, @Nullable String invoiceAckStatus);
+
+  @NonNull
+  List<CourierPartner> getCourierPartners();
+
+  @NonNull
+  CourierPartner upsertCourierPartner(@NonNull String name, @Nullable String existingId);
+
+  void deleteCourierPartner(@NonNull String partnerId);
+
+  void configureCourierPartnerTracking(
+      @NonNull String partnerId,
+      @NonNull String trackingUrl,
+      @NonNull String inputSelector,
+      @Nullable String inputTagDescription);
 
   void setManualEntryEnabled(boolean enabled);
 

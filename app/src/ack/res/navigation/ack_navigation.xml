@@ -48,6 +48,18 @@
         tools:layout="@layout/fragment_verify" />
 
     <fragment
+        android:id="@+id/ack_order"
+        android:name="de.schliweb.makeacopy.ack.ui.order.OrderFragment"
+        android:label="@string/bos_order_title"
+        tools:layout="@layout/fragment_order" />
+
+    <fragment
+        android:id="@+id/ack_courier_tracker"
+        android:name="de.schliweb.makeacopy.ack.ui.courier.CourierTrackingWebFragment"
+        android:label="@string/bos_courier_tracker_title"
+        tools:layout="@layout/fragment_courier_tracker" />
+
+    <fragment
         android:id="@+id/ack_role_placeholder"
         android:name="de.schliweb.makeacopy.ack.ui.common.RolePlaceholderFragment"
         android:label="@string/app_name"

@@ -9,21 +9,17 @@
  */
 package de.schliweb.makeacopy.ack.ui.invoice;
 
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.tabs.TabLayout;
 import dagger.hilt.android.AndroidEntryPoint;
 import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
@@ -35,16 +31,22 @@ import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
 import de.schliweb.makeacopy.databinding.FragmentInvoiceBinding;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import javax.inject.Inject;
 
 /**
- * Invoice role dashboard hosting the interactive Courier tab where each Courier dispatch can be
- * tapped to update status (Delivered, Mailed, Acknowledgement Received -> Scan & Handover) or view
- * its scanned Docket Copy.
+ * Invoice role dashboard organized into 4 tabs: New (with incoming Verify &amp; Courier handover
+ * acceptance), MonthEnd, PO Based, and Invoiced (with Ack obtained / Ack not needed sub-statuses).
  */
 @AndroidEntryPoint
-public class InvoiceFragment extends Fragment {
+public class InvoiceFragment extends Fragment
+    implements DeliveryTaskAdapter.DriverInteractionListener {
+
+  static final int TAB_NEW = 0;
+  static final int TAB_MONTHEND = 1;
+  static final int TAB_PO_BASED = 2;
+  static final int TAB_INVOICED = 3;
 
   @Inject BosStoreRepository storeRepository;
   @Inject AckSessionManager sessionManager;
@@ -52,6 +54,8 @@ public class InvoiceFragment extends Fragment {
   private FragmentInvoiceBinding binding;
   private DeliveryTaskAdapter adapter;
   private BosUser invoiceUser;
+  private int currentTab = TAB_NEW;
+  private List<DeliveryTask> allInvoiceTasks = new ArrayList<>();
 
   @Nullable
   @Override
@@ -66,7 +70,7 @@ public class InvoiceFragment extends Fragment {
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    BosUiUtils.applySystemBarInsets(view, binding.topAppBar, binding.recyclerInvoiceCourier, null);
+    BosUiUtils.applySystemBarInsets(view, binding.topAppBar, view, null);
 
     binding.buttonLogout.setOnClickListener(v -> BosNavigator.logout(this, sessionManager));
 
@@ -76,11 +80,43 @@ public class InvoiceFragment extends Fragment {
       BosNavigator.logout(this, sessionManager);
       return;
     }
-    binding.topAppBar.setTitle(invoiceUser.name + " • " + invoiceUser.segment);
+    binding.topAppBar.setTitle(invoiceUser.name + " • Invoice");
 
-    adapter = new DeliveryTaskAdapter(false, this::showCourierActions);
-    binding.recyclerInvoiceCourier.setLayoutManager(new LinearLayoutManager(requireContext()));
-    binding.recyclerInvoiceCourier.setAdapter(adapter);
+    adapter = new DeliveryTaskAdapter(false, this);
+    adapter.setHandoverSelectionEligibility(
+        t -> DeliveryTask.INVOICE_PENDING_ACCEPT.equals(t.handoverStage));
+    binding.recyclerInvoiceTasks.setLayoutManager(new LinearLayoutManager(requireContext()));
+    binding.recyclerInvoiceTasks.setAdapter(adapter);
+
+    binding.tabLayout.addOnTabSelectedListener(
+        new TabLayout.OnTabSelectedListener() {
+          @Override
+          public void onTabSelected(TabLayout.Tab tab) {
+            currentTab = tab.getPosition();
+            renderTab();
+          }
+
+          @Override
+          public void onTabUnselected(TabLayout.Tab tab) {}
+
+          @Override
+          public void onTabReselected(TabLayout.Tab tab) {}
+        });
+
+    binding.checkboxSelectAll.setOnCheckedChangeListener(
+        (btn, checked) -> adapter.setAllEligibleSelected(checked));
+
+    binding.buttonAcceptInvoice.setOnClickListener(
+        v -> {
+          List<String> selectedIds = adapter.getSelectedHandoverIds();
+          if (selectedIds.isEmpty()) {
+            Toast.makeText(
+                    requireContext(), "Select incoming handovers to accept", Toast.LENGTH_SHORT)
+                .show();
+            return;
+          }
+          confirmAcceptHandovers(selectedIds);
+        });
 
     storeRepository
         .observeStore()
@@ -88,81 +124,186 @@ public class InvoiceFragment extends Fragment {
             getViewLifecycleOwner(),
             store -> {
               if (store == null || binding == null || invoiceUser == null) return;
-              List<DeliveryTask> tasks =
-                  storeRepository.getCourierTasksForSegmentScope(invoiceUser.segment);
-              adapter.submitList(tasks);
-              binding.textEmptyInvoice.setVisibility(tasks.isEmpty() ? View.VISIBLE : View.GONE);
+              allInvoiceTasks =
+                  storeRepository.getInvoiceTasksForUser(invoiceUser.phone, invoiceUser.segment);
+              renderTab();
             });
   }
 
-  private void showCourierActions(@NonNull DeliveryTask task) {
+  private void renderTab() {
+    if (binding == null) return;
+    List<DeliveryTask> filtered = filterForTab(allInvoiceTasks, currentTab);
+    adapter.setHandoverSelectionEnabled(currentTab == TAB_NEW);
+    adapter.submitList(filtered);
+    binding.textEmptyInvoice.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+
+    onHandoverSelectionChanged(
+        adapter.getSelectedHandoverIds().size(), adapter.getEligibleHandoverCount());
+  }
+
+  @NonNull
+  static List<DeliveryTask> filterForTab(@NonNull List<DeliveryTask> tasks, int tabIndex) {
+    List<DeliveryTask> out = new ArrayList<>();
+    for (DeliveryTask t : tasks) {
+      String stage = t.handoverStage;
+      if (tabIndex == TAB_NEW) {
+        if (DeliveryTask.INVOICE_PENDING_ACCEPT.equals(stage)
+            || DeliveryTask.INVOICE_STAGE_NEW.equals(stage)) {
+          out.add(t);
+        }
+      } else if (tabIndex == TAB_MONTHEND) {
+        if (DeliveryTask.INVOICE_STAGE_MONTHEND.equals(stage)) out.add(t);
+      } else if (tabIndex == TAB_PO_BASED) {
+        if (DeliveryTask.INVOICE_STAGE_PO_BASED.equals(stage)) out.add(t);
+      } else if (tabIndex == TAB_INVOICED) {
+        if (DeliveryTask.INVOICE_STAGE_INVOICED.equals(stage)) out.add(t);
+      }
+    }
+    return out;
+  }
+
+  @Override
+  public void onHandoverSelectionChanged(int selectedCount, int eligibleCount) {
+    if (binding == null) return;
+    boolean showControls = currentTab == TAB_NEW && eligibleCount > 0;
+    binding.containerSelectAll.setVisibility(showControls ? View.VISIBLE : View.GONE);
+    binding.buttonAcceptInvoice.setVisibility(showControls ? View.VISIBLE : View.GONE);
+    if (!showControls) return;
+
+    binding.checkboxSelectAll.setText(
+        getString(R.string.bos_invoice_select_all_pending, eligibleCount));
+    binding.checkboxSelectAll.setOnCheckedChangeListener(null);
+    binding.checkboxSelectAll.setChecked(selectedCount > 0 && selectedCount == eligibleCount);
+    binding.checkboxSelectAll.setOnCheckedChangeListener(
+        (btn, checked) -> adapter.setAllEligibleSelected(checked));
+    binding.buttonAcceptInvoice.setText(
+        getString(R.string.bos_invoice_accept_selected, selectedCount));
+  }
+
+  @Override
+  public void onTaskClick(@NonNull DeliveryTask task) {
     List<String> options = new ArrayList<>();
-    options.add(getString(R.string.bos_courier_action_delivered));
-    options.add(getString(R.string.bos_courier_action_mailed));
-    options.add(getString(R.string.bos_courier_action_ack_received));
-    boolean hasDocket = task.docketCopyUri != null && !task.docketCopyUri.isEmpty();
-    if (hasDocket) {
+    List<Runnable> actions = new ArrayList<>();
+
+    if (DeliveryTask.INVOICE_PENDING_ACCEPT.equals(task.handoverStage)) {
+      options.add(getString(R.string.bos_invoice_accept_one));
+      actions.add(() -> confirmAcceptHandovers(Collections.singletonList(task.id)));
+    } else {
+      if (!DeliveryTask.INVOICE_STAGE_NEW.equals(task.handoverStage)) {
+        options.add(getString(R.string.bos_invoice_move_new));
+        actions.add(
+            () -> moveToStage(task.id, DeliveryTask.INVOICE_STAGE_NEW, null, "Moved to New"));
+      }
+      if (!DeliveryTask.INVOICE_STAGE_MONTHEND.equals(task.handoverStage)) {
+        options.add(getString(R.string.bos_invoice_move_monthend));
+        actions.add(
+            () ->
+                moveToStage(
+                    task.id, DeliveryTask.INVOICE_STAGE_MONTHEND, null, "Moved to MonthEnd"));
+      }
+      if (!DeliveryTask.INVOICE_STAGE_PO_BASED.equals(task.handoverStage)) {
+        options.add(getString(R.string.bos_invoice_move_po_based));
+        actions.add(
+            () ->
+                moveToStage(
+                    task.id, DeliveryTask.INVOICE_STAGE_PO_BASED, null, "Moved to PO Based"));
+      }
+      if (!DeliveryTask.INVOICE_STAGE_INVOICED.equals(task.handoverStage)) {
+        options.add(getString(R.string.bos_invoice_move_invoiced));
+        actions.add(() -> promptInvoicedAckStatus(task));
+      } else {
+        options.add(getString(R.string.bos_invoice_ack_obtained));
+        actions.add(
+            () ->
+                moveToStage(
+                    task.id,
+                    DeliveryTask.INVOICE_STAGE_INVOICED,
+                    DeliveryTask.INVOICE_ACK_OBTAINED,
+                    "Updated: Ack obtained"));
+        options.add(getString(R.string.bos_invoice_ack_not_needed));
+        actions.add(
+            () ->
+                moveToStage(
+                    task.id,
+                    DeliveryTask.INVOICE_STAGE_INVOICED,
+                    DeliveryTask.INVOICE_ACK_NOT_NEEDED,
+                    "Updated: Ack not needed"));
+      }
+    }
+
+    if (task.attachedDocumentUri != null && !task.attachedDocumentUri.trim().isEmpty()) {
+      options.add(getString(R.string.bos_verify_action_view_doc));
+      actions.add(() -> BosUiUtils.openDocumentViewer(requireContext(), task.attachedDocumentUri));
+    }
+    if (task.docketCopyUri != null && !task.docketCopyUri.trim().isEmpty()) {
       options.add(getString(R.string.bos_courier_view_docket));
+      actions.add(() -> BosUiUtils.showDocketPreviewDialog(requireContext(), task.docketCopyUri));
     }
 
     String title =
         (task.customerCompany != null && !task.customerCompany.isEmpty())
             ? task.customerCompany
-            : (task.courierParty != null ? task.courierParty : "Courier Dispatch");
-
+            : (task.invoiceNumber != null ? task.invoiceNumber : "Invoice Task");
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(title)
         .setCancelable(false)
         .setItems(
             options.toArray(new String[0]),
-            (dialog, which) -> {
-              if (which == 0) {
-                storeRepository.updateCourierTaskStatus(
-                    task.id, DeliveryTask.STATUS_COURIER_DELIVERED);
-                Toast.makeText(
-                        requireContext(), R.string.bos_courier_status_updated, Toast.LENGTH_SHORT)
-                    .show();
-              } else if (which == 1) {
-                storeRepository.updateCourierTaskStatus(
-                    task.id, DeliveryTask.STATUS_COURIER_MAILED);
-                Toast.makeText(
-                        requireContext(), R.string.bos_courier_status_updated, Toast.LENGTH_SHORT)
-                    .show();
-              } else if (which == 2) {
-                startAckScanHandover(task);
-              } else if (which == 3 && hasDocket) {
-                showDocketPreview(task.docketCopyUri);
-              }
+            (d, which) -> {
+              if (which >= 0 && which < actions.size()) actions.get(which).run();
             })
         .setNegativeButton(R.string.bos_cancel, null)
         .show();
   }
 
-  private void startAckScanHandover(@NonNull DeliveryTask task) {
-    sessionManager.applyBosGeneralSettingsA4IfNeeded();
-    sessionManager.setPendingUploadTaskId(task.id);
-    NavHostFragment.findNavController(this).navigate(R.id.mobile_navigation);
+  private void confirmAcceptHandovers(@NonNull List<String> taskIds) {
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle("Accept Incoming Handover")
+        .setMessage("Accept " + taskIds.size() + " handover(s) into Invoice New?")
+        .setCancelable(false)
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            R.string.bos_confirm,
+            (d, w) -> {
+              storeRepository.acceptInvoiceHandovers(taskIds);
+              Toast.makeText(
+                      requireContext(),
+                      "Accepted " + taskIds.size() + " item(s) into New",
+                      Toast.LENGTH_SHORT)
+                  .show();
+            })
+        .show();
   }
 
-  private void showDocketPreview(@NonNull String uriStr) {
-    Uri uri = Uri.parse(uriStr);
-    String path = uri.getPath();
-    Bitmap bmp = path != null ? BitmapFactory.decodeFile(path) : null;
-    if (bmp == null) {
-      Toast.makeText(requireContext(), "Docket copy image unavailable", Toast.LENGTH_SHORT).show();
-      return;
-    }
-    ImageView iv = new ImageView(requireContext());
-    iv.setAdjustViewBounds(true);
-    iv.setImageBitmap(bmp);
-    int pad = (int) (12 * getResources().getDisplayMetrics().density);
-    iv.setPadding(pad, pad, pad, pad);
+  private void promptInvoicedAckStatus(@NonNull DeliveryTask task) {
+    String[] ackChoices =
+        new String[] {
+          getString(R.string.bos_invoice_ack_obtained),
+          getString(R.string.bos_invoice_ack_not_needed)
+        };
     new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(R.string.bos_courier_view_docket)
-        .setView(iv)
+        .setTitle("Invoiced • Select Ack Status")
         .setCancelable(false)
-        .setPositiveButton(R.string.bos_confirm, null)
+        .setItems(
+            ackChoices,
+            (d, which) -> {
+              String ack =
+                  which == 0
+                      ? DeliveryTask.INVOICE_ACK_OBTAINED
+                      : DeliveryTask.INVOICE_ACK_NOT_NEEDED;
+              moveToStage(task.id, DeliveryTask.INVOICE_STAGE_INVOICED, ack, "Moved to Invoiced");
+            })
+        .setNegativeButton(R.string.bos_cancel, null)
         .show();
+  }
+
+  private void moveToStage(
+      @NonNull String taskId,
+      @NonNull String targetStage,
+      @Nullable String ackStatus,
+      @NonNull String toastMsg) {
+    storeRepository.moveInvoiceTaskStage(taskId, targetStage, ackStatus);
+    Toast.makeText(requireContext(), toastMsg, Toast.LENGTH_SHORT).show();
   }
 
   @Override

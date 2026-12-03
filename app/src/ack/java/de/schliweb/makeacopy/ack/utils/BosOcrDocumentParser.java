@@ -573,6 +573,12 @@ public final class BosOcrDocumentParser {
     return true;
   }
 
+  static boolean hasPrimaryShippingAnchor(String lowerLine) {
+    if (findPrimaryAnchorKeywordIndex(lowerLine) >= 0) return true;
+    String normalized = lowerLine.replaceAll("[:\\-_./\\s]+", " ").trim();
+    return findPrimaryAnchorKeywordIndex(normalized) >= 0;
+  }
+
   static int indexOfShippingAnchor(String lowerLine) {
     int direct = findAnchorKeywordIndex(lowerLine);
     if (direct >= 0) return direct;
@@ -580,7 +586,7 @@ public final class BosOcrDocumentParser {
     return findAnchorKeywordIndex(normalized);
   }
 
-  private static int findAnchorKeywordIndex(String line) {
+  private static int findPrimaryAnchorKeywordIndex(String line) {
     int idx = line.indexOf("shipping details");
     if (idx >= 0) return idx;
     idx = line.indexOf("shippingdetails");
@@ -591,7 +597,11 @@ public final class BosOcrDocumentParser {
     if (idx >= 0) return idx;
     idx = line.indexOf("shipping address");
     if (idx >= 0) return idx;
-    idx = line.indexOf("delivery address");
+    return line.indexOf("delivery address");
+  }
+
+  private static int findAnchorKeywordIndex(String line) {
+    int idx = findPrimaryAnchorKeywordIndex(line);
     if (idx >= 0) return idx;
     idx = line.indexOf("ship to");
     if (idx >= 0) return idx;

@@ -72,6 +72,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/bos_tab_roles" />
+
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/bos_tab_partners" />
         </com.google.android.material.tabs.TabLayout>
 
         <FrameLayout

@@ -30,20 +30,26 @@ import de.schliweb.makeacopy.ack.data.BosSegment;
 import de.schliweb.makeacopy.ack.data.BosStore;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
+import de.schliweb.makeacopy.ack.data.CourierPartner;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
+import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.utils.BosValidation;
 import de.schliweb.makeacopy.databinding.FragmentSuperuserListTabBinding;
 import java.util.ArrayList;
 import java.util.List;
 import javax.inject.Inject;
 
-/** Tab child fragment inside {@link SuperUserFragment} managing Users, Segments, or Roles. */
+/**
+ * Tab child fragment inside {@link SuperUserFragment} managing Users, Segments, Roles, or Courier
+ * Partners.
+ */
 @AndroidEntryPoint
 public class SuperUserListTabFragment extends Fragment implements SuperUserAdminAdapter.Listener {
 
   public static final int TAB_USERS = 0;
   public static final int TAB_SEGMENTS = 1;
   public static final int TAB_ROLES = 2;
+  public static final int TAB_PARTNERS = 3;
 
   private static final String ARG_TAB_TYPE = "tab_type";
 
@@ -106,9 +112,20 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
                 : "Access to all segments (no own series)";
         rows.add(new SuperUserAdminAdapter.RowItem(s.name, s.name, sub));
       }
-    } else {
+    } else if (tabType == TAB_ROLES) {
       for (BosRole r : store.roles) {
         rows.add(new SuperUserAdminAdapter.RowItem(r.name, r.name, "Role"));
+      }
+    } else {
+      if (store.courierPartners != null) {
+        for (CourierPartner p : store.courierPartners) {
+          String sub =
+              p.isTrackingConfigured()
+                  ? ("Tracking URL configured • "
+                      + (p.inputTagDescription != null ? p.inputTagDescription : p.inputSelector))
+                  : "Tracking URL pending (configure in Courier role)";
+          rows.add(new SuperUserAdminAdapter.RowItem(p.id, p.name, sub));
+        }
       }
     }
     adapter.submitList(rows);
@@ -121,8 +138,10 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
       showUserDialog(null);
     } else if (tabType == TAB_SEGMENTS) {
       showSegmentDialog(null);
-    } else {
+    } else if (tabType == TAB_ROLES) {
       showRoleDialog(null);
+    } else {
+      BosUiUtils.showCourierPartnerNameDialog(requireContext(), storeRepository, null, null);
     }
   }
 
@@ -143,10 +162,17 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
           return;
         }
       }
-    } else {
+    } else if (tabType == TAB_ROLES) {
       for (BosRole r : snapshot.roles) {
         if (key.equals(r.name)) {
           showRoleDialog(r);
+          return;
+        }
+      }
+    } else if (snapshot.courierPartners != null) {
+      for (CourierPartner p : snapshot.courierPartners) {
+        if (key.equals(p.id)) {
+          BosUiUtils.showCourierPartnerNameDialog(requireContext(), storeRepository, p, null);
           return;
         }
       }
@@ -157,7 +183,7 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
   public void onDelete(@NonNull String key) {
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.bos_delete)
-        .setMessage("Delete \"" + key + "\"?")
+        .setMessage("Delete selected item?")
         .setCancelable(false)
         .setNegativeButton(R.string.bos_cancel, null)
         .setPositiveButton(
@@ -168,8 +194,10 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
                   storeRepository.deleteUser(key);
                 } else if (tabType == TAB_SEGMENTS) {
                   storeRepository.deleteSegment(key);
-                } else {
+                } else if (tabType == TAB_ROLES) {
                   storeRepository.deleteRole(key);
+                } else {
+                  storeRepository.deleteCourierPartner(key);
                 }
               } catch (RuntimeException ex) {
                 Toast.makeText(requireContext(), ex.getMessage(), Toast.LENGTH_SHORT).show();

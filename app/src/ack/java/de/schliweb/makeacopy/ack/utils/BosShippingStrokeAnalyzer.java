@@ -895,29 +895,23 @@ public final class BosShippingStrokeAnalyzer {
     float anchorBottom = 0f;
     float anchorHeight = 0.02f;
 
-    for (int i = 0; i < lines.size(); i++) {
-      BosOcrDocumentParser.VisualLine line = lines.get(i);
-      String lower = line.text.toLowerCase(Locale.ROOT);
-      if (BosOcrDocumentParser.indexOfShippingAnchor(lower) >= 0) {
-        anchorIdx = i;
-        anchorTop = line.top;
-        anchorBottom = line.bottom;
-        anchorHeight = Math.max(0.01f, line.bottom - line.top);
-        float[] span = BosOcrDocumentParser.findAnchorHorizontalSpan(line);
-        anchorLeft = span[0];
-        anchorRight = span[1];
-        break;
-      }
-    }
-    if (anchorIdx < 0) {
+    // Pass 1: Prioritize explicit "Shipping Details" / "Shipping Address" / "Delivery Address"
+    for (int pass = 0; pass < 4 && anchorIdx < 0; pass++) {
+      boolean primaryOnly = (pass == 0 || pass == 2);
+      boolean fuzzy = (pass >= 2);
       for (int i = 0; i < lines.size(); i++) {
         BosOcrDocumentParser.VisualLine line = lines.get(i);
-        String norm =
-            BosOcrDocumentParser.normalizeOcrLookalikesForAnchor(
-                line.text.toLowerCase(Locale.ROOT));
-        if (BosOcrDocumentParser.indexOfShippingAnchor(norm) >= 0) {
+        String candidateText = line.text.toLowerCase(Locale.ROOT);
+        if (fuzzy) {
+          candidateText = BosOcrDocumentParser.normalizeOcrLookalikesForAnchor(candidateText);
+        }
+        boolean matched =
+            primaryOnly
+                ? BosOcrDocumentParser.hasPrimaryShippingAnchor(candidateText)
+                : (BosOcrDocumentParser.indexOfShippingAnchor(candidateText) >= 0);
+        if (matched) {
           anchorIdx = i;
-          fuzzyMatch = true;
+          fuzzyMatch = fuzzy;
           anchorTop = line.top;
           anchorBottom = line.bottom;
           anchorHeight = Math.max(0.01f, line.bottom - line.top);
@@ -934,7 +928,11 @@ public final class BosShippingStrokeAnalyzer {
           false, false, null, 0f, 1f, 0f, 0f, 0f, 1f, Collections.emptyList(), "Anchor not found");
     }
 
-    float minX = Math.max(0f, anchorLeft - 0.03f);
+    // Minimal tolerance around anchor X and Y for slight camera scan skew
+    final float epsX = 0.016f;
+    final float epsY = 0.004f;
+    float minX = Math.max(0f, anchorLeft - epsX);
+    float minWordCenterY = anchorBottom - epsY;
     float maxX = 1.0f;
 
     BosOcrDocumentParser.VisualLine anchorLine = lines.get(anchorIdx);
@@ -971,9 +969,9 @@ public final class BosShippingStrokeAnalyzer {
 
     for (int i = anchorIdx + 1; i < lines.size(); i++) {
       BosOcrDocumentParser.VisualLine line = lines.get(i);
-      if (line.top < anchorBottom - anchorHeight * 0.15f) continue;
+      if (line.bottom <= minWordCenterY) continue;
 
-      CandidateLine slice = sliceCandidateLine(line, minX, maxX);
+      CandidateLine slice = sliceCandidateLine(line, minX, maxX, minWordCenterY);
       if (slice == null) continue;
 
       if (!candidates.isEmpty()) {
@@ -1044,7 +1042,7 @@ public final class BosShippingStrokeAnalyzer {
 
   @Nullable
   private static CandidateLine sliceCandidateLine(
-      BosOcrDocumentParser.VisualLine line, float minX, float maxX) {
+      BosOcrDocumentParser.VisualLine line, float minX, float maxX, float minWordCenterY) {
     StringBuilder sb = new StringBuilder();
     float minL = Float.MAX_VALUE;
     float minT = Float.MAX_VALUE;
@@ -1054,7 +1052,7 @@ public final class BosShippingStrokeAnalyzer {
 
     for (WordBox w : line.words) {
       if (w.text == null || w.text.trim().isEmpty()) continue;
-      if (w.left >= minX && w.centerX() <= maxX) {
+      if (w.left >= minX && w.centerX() <= maxX && w.centerY() >= minWordCenterY) {
         if (sb.length() > 0) sb.append(' ');
         sb.append(w.text.trim());
         minL = Math.min(minL, w.left);

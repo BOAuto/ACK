@@ -28,7 +28,22 @@ public class DeliveryTask {
   public static final String STATUS_COURIER_ACK_RECEIVED = "COURIER_ACK_RECEIVED";
 
   public static final String HANDOVER_PENDING_VERIFY = "PENDING_VERIFY";
+  public static final String HANDOVER_VERIFIER_ACCEPTED = "VERIFIER_ACCEPTED";
+  public static final String HANDOVER_VERIFIED = "VERIFIED";
+  public static final String HANDOVER_NEEDS_ATTENTION = "NEEDS_ATTENTION";
   public static final String HANDOVER_RECEIVED = "HANDOVER_RECEIVED";
+
+  public static final String ORDER_PENDING_ACCEPT = "ORDER_PENDING_ACCEPT";
+  public static final String ORDER_ACCEPTED = "ORDER_ACCEPTED";
+
+  public static final String INVOICE_PENDING_ACCEPT = "INVOICE_PENDING_ACCEPT";
+  public static final String INVOICE_STAGE_NEW = "INVOICE_NEW";
+  public static final String INVOICE_STAGE_MONTHEND = "INVOICE_MONTHEND";
+  public static final String INVOICE_STAGE_PO_BASED = "INVOICE_PO_BASED";
+  public static final String INVOICE_STAGE_INVOICED = "INVOICE_INVOICED";
+
+  public static final String INVOICE_ACK_OBTAINED = "ACK_OBTAINED";
+  public static final String INVOICE_ACK_NOT_NEEDED = "ACK_NOT_NEEDED";
 
   public String id;
   public String targetSegment;
@@ -42,6 +57,7 @@ public class DeliveryTask {
   public String fulfillmentType;
   @Nullable public String driverPhone;
   @Nullable public String driverName;
+  @Nullable public String courierPartnerId;
   @Nullable public String courierParty;
   @Nullable public String awbNumber;
   @Nullable public String docketCopyUri;
@@ -50,6 +66,12 @@ public class DeliveryTask {
   @Nullable public String handoverStage;
   @Nullable public String handoverVerifierPhone;
   @Nullable public String handoverVerifierName;
+  @Nullable public String orderAssigneePhone;
+  @Nullable public String orderAssigneeName;
+  @Nullable public String invoiceAssigneePhone;
+  @Nullable public String invoiceAssigneeName;
+  @Nullable public String attentionReason;
+  @Nullable public String invoiceAckStatus;
   @Nullable public String attachedDocumentUri;
   @Nullable public String attachedDocumentTitle;
   @Nullable public String attachedOcrText;
@@ -74,6 +96,7 @@ public class DeliveryTask {
     t.fulfillmentType = fulfillmentType;
     t.driverPhone = driverPhone;
     t.driverName = driverName;
+    t.courierPartnerId = courierPartnerId;
     t.courierParty = courierParty;
     t.awbNumber = awbNumber;
     t.docketCopyUri = docketCopyUri;
@@ -82,6 +105,12 @@ public class DeliveryTask {
     t.handoverStage = handoverStage;
     t.handoverVerifierPhone = handoverVerifierPhone;
     t.handoverVerifierName = handoverVerifierName;
+    t.orderAssigneePhone = orderAssigneePhone;
+    t.orderAssigneeName = orderAssigneeName;
+    t.invoiceAssigneePhone = invoiceAssigneePhone;
+    t.invoiceAssigneeName = invoiceAssigneeName;
+    t.attentionReason = attentionReason;
+    t.invoiceAckStatus = invoiceAckStatus;
     t.attachedDocumentUri = attachedDocumentUri;
     t.attachedDocumentTitle = attachedDocumentTitle;
     t.attachedOcrText = attachedOcrText;

@@ -76,4 +76,173 @@ public final class BosUiUtils {
         });
     ViewCompat.requestApplyInsets(root);
   }
+
+  /** Prompts for a Courier Provider name and creates or renames a {@link CourierPartner}. */
+  public static void showCourierPartnerNameDialog(
+      @NonNull android.content.Context context,
+      @NonNull de.schliweb.makeacopy.ack.data.BosStoreRepository storeRepository,
+      @Nullable de.schliweb.makeacopy.ack.data.CourierPartner existing,
+      @Nullable
+          java.util.function.Consumer<de.schliweb.makeacopy.ack.data.CourierPartner> onSaved) {
+    android.widget.EditText input = new android.widget.EditText(context);
+    input.setHint(de.schliweb.makeacopy.R.string.bos_courier_partner_name_hint);
+    input.setSingleLine(true);
+    if (existing != null) {
+      input.setText(existing.name);
+    }
+    int pad = (int) (16 * context.getResources().getDisplayMetrics().density);
+    input.setPadding(pad, pad, pad, pad);
+
+    androidx.appcompat.app.AlertDialog dialog =
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(
+                existing == null
+                    ? de.schliweb.makeacopy.R.string.bos_add_courier_partner
+                    : de.schliweb.makeacopy.R.string.bos_edit_courier_partner)
+            .setView(input)
+            .setCancelable(false)
+            .setNegativeButton(de.schliweb.makeacopy.R.string.bos_cancel, null)
+            .setPositiveButton(de.schliweb.makeacopy.R.string.bos_save, null)
+            .create();
+    dialog.setCanceledOnTouchOutside(false);
+    dialog.show();
+    dialog
+        .getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+        .setOnClickListener(
+            v -> {
+              try {
+                String name = input.getText() != null ? input.getText().toString().trim() : "";
+                de.schliweb.makeacopy.ack.data.CourierPartner saved =
+                    storeRepository.upsertCourierPartner(
+                        name, existing != null ? existing.id : null);
+                dialog.dismiss();
+                if (onSaved != null) onSaved.accept(saved);
+              } catch (RuntimeException ex) {
+                android.widget.Toast.makeText(
+                        context, ex.getMessage(), android.widget.Toast.LENGTH_SHORT)
+                    .show();
+              }
+            });
+  }
+
+  /** Opens a persisted exported document URI with the device viewer. */
+  public static void openDocumentViewer(
+      @NonNull android.content.Context context, @Nullable String uriString) {
+    if (uriString == null || uriString.trim().isEmpty()) {
+      android.widget.Toast.makeText(
+              context, "No document uploaded", android.widget.Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+    try {
+      android.content.Intent viewIntent =
+          new android.content.Intent(android.content.Intent.ACTION_VIEW)
+              .setData(android.net.Uri.parse(uriString))
+              .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      context.startActivity(viewIntent);
+    } catch (RuntimeException ex) {
+      android.widget.Toast.makeText(
+              context, "Unable to open uploaded document", android.widget.Toast.LENGTH_SHORT)
+          .show();
+    }
+  }
+
+  /** Displays a scanned Docket Copy JPEG image inside an AlertDialog. */
+  public static void showDocketPreviewDialog(
+      @NonNull android.content.Context context, @Nullable String uriStr) {
+    if (uriStr == null || uriStr.trim().isEmpty()) {
+      android.widget.Toast.makeText(
+              context, "Docket copy image unavailable", android.widget.Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+    android.net.Uri uri = android.net.Uri.parse(uriStr);
+    String path = uri.getPath();
+    android.graphics.Bitmap bmp =
+        path != null ? android.graphics.BitmapFactory.decodeFile(path) : null;
+    if (bmp == null) {
+      android.widget.Toast.makeText(
+              context, "Docket copy image unavailable", android.widget.Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+    android.widget.ImageView iv = new android.widget.ImageView(context);
+    iv.setAdjustViewBounds(true);
+    iv.setImageBitmap(bmp);
+    int pad = (int) (12 * context.getResources().getDisplayMetrics().density);
+    iv.setPadding(pad, pad, pad, pad);
+    new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+        .setTitle(de.schliweb.makeacopy.R.string.bos_courier_view_docket)
+        .setView(iv)
+        .setCancelable(false)
+        .setPositiveButton(de.schliweb.makeacopy.R.string.bos_confirm, null)
+        .show();
+  }
+
+  /**
+   * Reusable handover target picker (auto-selecting when a single candidate exists, prompting when
+   * multiple exist) followed by confirmation before committing the handover.
+   */
+  public static void pickAssigneeAndConfirmHandover(
+      @NonNull android.content.Context context,
+      @NonNull java.util.List<de.schliweb.makeacopy.ack.data.BosUser> candidates,
+      @NonNull String emptyRoleMessage,
+      @NonNull String pickerTitle,
+      @NonNull String confirmTitle,
+      @NonNull String confirmMessageTemplate,
+      int taskCount,
+      @NonNull java.util.function.Consumer<de.schliweb.makeacopy.ack.data.BosUser> onConfirmed) {
+    if (candidates.isEmpty()) {
+      android.widget.Toast.makeText(context, emptyRoleMessage, android.widget.Toast.LENGTH_LONG)
+          .show();
+      return;
+    }
+    if (candidates.size() == 1) {
+      confirmAssignee(
+          context, candidates.get(0), confirmTitle, confirmMessageTemplate, taskCount, onConfirmed);
+      return;
+    }
+    String[] labels = new String[candidates.size()];
+    for (int i = 0; i < candidates.size(); i++) {
+      de.schliweb.makeacopy.ack.data.BosUser u = candidates.get(i);
+      labels[i] = u.name + " (" + u.phone + ")";
+    }
+    new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+        .setTitle(pickerTitle)
+        .setCancelable(false)
+        .setItems(
+            labels,
+            (dialog, which) -> {
+              if (which >= 0 && which < candidates.size()) {
+                confirmAssignee(
+                    context,
+                    candidates.get(which),
+                    confirmTitle,
+                    confirmMessageTemplate,
+                    taskCount,
+                    onConfirmed);
+              }
+            })
+        .setNegativeButton(de.schliweb.makeacopy.R.string.bos_cancel, null)
+        .show();
+  }
+
+  private static void confirmAssignee(
+      @NonNull android.content.Context context,
+      @NonNull de.schliweb.makeacopy.ack.data.BosUser target,
+      @NonNull String confirmTitle,
+      @NonNull String confirmMessageTemplate,
+      int taskCount,
+      @NonNull java.util.function.Consumer<de.schliweb.makeacopy.ack.data.BosUser> onConfirmed) {
+    String label = target.name + " (" + target.phone + ")";
+    String msg = String.format(java.util.Locale.ROOT, confirmMessageTemplate, taskCount, label);
+    new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+        .setTitle(confirmTitle)
+        .setMessage(msg)
+        .setCancelable(false)
+        .setNegativeButton(de.schliweb.makeacopy.R.string.bos_cancel, null)
+        .setPositiveButton(
+            de.schliweb.makeacopy.R.string.bos_confirm, (d, w) -> onConfirmed.accept(target))
+        .show();
+  }
 }

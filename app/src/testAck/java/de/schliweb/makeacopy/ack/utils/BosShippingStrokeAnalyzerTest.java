@@ -210,6 +210,33 @@ public class BosShippingStrokeAnalyzerTest {
     assertEquals("No 42, Peenya Industrial Area, Bengaluru 560058", res.shippingAddress);
   }
 
+  @Test
+  public void ignoresCompanyNameAndSecondaryLabelsMuchAboveShippingDetails() {
+    SyntheticPage page = new SyntheticPage(1000, 1400);
+    List<BosOcrDocumentParser.WordBox> boxes = new ArrayList<>();
+    // Seller header and an earlier Consignee label much above "Shipping Details"
+    page.drawLineWithBoxes(boxes, "APEX SELLER MANUFACTURING CORP", 100, 70, 32, 6, false);
+    page.drawLineWithBoxes(boxes, "Consignee:", 100, 140, 24, 3, false);
+    page.drawLineWithBoxes(boxes, "Wrong Header Co", 100, 175, 26, 4, false);
+    // Actual Shipping Details region lower down
+    page.drawLineWithBoxes(boxes, "Shipping Details", 120, 420, 26, 2, false);
+    page.drawLineWithBoxes(boxes, "Target Buyer Industries Ltd", 120, 465, 28, 5, false);
+    page.drawLineWithBoxes(boxes, "Plot 19, Hosur Road", 120, 505, 26, 2, false);
+    page.drawLineWithBoxes(boxes, "Bengaluru 560100", 120, 545, 26, 2, false);
+
+    BosOcrDocumentParser.ParsedOcrDocument res =
+        BosOcrDocumentParser.parseWithBoxes(
+            "BOSI/00975/26-27",
+            boxes,
+            segments,
+            BosOcrDocumentParser.DOC_TYPE_INV,
+            page.width,
+            page.height,
+            page.sampler());
+    assertEquals("Target Buyer Industries Ltd", res.customerCompany);
+    assertEquals("Plot 19, Hosur Road, Bengaluru 560100", res.shippingAddress);
+  }
+
   /**
    * Minimal grayscale document rasterizer generating synthetic printed stems, crossbars, loops,
    * paper shadows, and optional underline borders inside OCR word bounds.

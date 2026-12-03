@@ -132,25 +132,101 @@
     <string name="bos_upload_attached">Document attached to delivery task</string>
 
     <!-- Verifier -->
-    <string name="bos_verify_title">Verify &amp; Receive Handover</string>
-    <string name="bos_verify_hint">Tap a pending handover task to view document or mark received</string>
-    <string name="bos_verify_empty">No pending handovers for you</string>
-    <string name="bos_verify_action_received">Mark Received</string>
+    <string name="bos_verify_title">Verify &amp; Handover</string>
+    <string name="bos_verify_tab_accept">Accept HandOver</string>
+    <string name="bos_verify_tab_verify">Verify</string>
+    <string name="bos_verify_tab_submit_invoice">Submit for Invoice</string>
+    <string name="bos_verify_tab_attention">Needs Attention</string>
+    <string name="bos_verify_hint">Accept handovers, verify uploaded ACKs, or submit to Invoice / Order</string>
+    <string name="bos_verify_empty">No items in this Verify tab</string>
+    <string name="bos_verify_accept_selected">Accept Handover (%1$d)</string>
+    <string name="bos_verify_accept_one">Accept Handover</string>
+    <string name="bos_verify_action_received">Accept Handover</string>
+    <string name="bos_verify_action_approve">Mark Verified (Ready for Invoice)</string>
+    <string name="bos_verify_action_attention">Flag Needs Attention (For Order)</string>
+    <string name="bos_verify_attention_reason_title">Needs Attention Reason</string>
+    <string name="bos_verify_attention_reason_hint">Describe issue for Order team (optional)</string>
     <string name="bos_verify_action_view_doc">View Uploaded Document</string>
-    <string name="bos_verify_confirm_title">Confirm Handover Receipt</string>
-    <string name="bos_verify_confirm_msg">Mark document for %1$s (%2$s) as received? Handover will be completed and removed from the driver\'s phone.</string>
-    <string name="bos_verify_received_done">Handover marked received</string>
+    <string name="bos_verify_confirm_title">Confirm Handover Acceptance</string>
+    <string name="bos_verify_confirm_msg">Accept %1$d handover document(s)? They will move to Verify and clear from the driver\'s phone.</string>
+    <string name="bos_verify_received_done">Handover accepted</string>
+    <string name="bos_verify_submit_invoice">Submit for Invoice (%1$d)</string>
+    <string name="bos_verify_submit_order">Hand Over to Order (%1$d)</string>
+    <string name="bos_verify_no_invoice_found">No user with invoice role found. Ask SuperUser to create one.</string>
+    <string name="bos_verify_no_order_found">No user with order role found. Ask SuperUser to create one.</string>
+    <string name="bos_verify_pick_invoice_title">Select Accepting Invoice User</string>
+    <string name="bos_verify_pick_order_title">Select Accepting Order User</string>
+    <string name="bos_verify_invoice_confirm_title">Confirm Submit for Invoice</string>
+    <string name="bos_verify_invoice_confirm_msg">Submit %1$d verified document(s) to %2$s (Invoice)?</string>
+    <string name="bos_verify_order_confirm_title">Confirm Needs Attention Handover</string>
+    <string name="bos_verify_order_confirm_msg">Hand over %1$d attention item(s) to %2$s (Order)?</string>
+    <string name="bos_verify_select_all">Select All (%1$d)</string>
+
+    <!-- Order Role -->
+    <string name="bos_order_title">Order Resolution</string>
+    <string name="bos_order_tab_accept">Accept</string>
+    <string name="bos_order_tab_attention">Needs Attention</string>
+    <string name="bos_order_tab_partners">Partners</string>
+    <string name="bos_order_hint">Accept Needs Attention handovers, resolve issues, or add Courier Partners</string>
+    <string name="bos_order_empty">No items in this tab</string>
+    <string name="bos_order_accept_selected">Accept Selected (%1$d)</string>
+    <string name="bos_order_accept_confirm_title">Accept Needs Attention</string>
+    <string name="bos_order_accept_confirm_msg">Accept %1$d Needs Attention handover(s) from Verify?</string>
+    <string name="bos_order_return_verify">Return to Verify (Resolved)</string>
+    <string name="bos_order_submit_invoice">Submit Directly to Invoice</string>
+    <string name="bos_order_resolution_note_hint">Resolution note (optional)</string>
+
+    <!-- Courier Partners & Tracker -->
+    <string name="bos_tab_partners">Partners</string>
+    <string name="bos_add_courier_partner">Add Courier Partner</string>
+    <string name="bos_edit_courier_partner">Rename Courier Partner</string>
+    <string name="bos_courier_partner_name_hint">Courier Provider Name (e.g. BlueDart, DTDC)</string>
+    <string name="bos_courier_partner_select_hint">Courier Provider</string>
+    <string name="bos_courier_partner_add_short">+ Partner</string>
+    <string name="bos_courier_partners_button">Partners</string>
+    <string name="bos_courier_tracker_title">Courier Tracking</string>
+    <string name="bos_courier_tracker_url_hint">Tracking Portal URL (https://...)</string>
+    <string name="bos_courier_tracker_load">Open Page</string>
+    <string name="bos_courier_tracker_finalize">Finalize Input</string>
+    <string name="bos_courier_tracker_setup_hint">Open the tracking page, tap the Docket / AWB input field on the page, then tap Finalize Input.</string>
+    <string name="bos_courier_tracker_track_hint">Tracking portal loaded for %1$s • Docket %2$s auto-filled.</string>
+    <string name="bos_courier_tracker_no_input">Tap inside the Docket / AWB input box on the page first</string>
+    <string name="bos_courier_tracker_saved">Tracking URL &amp; docket input saved for %1$s</string>
+    <string name="bos_courier_action_track">Track POD (%1$s)</string>
+    <string name="bos_courier_configure_partner">Configure Tracking URL &amp; Input</string>
+    <string name="bos_courier_tab_new">New</string>
+    <string name="bos_courier_tab_delivered">Delivered</string>
+    <string name="bos_courier_tab_mailed">Mailed</string>
+    <string name="bos_courier_tab_acknowledged">Acknowledged</string>
+    <string name="bos_courier_handover_invoice">Hand Over to Invoice (%1$d)</string>
+    <string name="bos_courier_select_all_ack">Select All Acknowledged (%1$d)</string>
 
     <!-- Courier / Invoice -->
     <string name="bos_courier_title">Courier Dispatches</string>
-    <string name="bos_invoice_title">Invoice &amp; Courier</string>
-    <string name="bos_courier_hint">Tap a courier dispatch to update status or scan Acknowledgement Received</string>
-    <string name="bos_courier_empty">No courier dispatches in your segment yet</string>
+    <string name="bos_invoice_title">Invoice</string>
+    <string name="bos_courier_hint">Track POD, update status, or hand over acknowledged PODs to Invoice</string>
+    <string name="bos_courier_empty">No courier dispatches in this tab</string>
     <string name="bos_courier_action_delivered">Mark Delivered</string>
     <string name="bos_courier_action_mailed">Mark Mailed</string>
-    <string name="bos_courier_action_ack_received">Acknowledgement Received (Scan &amp; Handover)</string>
+    <string name="bos_courier_action_ack_received">Acknowledgement Received (Scan POD)</string>
     <string name="bos_courier_status_updated">Courier status updated</string>
     <string name="bos_courier_view_docket">View Docket Copy</string>
+
+    <string name="bos_invoice_tab_new">New</string>
+    <string name="bos_invoice_tab_monthend">MonthEnd</string>
+    <string name="bos_invoice_tab_po_based">PO Based</string>
+    <string name="bos_invoice_tab_invoiced">Invoiced</string>
+    <string name="bos_invoice_hint">Accept incoming handovers in New, upgrade status across tabs, or mark Ack status in Invoiced</string>
+    <string name="bos_invoice_empty">No items in this Invoice tab</string>
+    <string name="bos_invoice_accept_selected">Accept Incoming Handover (%1$d)</string>
+    <string name="bos_invoice_select_all_pending">Select All Incoming (%1$d)</string>
+    <string name="bos_invoice_accept_one">Accept Handover</string>
+    <string name="bos_invoice_move_new">Move to New</string>
+    <string name="bos_invoice_move_monthend">Move to MonthEnd</string>
+    <string name="bos_invoice_move_po_based">Move to PO Based</string>
+    <string name="bos_invoice_move_invoiced">Move to Invoiced</string>
+    <string name="bos_invoice_ack_obtained">Status: Ack obtained</string>
+    <string name="bos_invoice_ack_not_needed">Status: Ack not needed</string>
 
     <!-- Role Placeholder -->
     <string name="bos_role_placeholder_msg">Dashboard for role "%1$s" (%2$s) is ready for the next module milestone.</string>

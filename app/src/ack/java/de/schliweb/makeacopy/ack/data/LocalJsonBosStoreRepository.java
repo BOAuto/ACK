@@ -52,6 +52,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   public static final String ROLE_COURIER = "courier";
   public static final String ROLE_INVOICE = "invoice";
   public static final String ROLE_VERIFY = "verify";
+  public static final String ROLE_ORDER = "order";
   public static final String DEFAULT_RESET_PASSCODE = "0000";
 
   private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -341,13 +342,30 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   @NonNull
   @Override
   public List<BosUser> getVerifiersForSegment(@NonNull String segment) {
+    return getUsersByRoleForSegment(ROLE_VERIFY, segment);
+  }
+
+  @NonNull
+  @Override
+  public List<BosUser> getOrderUsersForSegment(@NonNull String segment) {
+    return getUsersByRoleForSegment(ROLE_ORDER, segment);
+  }
+
+  @NonNull
+  @Override
+  public List<BosUser> getInvoiceUsersForSegment(@NonNull String segment) {
+    return getUsersByRoleForSegment(ROLE_INVOICE, segment);
+  }
+
+  private List<BosUser> getUsersByRoleForSegment(
+      @NonNull String roleName, @NonNull String segment) {
     String cleanSeg = BosValidation.trimOrEmpty(segment);
     synchronized (lock) {
       List<BosUser> scoped = new ArrayList<>();
-      List<BosUser> allVerifiers = new ArrayList<>();
+      List<BosUser> allMatchingRole = new ArrayList<>();
       for (BosUser u : store.users) {
-        if (ROLE_VERIFY.equalsIgnoreCase(u.role)) {
-          allVerifiers.add(u.copy());
+        if (roleName.equalsIgnoreCase(u.role)) {
+          allMatchingRole.add(u.copy());
           if (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
               || SEGMENT_PAN_INDIA.equalsIgnoreCase(u.segment)
               || cleanSeg.equalsIgnoreCase(u.segment)) {
@@ -355,7 +373,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           }
         }
       }
-      List<BosUser> result = !scoped.isEmpty() ? scoped : allVerifiers;
+      List<BosUser> result = !scoped.isEmpty() ? scoped : allMatchingRole;
       result.sort(Comparator.comparing(u -> u.name.toLowerCase(Locale.ROOT)));
       return result;
     }
@@ -437,9 +455,13 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     synchronized (lock) {
       List<DeliveryTask> result = new ArrayList<>();
       for (DeliveryTask t : store.tasks) {
+        boolean visibleToDriver =
+            t.handoverStage == null
+                || t.handoverStage.isEmpty()
+                || DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage);
         if (DeliveryTask.FULFILLMENT_DRIVER.equals(t.fulfillmentType)
             && cleanPhone.equals(t.driverPhone)
-            && !DeliveryTask.HANDOVER_RECEIVED.equals(t.handoverStage)) {
+            && visibleToDriver) {
           result.add(t.copy());
         }
       }
@@ -460,9 +482,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         if (DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)) {
           continue;
         }
-        if (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
-            || cleanSeg.equalsIgnoreCase(t.warehouseSegment)
-            || cleanSeg.equalsIgnoreCase(t.targetSegment)) {
+        if (matchesSegmentScope(cleanSeg, t)) {
           result.add(t.copy());
         }
       }
@@ -479,9 +499,8 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       List<DeliveryTask> result = new ArrayList<>();
       for (DeliveryTask t : store.tasks) {
         if (DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)
-            && (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
-                || cleanSeg.equalsIgnoreCase(t.warehouseSegment)
-                || cleanSeg.equalsIgnoreCase(t.targetSegment))) {
+            && !isAcceptedByInvoice(t.handoverStage)
+            && matchesSegmentScope(cleanSeg, t)) {
           result.add(t.copy());
         }
       }
@@ -502,19 +521,107 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         if (!DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage)) {
           continue;
         }
-        if (t.handoverVerifierPhone != null && !t.handoverVerifierPhone.trim().isEmpty()) {
-          if (cleanPhone.equals(t.handoverVerifierPhone.trim())) {
-            result.add(t.copy());
-          }
-        } else if (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
-            || cleanSeg.equalsIgnoreCase(t.warehouseSegment)
-            || cleanSeg.equalsIgnoreCase(t.targetSegment)) {
+        if (matchesAssigneeOrScope(t.handoverVerifierPhone, cleanPhone, cleanSeg, t)) {
           result.add(t.copy());
         }
       }
       result.sort((a, b) -> Long.compare(b.updatedAtEpochMs, a.updatedAtEpochMs));
       return result;
     }
+  }
+
+  @NonNull
+  @Override
+  public List<DeliveryTask> getVerifyTasksForUser(
+      @NonNull String verifierPhone, @NonNull String verifierSegment) {
+    String cleanPhone = BosValidation.trimOrEmpty(verifierPhone);
+    String cleanSeg = BosValidation.trimOrEmpty(verifierSegment);
+    synchronized (lock) {
+      List<DeliveryTask> result = new ArrayList<>();
+      for (DeliveryTask t : store.tasks) {
+        if (DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)) {
+          continue;
+        }
+        boolean inVerifyPipeline =
+            DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage)
+                || DeliveryTask.HANDOVER_VERIFIER_ACCEPTED.equals(t.handoverStage)
+                || DeliveryTask.HANDOVER_VERIFIED.equals(t.handoverStage)
+                || DeliveryTask.HANDOVER_NEEDS_ATTENTION.equals(t.handoverStage)
+                || DeliveryTask.ORDER_PENDING_ACCEPT.equals(t.handoverStage)
+                || DeliveryTask.INVOICE_PENDING_ACCEPT.equals(t.handoverStage);
+        if (inVerifyPipeline
+            && matchesAssigneeOrScope(t.handoverVerifierPhone, cleanPhone, cleanSeg, t)) {
+          result.add(t.copy());
+        }
+      }
+      result.sort((a, b) -> Long.compare(b.updatedAtEpochMs, a.updatedAtEpochMs));
+      return result;
+    }
+  }
+
+  @NonNull
+  @Override
+  public List<DeliveryTask> getOrderTasksForUser(
+      @NonNull String orderPhone, @NonNull String orderSegment) {
+    String cleanPhone = BosValidation.trimOrEmpty(orderPhone);
+    String cleanSeg = BosValidation.trimOrEmpty(orderSegment);
+    synchronized (lock) {
+      List<DeliveryTask> result = new ArrayList<>();
+      for (DeliveryTask t : store.tasks) {
+        boolean inOrderPipeline =
+            DeliveryTask.ORDER_PENDING_ACCEPT.equals(t.handoverStage)
+                || DeliveryTask.ORDER_ACCEPTED.equals(t.handoverStage);
+        if (inOrderPipeline
+            && matchesAssigneeOrScope(t.orderAssigneePhone, cleanPhone, cleanSeg, t)) {
+          result.add(t.copy());
+        }
+      }
+      result.sort((a, b) -> Long.compare(b.updatedAtEpochMs, a.updatedAtEpochMs));
+      return result;
+    }
+  }
+
+  @NonNull
+  @Override
+  public List<DeliveryTask> getInvoiceTasksForUser(
+      @NonNull String invoicePhone, @NonNull String invoiceSegment) {
+    String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
+    String cleanSeg = BosValidation.trimOrEmpty(invoiceSegment);
+    synchronized (lock) {
+      List<DeliveryTask> result = new ArrayList<>();
+      for (DeliveryTask t : store.tasks) {
+        if (DeliveryTask.INVOICE_PENDING_ACCEPT.equals(t.handoverStage)) {
+          if (matchesAssigneeOrScope(t.invoiceAssigneePhone, cleanPhone, cleanSeg, t)) {
+            result.add(t.copy());
+          }
+        } else if (isAcceptedByInvoice(t.handoverStage) && matchesSegmentScope(cleanSeg, t)) {
+          result.add(t.copy());
+        }
+      }
+      result.sort((a, b) -> Long.compare(b.updatedAtEpochMs, a.updatedAtEpochMs));
+      return result;
+    }
+  }
+
+  private static boolean isAcceptedByInvoice(@Nullable String stage) {
+    return DeliveryTask.INVOICE_STAGE_NEW.equals(stage)
+        || DeliveryTask.INVOICE_STAGE_MONTHEND.equals(stage)
+        || DeliveryTask.INVOICE_STAGE_PO_BASED.equals(stage)
+        || DeliveryTask.INVOICE_STAGE_INVOICED.equals(stage);
+  }
+
+  private static boolean matchesSegmentScope(String cleanSeg, DeliveryTask t) {
+    return SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
+        || cleanSeg.equalsIgnoreCase(t.warehouseSegment)
+        || cleanSeg.equalsIgnoreCase(t.targetSegment);
+  }
+
+  private static boolean matchesAssigneeOrScope(
+      @Nullable String assigneePhone, String cleanPhone, String cleanSeg, DeliveryTask t) {
+    if (assigneePhone != null && !assigneePhone.trim().isEmpty()) {
+      return cleanPhone.equals(assigneePhone.trim());
+    }
+    return matchesSegmentScope(cleanSeg, t);
   }
 
   @Nullable
@@ -649,6 +756,127 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   }
 
   @Override
+  public void acceptVerifyHandovers(@NonNull List<String> taskIds) {
+    transitionTasksLocked(
+        taskIds,
+        t -> DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage),
+        t -> t.handoverStage = DeliveryTask.HANDOVER_VERIFIER_ACCEPTED);
+  }
+
+  @Override
+  public void markVerifyApproved(@NonNull String taskId) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          t.handoverStage = DeliveryTask.HANDOVER_VERIFIED;
+          t.attentionReason = null;
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+    }
+  }
+
+  @Override
+  public void markVerifyNeedsAttention(@NonNull String taskId, @Nullable String reason) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          t.handoverStage = DeliveryTask.HANDOVER_NEEDS_ATTENTION;
+          t.attentionReason =
+              reason != null && !reason.trim().isEmpty() ? reason.trim() : "Needs Attention";
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+    }
+  }
+
+  @Override
+  public void submitVerifyToInvoice(
+      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName) {
+    String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
+    if (taskIds.isEmpty() || cleanPhone.isEmpty()) return;
+    transitionTasksLocked(
+        taskIds,
+        t -> DeliveryTask.HANDOVER_VERIFIED.equals(t.handoverStage),
+        t -> {
+          t.handoverStage = DeliveryTask.INVOICE_PENDING_ACCEPT;
+          t.invoiceAssigneePhone = cleanPhone;
+          t.invoiceAssigneeName = invoiceName;
+        });
+  }
+
+  @Override
+  public void submitVerifyToOrder(
+      @NonNull List<String> taskIds, @NonNull String orderPhone, @Nullable String orderName) {
+    String cleanPhone = BosValidation.trimOrEmpty(orderPhone);
+    if (taskIds.isEmpty() || cleanPhone.isEmpty()) return;
+    transitionTasksLocked(
+        taskIds,
+        t -> DeliveryTask.HANDOVER_NEEDS_ATTENTION.equals(t.handoverStage),
+        t -> {
+          t.handoverStage = DeliveryTask.ORDER_PENDING_ACCEPT;
+          t.orderAssigneePhone = cleanPhone;
+          t.orderAssigneeName = orderName;
+        });
+  }
+
+  @Override
+  public void acceptOrderHandovers(@NonNull List<String> taskIds) {
+    transitionTasksLocked(
+        taskIds,
+        t -> DeliveryTask.ORDER_PENDING_ACCEPT.equals(t.handoverStage),
+        t -> t.handoverStage = DeliveryTask.ORDER_ACCEPTED);
+  }
+
+  @Override
+  public void returnOrderTaskToVerify(@NonNull String taskId, @Nullable String resolutionNote) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          if (resolutionNote != null && !resolutionNote.trim().isEmpty()) {
+            t.note = resolutionNote.trim();
+          }
+          t.attentionReason = null;
+          t.handoverStage = DeliveryTask.HANDOVER_VERIFIER_ACCEPTED;
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+    }
+  }
+
+  @Override
+  public void submitOrderTaskToInvoice(
+      @NonNull String taskId,
+      @NonNull String invoicePhone,
+      @Nullable String invoiceName,
+      @Nullable String resolutionNote) {
+    String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
+    if (cleanPhone.isEmpty()) return;
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          if (resolutionNote != null && !resolutionNote.trim().isEmpty()) {
+            t.note = resolutionNote.trim();
+          }
+          t.attentionReason = null;
+          t.handoverStage = DeliveryTask.INVOICE_PENDING_ACCEPT;
+          t.invoiceAssigneePhone = cleanPhone;
+          t.invoiceAssigneeName = invoiceName;
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+    }
+  }
+
+  @Override
   public void updateCourierTaskStatus(@NonNull String taskId, @NonNull String status) {
     updateTaskStatus(taskId, status, null);
   }
@@ -663,7 +891,9 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.status = DeliveryTask.STATUS_COURIER_ACK_RECEIVED;
-          t.handoverStage = DeliveryTask.HANDOVER_PENDING_VERIFY;
+          t.handoverStage = null;
+          t.invoiceAssigneePhone = null;
+          t.invoiceAssigneeName = null;
           t.attachedDocumentUri = documentUri;
           t.attachedDocumentTitle = documentTitle;
           t.attachedOcrText = ocrText;
@@ -671,6 +901,170 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           persistAndNotifyLocked();
           return;
         }
+      }
+    }
+  }
+
+  @Override
+  public void submitCourierToInvoice(
+      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName) {
+    String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
+    if (taskIds.isEmpty() || cleanPhone.isEmpty()) return;
+    transitionTasksLocked(
+        taskIds,
+        t ->
+            DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)
+                && DeliveryTask.STATUS_COURIER_ACK_RECEIVED.equals(t.status)
+                && t.attachedDocumentUri != null
+                && !t.attachedDocumentUri.trim().isEmpty(),
+        t -> {
+          t.handoverStage = DeliveryTask.INVOICE_PENDING_ACCEPT;
+          t.invoiceAssigneePhone = cleanPhone;
+          t.invoiceAssigneeName = invoiceName;
+        });
+  }
+
+  @Override
+  public void acceptInvoiceHandovers(@NonNull List<String> taskIds) {
+    transitionTasksLocked(
+        taskIds,
+        t -> DeliveryTask.INVOICE_PENDING_ACCEPT.equals(t.handoverStage),
+        t -> t.handoverStage = DeliveryTask.INVOICE_STAGE_NEW);
+  }
+
+  @Override
+  public void moveInvoiceTaskStage(
+      @NonNull String taskId, @NonNull String targetStage, @Nullable String invoiceAckStatus) {
+    if (!isAcceptedByInvoice(targetStage)) {
+      throw new IllegalArgumentException("Invalid invoice stage: " + targetStage);
+    }
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          t.handoverStage = targetStage;
+          if (DeliveryTask.INVOICE_STAGE_INVOICED.equals(targetStage)) {
+            if (invoiceAckStatus != null && !invoiceAckStatus.trim().isEmpty()) {
+              t.invoiceAckStatus = invoiceAckStatus.trim();
+            }
+          } else {
+            t.invoiceAckStatus = null;
+          }
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+    }
+  }
+
+  @NonNull
+  @Override
+  public List<CourierPartner> getCourierPartners() {
+    synchronized (lock) {
+      List<CourierPartner> list = new ArrayList<>();
+      if (store.courierPartners != null) {
+        for (CourierPartner c : store.courierPartners) {
+          list.add(c.copy());
+        }
+      }
+      list.sort(Comparator.comparing(c -> c.name.toLowerCase(Locale.ROOT)));
+      return list;
+    }
+  }
+
+  @NonNull
+  @Override
+  public CourierPartner upsertCourierPartner(@NonNull String name, @Nullable String existingId) {
+    String cleanName = BosValidation.trimOrEmpty(name);
+    if (cleanName.isEmpty()) {
+      throw new IllegalArgumentException("Courier provider name cannot be empty.");
+    }
+    synchronized (lock) {
+      if (store.courierPartners == null) {
+        store.courierPartners = new ArrayList<>();
+      }
+      for (CourierPartner existing : store.courierPartners) {
+        boolean sameEntity = existingId != null && existingId.equals(existing.id);
+        if (!sameEntity && cleanName.equalsIgnoreCase(existing.name)) {
+          throw new IllegalArgumentException("Courier partner already exists: " + cleanName);
+        }
+      }
+      long now = System.currentTimeMillis();
+      if (existingId != null && !existingId.trim().isEmpty()) {
+        for (CourierPartner existing : store.courierPartners) {
+          if (existingId.equals(existing.id)) {
+            existing.name = cleanName;
+            existing.updatedAtEpochMs = now;
+            persistAndNotifyLocked();
+            return existing.copy();
+          }
+        }
+      }
+      CourierPartner created = new CourierPartner(UUID.randomUUID().toString(), cleanName);
+      created.updatedAtEpochMs = now;
+      store.courierPartners.add(created);
+      persistAndNotifyLocked();
+      return created.copy();
+    }
+  }
+
+  @Override
+  public void deleteCourierPartner(@NonNull String partnerId) {
+    String cleanId = BosValidation.trimOrEmpty(partnerId);
+    synchronized (lock) {
+      if (store.courierPartners != null) {
+        store.courierPartners.removeIf(p -> cleanId.equals(p.id));
+        persistAndNotifyLocked();
+      }
+    }
+  }
+
+  @Override
+  public void configureCourierPartnerTracking(
+      @NonNull String partnerId,
+      @NonNull String trackingUrl,
+      @NonNull String inputSelector,
+      @Nullable String inputTagDescription) {
+    String cleanId = BosValidation.trimOrEmpty(partnerId);
+    String cleanUrl = BosValidation.trimOrEmpty(trackingUrl);
+    String cleanSelector = BosValidation.trimOrEmpty(inputSelector);
+    if (cleanUrl.isEmpty() || cleanSelector.isEmpty()) {
+      throw new IllegalArgumentException("Tracking URL and docket input selector are required.");
+    }
+    synchronized (lock) {
+      if (store.courierPartners == null) return;
+      for (CourierPartner p : store.courierPartners) {
+        if (cleanId.equals(p.id)) {
+          p.trackingUrl = cleanUrl;
+          p.inputSelector = cleanSelector;
+          p.inputTagDescription =
+              inputTagDescription != null ? inputTagDescription.trim() : cleanSelector;
+          p.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+      throw new IllegalArgumentException("Courier partner not found: " + cleanId);
+    }
+  }
+
+  private void transitionTasksLocked(
+      @NonNull List<String> taskIds,
+      @NonNull java.util.function.Predicate<DeliveryTask> eligibility,
+      @NonNull java.util.function.Consumer<DeliveryTask> mutator) {
+    if (taskIds.isEmpty()) return;
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      for (DeliveryTask t : store.tasks) {
+        if (taskIds.contains(t.id) && eligibility.test(t)) {
+          mutator.accept(t);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
       }
     }
   }
@@ -738,6 +1132,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     if (target.segments == null) target.segments = new ArrayList<>();
     if (target.roles == null) target.roles = new ArrayList<>();
     if (target.tasks == null) target.tasks = new ArrayList<>();
+    if (target.courierPartners == null) target.courierPartners = new ArrayList<>();
 
     if (target.segments.isEmpty()) {
       target.segments.addAll(defaultSegments());
@@ -754,15 +1149,18 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     if (target.roles.isEmpty()) {
       target.roles.addAll(defaultRoles());
     } else {
-      boolean hasCourier = false;
-      for (BosRole r : target.roles) {
-        if (ROLE_COURIER.equalsIgnoreCase(r.name)) {
-          hasCourier = true;
-          break;
+      for (String requiredRole :
+          Arrays.asList(ROLE_COURIER, ROLE_VERIFY, ROLE_ORDER, ROLE_INVOICE)) {
+        boolean exists = false;
+        for (BosRole r : target.roles) {
+          if (requiredRole.equalsIgnoreCase(r.name)) {
+            exists = true;
+            break;
+          }
         }
-      }
-      if (!hasCourier) {
-        target.roles.add(new BosRole(ROLE_COURIER));
+        if (!exists) {
+          target.roles.add(new BosRole(requiredRole));
+        }
       }
     }
     boolean hasSuperUser = false;
@@ -816,8 +1214,9 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         new BosRole(ROLE_WAREHOUSE),
         new BosRole(ROLE_DRIVER),
         new BosRole(ROLE_COURIER),
-        new BosRole("verify"),
-        new BosRole("invoice"));
+        new BosRole(ROLE_VERIFY),
+        new BosRole(ROLE_ORDER),
+        new BosRole(ROLE_INVOICE));
   }
 
   private void persistAndNotifyLocked() {
