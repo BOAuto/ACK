@@ -390,46 +390,34 @@ public final class BosOcrDocumentParser {
         break;
       }
     }
+    if (anchorIdx < 0) {
+      for (int i = 0; i < lines.size(); i++) {
+        VisualLine line = lines.get(i);
+        String norm = normalizeOcrLookalikesForAnchor(line.text.toLowerCase(Locale.ROOT));
+        if (indexOfShippingAnchor(norm) >= 0) {
+          anchorIdx = i;
+          anchorBottom = line.bottom;
+          anchorHeight = Math.max(0.01f, line.bottom - line.top);
+          float[] span = findAnchorHorizontalSpan(line);
+          anchorLeft = span[0];
+          anchorRight = span[1];
+          break;
+        }
+      }
+    }
     if (anchorIdx < 0) return false;
 
-    // Infer column bounds in normalized [0..1] page width by looking at sibling headers/words
-    // separated horizontally on the anchor band or directly beneath it.
-    float minX = 0f;
+    // Anchor X starts at "Shipping Details" left edge minus a shallow 3% scan-tilt margin.
+    // This avoids picking random words from adjacent columns to the left.
+    float minX = Math.max(0f, anchorLeft - 0.03f);
     float maxX = 1.0f;
-    float leftSiblingMaxRight = -1f;
 
     VisualLine anchorLine = lines.get(anchorIdx);
     for (WordBox w : anchorLine.words) {
-      if (w.right < anchorLeft - 0.06f) {
-        leftSiblingMaxRight = Math.max(leftSiblingMaxRight, w.right);
-      } else if (w.left > anchorRight + 0.08f) {
+      if (w.left > anchorRight + 0.08f) {
         float midRight = (anchorRight + w.left) * 0.5f;
         maxX = Math.min(maxX, midRight);
       }
-    }
-
-    for (int i = anchorIdx + 1; i <= Math.min(lines.size() - 1, anchorIdx + 2); i++) {
-      VisualLine adj = lines.get(i);
-      float rowLeftMaxRight = -1f;
-      float rowRightMinLeft = Float.MAX_VALUE;
-      for (WordBox w : adj.words) {
-        if (w.right < anchorLeft - 0.06f) {
-          rowLeftMaxRight = Math.max(rowLeftMaxRight, w.right);
-        } else if (w.left >= anchorLeft - 0.12f) {
-          rowRightMinLeft = Math.min(rowRightMinLeft, w.left);
-        }
-      }
-      if (rowLeftMaxRight > 0f
-          && rowRightMinLeft < Float.MAX_VALUE
-          && (rowRightMinLeft - rowLeftMaxRight) >= 0.06f) {
-        leftSiblingMaxRight = Math.max(leftSiblingMaxRight, rowLeftMaxRight);
-      }
-    }
-
-    if (leftSiblingMaxRight > 0f) {
-      minX = Math.min(anchorLeft - 0.02f, leftSiblingMaxRight + 0.02f);
-    } else if (anchorLeft > 0.35f) {
-      minX = Math.max(0f, anchorLeft - 0.14f);
     }
 
     // Infer right-column boundary only when there is a real horizontal gutter (>= 0.06f) so long
@@ -441,7 +429,7 @@ public final class BosOcrDocumentParser {
         List<WordBox> rowWords = lines.get(i).words;
         float prevRight = -1f;
         for (WordBox w : rowWords) {
-          if (w.text == null) continue;
+          if (w.text == null || w.left < minX) continue;
           if (prevRight >= 0f
               && w.left > Math.max(0.45f, anchorRight + 0.08f)
               && (w.left - prevRight) >= 0.06f) {
@@ -453,8 +441,8 @@ public final class BosOcrDocumentParser {
       }
     }
 
-    // Take the very next line right under "Shipping Details" as Company Name, and remaining lines
-    // directly beneath it as Shipping Address until a big vertical gap appears.
+    // Find next anchor directly beneath "Shipping Details" as Company Name, and remaining lines
+    // starting at [minX, maxX] until a big vertical gap appears as Shipping Address.
     List<String> capturedLines = new ArrayList<>();
     float prevBottom = anchorBottom;
     float bodyLineHeight = 0f;
@@ -493,13 +481,20 @@ public final class BosOcrDocumentParser {
     return assignCapturedShippingLines(capturedLines, out);
   }
 
+  private static String normalizeOcrLookalikesForAnchor(String s) {
+    return s.replace('0', 'o')
+        .replace('1', 'i')
+        .replace('5', 's')
+        .replace('8', 'b')
+        .replaceAll("\\s+", " ");
+  }
+
   static float columnLineHeight(VisualLine line, float minX, float maxX) {
     float minTop = Float.MAX_VALUE;
     float maxBottom = -Float.MAX_VALUE;
     for (WordBox w : line.words) {
       if (w.text == null) continue;
-      float cx = w.centerX();
-      if (cx >= minX && cx <= maxX) {
+      if (w.left >= minX && w.centerX() <= maxX) {
         minTop = Math.min(minTop, w.top);
         maxBottom = Math.max(maxBottom, w.bottom);
       }
@@ -513,7 +508,7 @@ public final class BosOcrDocumentParser {
     boolean foundShip = false;
     for (WordBox w : line.words) {
       if (w.text == null) continue;
-      String lw = w.text.toLowerCase(Locale.ROOT);
+      String lw = normalizeOcrLookalikesForAnchor(w.text.toLowerCase(Locale.ROOT));
       if (!foundShip && (lw.contains("ship") || lw.contains("consign") || lw.contains("deliver"))) {
         left = w.left;
         right = w.right;
@@ -534,8 +529,7 @@ public final class BosOcrDocumentParser {
     StringBuilder sb = new StringBuilder();
     for (WordBox w : line.words) {
       if (w.text == null) continue;
-      float cx = w.centerX();
-      if (cx >= minX && cx <= maxX) {
+      if (w.left >= minX && w.centerX() <= maxX) {
         if (sb.length() > 0) sb.append(' ');
         sb.append(w.text.trim());
       }

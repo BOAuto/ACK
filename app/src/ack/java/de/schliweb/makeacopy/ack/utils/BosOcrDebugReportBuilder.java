@@ -337,8 +337,7 @@ public final class BosOcrDebugReportBuilder {
 
     for (WordBox w : line.words) {
       if (w.text == null || w.text.trim().isEmpty()) continue;
-      float cx = w.centerX();
-      if (cx >= minX && cx <= maxX) {
+      if (w.left >= minX && w.centerX() <= maxX) {
         if (text.length() > 0) text.append(' ');
         text.append(w.text.trim());
         minL = Math.min(minL, w.left);

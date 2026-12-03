@@ -105,18 +105,20 @@ public class BosOcrDocumentParserTest {
   }
 
   @Test
-  public void parsesPixelSpaceBoxesWithCenteredShippingHeaderAndLeftSiblingColumn() {
-    // Simulates PaddleResultBuilder 2000x2800 pixel-space boxes with Billing on left
-    // and Shipping Details centered over a slightly left-aligned right column.
+  public void parsesPixelSpaceBoxesWithAlignedShippingHeaderAndIgnoresDistantLeftText() {
+    // Simulates PaddleResultBuilder 2000x2800 pixel-space boxes with Billing/noise on left
+    // and Shipping Details at X=1070 with company starting within shallow 3% scan margin (X=1040).
+    // A stray middle word at X=850 (11% left of Shipping Details) must NOT distort company name.
     List<BosOcrDocumentParser.WordBox> boxes =
         Arrays.asList(
             box("Billing", 120f, 600f, 340f, 650f),
             box("Details", 360f, 600f, 540f, 650f),
-            box("Shipping", 1240f, 600f, 1480f, 650f),
-            box("Details", 1500f, 600f, 1720f, 650f),
+            box("Shipping", 1070f, 600f, 1310f, 650f),
+            box("Details", 1330f, 600f, 1550f, 650f),
             box("Biller", 120f, 700f, 320f, 750f),
             box("Pvt", 340f, 700f, 460f, 750f),
             box("Ltd", 480f, 700f, 600f, 750f),
+            box("NoiseMid", 850f, 700f, 990f, 750f),
             box("Zenith", 1040f, 700f, 1280f, 750f),
             box("Logistics", 1300f, 700f, 1620f, 750f),
             box("India", 1640f, 700f, 1820f, 750f),
@@ -131,7 +133,7 @@ public class BosOcrDocumentParserTest {
 
     BosOcrDocumentParser.ParsedOcrDocument parsed =
         BosOcrDocumentParser.parseWithBoxes(
-            "DC: BODC/00321/26-27", boxes, segments, BosOcrDocumentParser.DOC_TYPE_DC);
+            "DC: BODC/00321/26-27", boxes, segments, BosOcrDocumentParser.DOC_TYPE_DC, 2000, 2800);
 
     assertEquals("BODC/00321/26-27", parsed.documentNumber);
     assertEquals("BLR", parsed.derivedSegment);
