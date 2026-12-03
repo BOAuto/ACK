@@ -73,6 +73,7 @@ android {
             dimension = "distro"
             applicationIdSuffix ".bos"
             versionNameSuffix "-bos"
+            proguardFile 'src/ack/proguard-rules.pro'
         }
     }
     // --- END ACK EXTENSION ---

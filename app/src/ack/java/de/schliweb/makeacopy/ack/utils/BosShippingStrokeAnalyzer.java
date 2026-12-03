@@ -233,13 +233,20 @@ public final class BosShippingStrokeAnalyzer {
   public static LineRoiSampler createBitmapSampler(
       @Nullable Bitmap rawBitmap, int ocrRotationDegrees) {
     if (rawBitmap == null || rawBitmap.isRecycled()) return null;
-    final int rawW = rawBitmap.getWidth();
-    final int rawH = rawBitmap.getHeight();
+    Bitmap readable = rawBitmap;
+    if (rawBitmap.getConfig() == Bitmap.Config.HARDWARE) {
+      Bitmap copied = rawBitmap.copy(Bitmap.Config.ARGB_8888, false);
+      if (copied == null || copied.isRecycled()) return null;
+      readable = copied;
+    }
+    final Bitmap bitmap = readable;
+    final int rawW = bitmap.getWidth();
+    final int rawH = bitmap.getHeight();
     if (rawW <= 0 || rawH <= 0) return null;
     final int rot = ((ocrRotationDegrees % 360) + 360) % 360;
 
     return (unitLeft, unitTop, unitRight, unitBottom) -> {
-      if (rawBitmap.isRecycled()) return null;
+      if (bitmap.isRecycled()) return null;
       float u0 = clamp01(Math.min(unitLeft, unitRight));
       float u1 = clamp01(Math.max(unitLeft, unitRight));
       float v0 = clamp01(Math.min(unitTop, unitBottom));
@@ -285,7 +292,7 @@ public final class BosShippingStrokeAnalyzer {
       }
 
       int[] argb = new int[patchW * patchH];
-      rawBitmap.getPixels(argb, 0, patchW, rx0, ry0, patchW, patchH);
+      bitmap.getPixels(argb, 0, patchW, rx0, ry0, patchW, patchH);
 
       int dstW = (rot == 90 || rot == 270) ? patchH : patchW;
       int dstH = (rot == 90 || rot == 270) ? patchW : patchH;
@@ -868,7 +875,8 @@ public final class BosShippingStrokeAnalyzer {
   }
 
   /**
-   * Shared Shipping block locator reused by both {@link BosOcrDocumentParser} and debug builder.
+   * Primary Shipping block locator used by {@link BosOcrDocumentParser} to feed bitmap ROI
+   * sampling.
    */
   @NonNull
   public static ShippingBlock locateShippingBlock(@NonNull List<WordBox> unitBoxes) {

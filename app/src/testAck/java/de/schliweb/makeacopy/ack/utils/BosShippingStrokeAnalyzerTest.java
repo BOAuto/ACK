@@ -188,6 +188,28 @@ public class BosShippingStrokeAnalyzerTest {
     assertEquals("Plot 9, Bommasandra Phase I", res.shippingAddress);
   }
 
+  @Test
+  public void routesPunctuatedAnchorHeadingThroughBitmapStrokeAnalyzer() {
+    SyntheticPage page = new SyntheticPage(1000, 1400);
+    List<BosOcrDocumentParser.WordBox> boxes = new ArrayList<>();
+    page.drawLineWithBoxes(boxes, "Shipping: Details", 120, 200, 26, 2, false);
+    page.drawLineWithBoxes(boxes, "Kaveri Components Ltd", 120, 245, 26, 5, false);
+    page.drawLineWithBoxes(boxes, "No 42, Peenya Industrial Area", 120, 286, 26, 2, false);
+    page.drawLineWithBoxes(boxes, "Bengaluru 560058", 120, 326, 26, 2, false);
+
+    BosOcrDocumentParser.ParsedOcrDocument res =
+        BosOcrDocumentParser.parseWithBoxes(
+            "BOSI/00950/26-27",
+            boxes,
+            segments,
+            BosOcrDocumentParser.DOC_TYPE_INV,
+            page.width,
+            page.height,
+            page.sampler());
+    assertEquals("Kaveri Components Ltd", res.customerCompany);
+    assertEquals("No 42, Peenya Industrial Area, Bengaluru 560058", res.shippingAddress);
+  }
+
   /**
    * Minimal grayscale document rasterizer generating synthetic printed stems, crossbars, loops,
    * paper shadows, and optional underline borders inside OCR word bounds.

@@ -20,6 +20,6 @@ Track minimal Ack wiring additions here (e.g., `ack` / `upstream` productFlavors
 
 | File Path | Section / Block | Rationale |
 | :--- | :--- | :--- |
-| `app/build.gradle` | `flavorDimensions += "distro"` + `productFlavors` (`upstream`, `ack`), flavored `merge.*(Debug\|Release)Assets` matcher, Spotless target including `src/ack/java` & `src/upstream/java` | Isolates all BOS / Ack code, resources, and branding from `app/src/main/` |
+| `app/build.gradle` | `flavorDimensions += "distro"` + `productFlavors` (`upstream`, `ack` with `proguardFile 'src/ack/proguard-rules.pro'`), flavored `merge.*(Debug\|Release)Assets` matcher, Spotless target including `src/ack/java` & `src/upstream/java` | Isolates all BOS / Ack code, ProGuard rules, resources, and branding from `app/src/main/` |
 | `app/src/upstream/java/de/schliweb/makeacopy/di/UpstreamExportHookModule.java` | Default no-op Hilt binding for `ExportCompletionHook` | Keeps `upstream` flavor identical in runtime behavior to `egdels/makeacopy` |
 | `.github/workflows/build-release.yml` | Scoped `on:` triggers to `tags: ['v*']` and `workflow_dispatch` | Prevents flavorless upstream task failures on `main` pushes handled by `build-ack.yml` |

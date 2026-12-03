@@ -574,23 +574,30 @@ public final class BosOcrDocumentParser {
   }
 
   static int indexOfShippingAnchor(String lowerLine) {
-    int idx = lowerLine.indexOf("shipping details");
+    int direct = findAnchorKeywordIndex(lowerLine);
+    if (direct >= 0) return direct;
+    String normalized = lowerLine.replaceAll("[:\\-_./\\s]+", " ").trim();
+    return findAnchorKeywordIndex(normalized);
+  }
+
+  private static int findAnchorKeywordIndex(String line) {
+    int idx = line.indexOf("shipping details");
     if (idx >= 0) return idx;
-    idx = lowerLine.indexOf("shippingdetails");
+    idx = line.indexOf("shippingdetails");
     if (idx >= 0) return idx;
-    idx = lowerLine.indexOf("shipping detail");
+    idx = line.indexOf("shipping detail");
     if (idx >= 0) return idx;
-    idx = lowerLine.indexOf("shippingdetail");
+    idx = line.indexOf("shippingdetail");
     if (idx >= 0) return idx;
-    idx = lowerLine.indexOf("shipping address");
+    idx = line.indexOf("shipping address");
     if (idx >= 0) return idx;
-    idx = lowerLine.indexOf("delivery address");
+    idx = line.indexOf("delivery address");
     if (idx >= 0) return idx;
-    idx = lowerLine.indexOf("ship to");
+    idx = line.indexOf("ship to");
     if (idx >= 0) return idx;
-    idx = lowerLine.indexOf("deliver to");
+    idx = line.indexOf("deliver to");
     if (idx >= 0) return idx;
-    return lowerLine.indexOf("consignee");
+    return line.indexOf("consignee");
   }
 
   static boolean isStopLine(String line) {

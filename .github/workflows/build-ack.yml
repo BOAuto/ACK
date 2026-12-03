@@ -61,7 +61,7 @@ jobs:
           chmod +x scripts/build_ncnn_android.sh
           ./scripts/build_ncnn_android.sh
 
-      - name: Verify, Test & Build BOS (Ack) Debug APK
+      - name: Verify, Test & Build BOS (Ack) Debug + Release APKs
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --build-cache --parallel \
@@ -70,6 +70,8 @@ jobs:
             :app:testAckDebugUnitTest \
             :app:testUpstreamDebugUnitTest \
             :app:assembleAckDebug \
+            :app:assembleAckRelease \
+            :app:verifyNoTestDataInApk \
             -PenableAbiSplits=false
 
       - name: Upload Test Results on Failure
@@ -84,3 +86,9 @@ jobs:
         with:
           name: BOS-Ack-debug-apk
           path: app/build/outputs/apk/ack/debug/*.apk
+
+      - name: Upload BOS Release APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: BOS-Ack-release-apk
+          path: app/build/outputs/apk/ack/release/*.apk
