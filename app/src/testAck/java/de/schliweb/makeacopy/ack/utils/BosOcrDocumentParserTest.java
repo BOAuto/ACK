@@ -185,6 +185,33 @@ public class BosOcrDocumentParserTest {
     assertEquals("42, MG Road, Bengaluru 560001", parsed.shippingAddress);
   }
 
+  @Test
+  public void debugReportCapturesShippingGeometryDepthAndMultipleHeights() {
+    List<BosOcrDocumentParser.WordBox> boxes =
+        Arrays.asList(
+            box("Shipping", 1000f, 500f, 1200f, 540f),
+            box("Details", 1220f, 500f, 1400f, 540f),
+            box("Apex", 1000f, 560f, 1140f, 600f),
+            box("Tech", 1160f, 560f, 1300f, 600f),
+            box("Pvt", 1320f, 560f, 1420f, 600f),
+            box("Ltd", 1440f, 560f, 1550f, 600f),
+            box("Plot", 1000f, 620f, 1080f, 648f),
+            box("99,", 1095f, 620f, 1150f, 648f),
+            box("Indiranagar", 1165f, 620f, 1420f, 648f),
+            box("Bengaluru", 1000f, 665f, 1200f, 695f),
+            box("560038", 1215f, 665f, 1360f, 695f),
+            box("SlNo", 100f, 850f, 200f, 880f));
+
+    String report = BosOcrDebugReportBuilder.buildFromBoxes("", boxes, 2000, 2800);
+    assertTrue(report.contains("Page Size: 2000 x 2800 px"));
+    assertTrue(report.contains("From Page Left: 1000px (50.0%)"));
+    assertTrue(report.contains("Shipping Details Height: 40 px"));
+    assertTrue(report.contains("[Depth 1 / Company] \"Apex Tech Pvt Ltd\""));
+    assertTrue(report.contains("Char Len: 16"));
+    assertTrue(report.contains("Combined Address: Plot 99, Indiranagar, Bengaluru 560038"));
+    assertTrue(report.contains("Multiple heights -> [40, 28, 30] px"));
+  }
+
   private static BosOcrDocumentParser.WordBox box(String text, float l, float t, float r, float b) {
     return new BosOcrDocumentParser.WordBox(text, l, t, r, b);
   }

@@ -11,8 +11,12 @@ package de.schliweb.makeacopy.ack.ui.warehouse;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.ContactsContract;
@@ -21,6 +25,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -320,6 +326,40 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.textOcrConfirmedBanner.setVisibility(View.VISIBLE);
     refreshDocumentFieldsVisibility();
     saveDraft();
+    if (parsed.debugReport != null && !parsed.debugReport.isEmpty()) {
+      showOcrDebugDialog(parsed.debugReport);
+    }
+  }
+
+  private void showOcrDebugDialog(@NonNull String report) {
+    ScrollView scroll = new ScrollView(requireContext());
+    int pad = (int) (16 * getResources().getDisplayMetrics().density);
+    scroll.setPadding(pad, pad, pad, pad);
+
+    TextView tv = new TextView(requireContext());
+    tv.setText(report);
+    tv.setTypeface(Typeface.MONOSPACE);
+    tv.setTextSize(12f);
+    tv.setTextIsSelectable(true);
+    scroll.addView(tv);
+
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle("OCR Geometry Debug")
+        .setView(scroll)
+        .setCancelable(false)
+        .setNeutralButton(
+            "Copy",
+            (d, w) -> {
+              ClipboardManager cm =
+                  (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+              if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("OCR Debug Report", report));
+                Toast.makeText(requireContext(), "OCR debug report copied", Toast.LENGTH_SHORT)
+                    .show();
+              }
+            })
+        .setPositiveButton("OK", null)
+        .show();
   }
 
   private void refreshDocumentFieldsVisibility() {

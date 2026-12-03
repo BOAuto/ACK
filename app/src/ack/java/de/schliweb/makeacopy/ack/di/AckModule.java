@@ -27,8 +27,10 @@ import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
+import de.schliweb.makeacopy.ack.utils.BosOcrDebugReportBuilder;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ui.crop.CropViewModel;
+import de.schliweb.makeacopy.ui.ocr.OCRViewModel;
 import de.schliweb.makeacopy.utils.export.ExportCompletionHook;
 import de.schliweb.makeacopy.utils.ocr.OcrCompletionHook;
 import java.io.File;
@@ -112,12 +114,39 @@ public class AckModule {
       if (scanType == null || scanType.isEmpty()) {
         return false;
       }
+      int pageW = 0;
+      int pageH = 0;
+      if (fragment.isAdded()) {
+        try {
+          OCRViewModel ocrVm =
+              new ViewModelProvider(fragment.requireActivity()).get(OCRViewModel.class);
+          OCRViewModel.OcrUiState uiState = ocrVm.getState().getValue();
+          OCRViewModel.OcrTransform tx = uiState != null ? uiState.transform() : null;
+          if (tx != null && tx.dstW() > 0 && tx.dstH() > 0) {
+            pageW = tx.dstW();
+            pageH = tx.dstH();
+          } else {
+            CropViewModel cropVm =
+                new ViewModelProvider(fragment.requireActivity()).get(CropViewModel.class);
+            Bitmap bmp = cropVm.getImageBitmap().getValue();
+            if (bmp != null) {
+              pageW = bmp.getWidth();
+              pageH = bmp.getHeight();
+            }
+          }
+        } catch (RuntimeException ignored) {
+          // Best-effort page dimension lookup
+        }
+      }
+
       BosStore snapshot = storeRepository.getSnapshot();
       BosOcrDocumentParser.ParsedOcrDocument parsed =
-          BosOcrDocumentParser.parse(ocrText, words, snapshot.segments, scanType);
+          BosOcrDocumentParser.parse(ocrText, words, snapshot.segments, scanType, pageW, pageH);
 
       if (BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(scanType) && fragment.isAdded()) {
         parsed.docketCopyUri = saveDocketBitmap(context, fragment);
+      } else if (!BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(scanType)) {
+        parsed.debugReport = BosOcrDebugReportBuilder.build(ocrText, words, pageW, pageH);
       }
 
       sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));

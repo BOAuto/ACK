@@ -109,6 +109,7 @@ public final class BosOcrDocumentParser {
     @Nullable public String shippingAddress;
     @Nullable public String docketCopyUri;
     @Nullable public String rawText;
+    @Nullable public String debugReport;
 
     public boolean hasExtractedDetails() {
       return (documentNumber != null && !documentNumber.isEmpty())
@@ -124,8 +125,19 @@ public final class BosOcrDocumentParser {
       @Nullable List<RecognizedWord> words,
       @NonNull List<BosSegment> segments,
       @Nullable String expectedDocType) {
+    return parse(ocrText, words, segments, expectedDocType, 0, 0);
+  }
+
+  @NonNull
+  public static ParsedOcrDocument parse(
+      @Nullable String ocrText,
+      @Nullable List<RecognizedWord> words,
+      @NonNull List<BosSegment> segments,
+      @Nullable String expectedDocType,
+      int pageW,
+      int pageH) {
     List<WordBox> boxes = toWordBoxes(words);
-    return parseWithBoxes(ocrText, boxes, segments, expectedDocType);
+    return parseWithBoxes(ocrText, boxes, segments, expectedDocType, pageW, pageH);
   }
 
   @NonNull
@@ -134,6 +146,17 @@ public final class BosOcrDocumentParser {
       @Nullable List<WordBox> boxes,
       @NonNull List<BosSegment> segments,
       @Nullable String expectedDocType) {
+    return parseWithBoxes(ocrText, boxes, segments, expectedDocType, 0, 0);
+  }
+
+  @NonNull
+  static ParsedOcrDocument parseWithBoxes(
+      @Nullable String ocrText,
+      @Nullable List<WordBox> boxes,
+      @NonNull List<BosSegment> segments,
+      @Nullable String expectedDocType,
+      int pageW,
+      int pageH) {
     ParsedOcrDocument result = new ParsedOcrDocument();
     result.docType = expectedDocType != null ? expectedDocType : DOC_TYPE_INV;
     result.rawText = ocrText;
@@ -144,14 +167,14 @@ public final class BosOcrDocumentParser {
 
     String normalizedText = ocrText != null ? ocrText : "";
     if (normalizedText.trim().isEmpty() && boxes != null && !boxes.isEmpty()) {
-      normalizedText = buildTextFromBoxes(normalizeToUnitSpace(boxes));
+      normalizedText = buildTextFromBoxes(normalizeToUnitSpace(boxes, pageW, pageH));
       result.rawText = normalizedText;
     }
 
     extractDocumentReference(normalizedText, segments, expectedDocType, result);
     if (boxes == null
         || !hasNonZeroGeometry(boxes)
-        || !extractShippingFromSpatialBoxes(normalizeToUnitSpace(boxes), result)) {
+        || !extractShippingFromSpatialBoxes(normalizeToUnitSpace(boxes, pageW, pageH), result)) {
       extractShippingFromLines(normalizedText, result);
     }
     return result;
@@ -183,7 +206,7 @@ public final class BosOcrDocumentParser {
     return cleaned;
   }
 
-  private static List<WordBox> toWordBoxes(@Nullable List<RecognizedWord> words) {
+  static List<WordBox> toWordBoxes(@Nullable List<RecognizedWord> words) {
     if (words == null || words.isEmpty()) return Collections.emptyList();
     List<WordBox> boxes = new ArrayList<>(words.size());
     for (RecognizedWord w : words) {
@@ -195,7 +218,7 @@ public final class BosOcrDocumentParser {
     return boxes;
   }
 
-  private static boolean hasNonZeroGeometry(List<WordBox> boxes) {
+  static boolean hasNonZeroGeometry(List<WordBox> boxes) {
     for (WordBox b : boxes) {
       if (b.right > b.left || b.bottom > b.top) return true;
     }
@@ -203,11 +226,10 @@ public final class BosOcrDocumentParser {
   }
 
   /**
-   * PaddleResultBuilder emits pixel-space RectFs (0..imageW, 0..imageH), whereas unit tests may
-   * pass either pixel-space or [0..1] normalized coordinates. Normalizing by maxRight/maxBottom
-   * makes column thresholds invariant to image resolution.
+   * Normalizes pixel-space coordinates (0..pageW, 0..pageH) into [0..1] unit space. Uses known page
+   * dimensions when provided, falling back to maxRight/maxBottom across words.
    */
-  private static List<WordBox> normalizeToUnitSpace(List<WordBox> boxes) {
+  static List<WordBox> normalizeToUnitSpace(List<WordBox> boxes, int pageW, int pageH) {
     float maxX = 0f;
     float maxY = 0f;
     for (WordBox b : boxes) {
@@ -217,8 +239,8 @@ public final class BosOcrDocumentParser {
     if (maxX <= 1.5f && maxY <= 1.5f) {
       return boxes;
     }
-    float scaleX = Math.max(1f, maxX);
-    float scaleY = Math.max(1f, maxY);
+    float scaleX = pageW > 0 ? Math.max((float) pageW, maxX) : Math.max(1f, maxX);
+    float scaleY = pageH > 0 ? Math.max((float) pageH, maxY) : Math.max(1f, maxY);
     List<WordBox> normalized = new ArrayList<>(boxes.size());
     for (WordBox b : boxes) {
       normalized.add(
@@ -328,7 +350,7 @@ public final class BosOcrDocumentParser {
     return s.replace('0', 'O').replace('1', 'I').replace('5', 'S').replace('8', 'B');
   }
 
-  private static final class VisualLine {
+  static final class VisualLine {
     final float top;
     final float bottom;
     final float left;
@@ -471,7 +493,7 @@ public final class BosOcrDocumentParser {
     return assignCapturedShippingLines(capturedLines, out);
   }
 
-  private static float columnLineHeight(VisualLine line, float minX, float maxX) {
+  static float columnLineHeight(VisualLine line, float minX, float maxX) {
     float minTop = Float.MAX_VALUE;
     float maxBottom = -Float.MAX_VALUE;
     for (WordBox w : line.words) {
@@ -485,7 +507,7 @@ public final class BosOcrDocumentParser {
     return (maxBottom > minTop) ? (maxBottom - minTop) : Math.max(0.006f, line.bottom - line.top);
   }
 
-  private static float[] findAnchorHorizontalSpan(VisualLine line) {
+  static float[] findAnchorHorizontalSpan(VisualLine line) {
     float left = line.left;
     float right = left + 0.2f;
     boolean foundShip = false;
@@ -508,7 +530,7 @@ public final class BosOcrDocumentParser {
     return new float[] {left, right};
   }
 
-  private static String sliceLineByColumn(VisualLine line, float minX, float maxX) {
+  static String sliceLineByColumn(VisualLine line, float minX, float maxX) {
     StringBuilder sb = new StringBuilder();
     for (WordBox w : line.words) {
       if (w.text == null) continue;
@@ -549,7 +571,7 @@ public final class BosOcrDocumentParser {
     assignCapturedShippingLines(captured, out);
   }
 
-  private static boolean isIgnorablePrefixToken(String s) {
+  static boolean isIgnorablePrefixToken(String s) {
     String l = s.toLowerCase(Locale.ROOT);
     return l.equals("to") || l.equals("to,") || l.equals("name") || l.equals("address");
   }
@@ -567,7 +589,7 @@ public final class BosOcrDocumentParser {
     return true;
   }
 
-  private static int indexOfShippingAnchor(String lowerLine) {
+  static int indexOfShippingAnchor(String lowerLine) {
     int idx = lowerLine.indexOf("shipping details");
     if (idx >= 0) return idx;
     idx = lowerLine.indexOf("shippingdetails");
@@ -587,7 +609,7 @@ public final class BosOcrDocumentParser {
     return lowerLine.indexOf("consignee");
   }
 
-  private static boolean isStopLine(String line) {
+  static boolean isStopLine(String line) {
     String lower = line.toLowerCase(Locale.ROOT);
     for (String kw : STOP_KEYWORDS) {
       if (lower.startsWith(kw) || lower.contains(" " + kw + " ") || lower.contains(kw + ":")) {
@@ -597,7 +619,7 @@ public final class BosOcrDocumentParser {
     return false;
   }
 
-  private static String cleanLeadingPunctuation(String s) {
+  static String cleanLeadingPunctuation(String s) {
     if (s == null) return "";
     return s.replaceAll("^[:\\-\\s]+", "").trim();
   }
@@ -612,7 +634,7 @@ public final class BosOcrDocumentParser {
     return sb.toString();
   }
 
-  private static List<VisualLine> groupBoxesIntoLines(List<WordBox> input) {
+  static List<VisualLine> groupBoxesIntoLines(List<WordBox> input) {
     List<WordBox> valid = new ArrayList<>();
     for (WordBox w : input) {
       if (w != null && w.text != null && !w.text.trim().isEmpty()) {
