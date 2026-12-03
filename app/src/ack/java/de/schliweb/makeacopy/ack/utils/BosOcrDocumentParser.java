@@ -31,6 +31,7 @@ public final class BosOcrDocumentParser {
 
   public static final String DOC_TYPE_INV = "INV";
   public static final String DOC_TYPE_DC = "DC";
+  public static final String DOC_TYPE_DOCKET = "DOCKET";
 
   private static final Pattern DOC_REF_PATTERN =
       Pattern.compile(
@@ -45,12 +46,17 @@ public final class BosOcrDocumentParser {
           "quantity",
           "rate",
           "amount",
+          "sl no",
+          "sr no",
+          "s.no",
+          "item",
           "gstin",
           "pan no",
           "pan:",
-          "invoice",
-          "challan",
-          "delivery challan",
+          "state code",
+          "place of supply",
+          "invoice no",
+          "challan no",
           "order no",
           "po no",
           "terms",
@@ -60,7 +66,8 @@ public final class BosOcrDocumentParser {
           "total",
           "cgst",
           "sgst",
-          "igst");
+          "igst",
+          "declaration");
 
   private BosOcrDocumentParser() {}
 
@@ -89,7 +96,7 @@ public final class BosOcrDocumentParser {
     }
 
     float height() {
-      return Math.max(0.01f, bottom - top);
+      return Math.max(0.005f, bottom - top);
     }
   }
 
@@ -100,12 +107,14 @@ public final class BosOcrDocumentParser {
     @Nullable public String derivedSegment;
     @Nullable public String customerCompany;
     @Nullable public String shippingAddress;
+    @Nullable public String docketCopyUri;
     @Nullable public String rawText;
 
     public boolean hasExtractedDetails() {
       return (documentNumber != null && !documentNumber.isEmpty())
           || (customerCompany != null && !customerCompany.isEmpty())
-          || (shippingAddress != null && !shippingAddress.isEmpty());
+          || (shippingAddress != null && !shippingAddress.isEmpty())
+          || (docketCopyUri != null && !docketCopyUri.isEmpty());
     }
   }
 
@@ -129,19 +138,49 @@ public final class BosOcrDocumentParser {
     result.docType = expectedDocType != null ? expectedDocType : DOC_TYPE_INV;
     result.rawText = ocrText;
 
+    if (DOC_TYPE_DOCKET.equals(expectedDocType)) {
+      return result;
+    }
+
     String normalizedText = ocrText != null ? ocrText : "";
     if (normalizedText.trim().isEmpty() && boxes != null && !boxes.isEmpty()) {
-      normalizedText = buildTextFromBoxes(boxes);
+      normalizedText = buildTextFromBoxes(normalizeToUnitSpace(boxes));
       result.rawText = normalizedText;
     }
 
     extractDocumentReference(normalizedText, segments, expectedDocType, result);
     if (boxes == null
         || !hasNonZeroGeometry(boxes)
-        || !extractShippingFromSpatialBoxes(boxes, result)) {
+        || !extractShippingFromSpatialBoxes(normalizeToUnitSpace(boxes), result)) {
       extractShippingFromLines(normalizedText, result);
     }
     return result;
+  }
+
+  /**
+   * Checks whether two company names refer to the same entity, tolerating OCR punctuation, case,
+   * whitespace, and common corporate suffixes.
+   */
+  public static boolean companiesRoughlyMatch(@Nullable String a, @Nullable String b) {
+    String na = normalizeCompanyName(a);
+    String nb = normalizeCompanyName(b);
+    if (na.isEmpty() || nb.isEmpty()) return true;
+    if (na.equals(nb)) return true;
+    if (na.length() >= 5 && nb.length() >= 5) {
+      return na.contains(nb) || nb.contains(na);
+    }
+    return false;
+  }
+
+  private static String normalizeCompanyName(@Nullable String name) {
+    if (name == null) return "";
+    String cleaned =
+        name.toLowerCase(Locale.ROOT)
+            .replaceAll("[^a-z0-9\\s]", " ")
+            .replaceAll("\\b(pvt|private|ltd|limited|llp|inc|co|company|m/s|ms)\\b", " ")
+            .replaceAll("\\s+", " ")
+            .trim();
+    return cleaned;
   }
 
   private static List<WordBox> toWordBoxes(@Nullable List<RecognizedWord> words) {
@@ -161,6 +200,32 @@ public final class BosOcrDocumentParser {
       if (b.right > b.left || b.bottom > b.top) return true;
     }
     return false;
+  }
+
+  /**
+   * PaddleResultBuilder emits pixel-space RectFs (0..imageW, 0..imageH), whereas unit tests may
+   * pass either pixel-space or [0..1] normalized coordinates. Normalizing by maxRight/maxBottom
+   * makes column thresholds invariant to image resolution.
+   */
+  private static List<WordBox> normalizeToUnitSpace(List<WordBox> boxes) {
+    float maxX = 0f;
+    float maxY = 0f;
+    for (WordBox b : boxes) {
+      maxX = Math.max(maxX, b.right);
+      maxY = Math.max(maxY, b.bottom);
+    }
+    if (maxX <= 1.5f && maxY <= 1.5f) {
+      return boxes;
+    }
+    float scaleX = Math.max(1f, maxX);
+    float scaleY = Math.max(1f, maxY);
+    List<WordBox> normalized = new ArrayList<>(boxes.size());
+    for (WordBox b : boxes) {
+      normalized.add(
+          new WordBox(
+              b.text, b.left / scaleX, b.top / scaleY, b.right / scaleX, b.bottom / scaleY));
+    }
+    return normalized;
   }
 
   private static void extractDocumentReference(
@@ -280,12 +345,13 @@ public final class BosOcrDocumentParser {
   }
 
   private static boolean extractShippingFromSpatialBoxes(
-      List<WordBox> boxes, ParsedOcrDocument out) {
-    List<VisualLine> lines = groupBoxesIntoLines(boxes);
+      List<WordBox> unitBoxes, ParsedOcrDocument out) {
+    List<VisualLine> lines = groupBoxesIntoLines(unitBoxes);
     if (lines.isEmpty()) return false;
 
     int anchorIdx = -1;
     float anchorLeft = 0f;
+    float anchorRight = 1f;
     float anchorBottom = 0f;
     float anchorHeight = 0.02f;
 
@@ -296,20 +362,63 @@ public final class BosOcrDocumentParser {
         anchorIdx = i;
         anchorBottom = line.bottom;
         anchorHeight = Math.max(0.01f, line.bottom - line.top);
-        anchorLeft = findWordLeftForAnchor(line, line.left);
+        float[] span = findAnchorHorizontalSpan(line);
+        anchorLeft = span[0];
+        anchorRight = span[1];
         break;
       }
     }
     if (anchorIdx < 0) return false;
 
-    float minX = anchorLeft > 0.25f ? Math.max(0f, anchorLeft - 0.06f) : 0f;
-    float maxX = Float.MAX_VALUE;
-    if (anchorLeft <= 0.25f) {
-      for (VisualLine candidate : lines) {
-        if (Math.abs(candidate.top - lines.get(anchorIdx).top) <= anchorHeight * 1.5f
-            && candidate.left > 0.40f) {
-          maxX = candidate.left - 0.02f;
-          break;
+    // Infer column bounds in normalized [0..1] page width by looking at sibling headers/words
+    // separated horizontally on the anchor band or directly beneath it.
+    float minX = 0f;
+    float maxX = 1.0f;
+    float leftSiblingMaxRight = -1f;
+
+    VisualLine anchorLine = lines.get(anchorIdx);
+    for (WordBox w : anchorLine.words) {
+      if (w.right < anchorLeft - 0.06f) {
+        leftSiblingMaxRight = Math.max(leftSiblingMaxRight, w.right);
+      } else if (w.left > anchorRight + 0.08f) {
+        float midRight = (anchorRight + w.left) * 0.5f;
+        maxX = Math.min(maxX, midRight);
+      }
+    }
+
+    for (int i = anchorIdx + 1; i <= Math.min(lines.size() - 1, anchorIdx + 2); i++) {
+      VisualLine adj = lines.get(i);
+      float rowLeftMaxRight = -1f;
+      float rowRightMinLeft = Float.MAX_VALUE;
+      for (WordBox w : adj.words) {
+        if (w.right < anchorLeft - 0.06f) {
+          rowLeftMaxRight = Math.max(rowLeftMaxRight, w.right);
+        } else if (w.left >= anchorLeft - 0.12f) {
+          rowRightMinLeft = Math.min(rowRightMinLeft, w.left);
+        }
+      }
+      if (rowLeftMaxRight > 0f
+          && rowRightMinLeft < Float.MAX_VALUE
+          && (rowRightMinLeft - rowLeftMaxRight) >= 0.06f) {
+        leftSiblingMaxRight = Math.max(leftSiblingMaxRight, rowLeftMaxRight);
+      }
+    }
+
+    if (leftSiblingMaxRight > 0f) {
+      minX = Math.min(anchorLeft - 0.02f, leftSiblingMaxRight + 0.02f);
+    } else if (anchorLeft > 0.35f) {
+      minX = Math.max(0f, anchorLeft - 0.14f);
+    }
+
+    // Also check immediately adjacent lines for a right-hand column if anchorLine itself had none
+    if (maxX >= 0.99f && anchorLeft < 0.30f) {
+      for (int i = Math.max(0, anchorIdx - 1);
+          i <= Math.min(lines.size() - 1, anchorIdx + 2);
+          i++) {
+        for (WordBox w : lines.get(i).words) {
+          if (w.left > Math.max(0.48f, anchorRight + 0.12f)) {
+            maxX = Math.min(maxX, w.left - 0.03f);
+          }
         }
       }
     }
@@ -318,19 +427,22 @@ public final class BosOcrDocumentParser {
     float prevBottom = anchorBottom;
     for (int i = anchorIdx + 1; i < lines.size(); i++) {
       VisualLine line = lines.get(i);
-      if (line.top < anchorBottom - anchorHeight * 0.2f) continue;
+      if (line.top < anchorBottom - anchorHeight * 0.15f) continue;
 
       String colText = sliceLineByColumn(line, minX, maxX);
       if (colText.isEmpty()) continue;
 
-      if (!capturedLines.isEmpty() && (line.top - prevBottom) > anchorHeight * 3.5f) {
+      if (!capturedLines.isEmpty() && (line.top - prevBottom) > anchorHeight * 3.8f) {
         break;
       }
       if (isStopLine(colText)) {
         break;
       }
 
-      capturedLines.add(colText);
+      String cleaned = cleanLeadingPunctuation(colText);
+      if (!isIgnorablePrefixToken(cleaned)) {
+        capturedLines.add(cleaned);
+      }
       prevBottom = line.bottom;
       if (capturedLines.size() >= 6) break;
     }
@@ -338,14 +450,27 @@ public final class BosOcrDocumentParser {
     return assignCapturedShippingLines(capturedLines, out);
   }
 
-  private static float findWordLeftForAnchor(VisualLine line, float fallback) {
+  private static float[] findAnchorHorizontalSpan(VisualLine line) {
+    float left = line.left;
+    float right = left + 0.2f;
+    boolean foundShip = false;
     for (WordBox w : line.words) {
       if (w.text == null) continue;
-      if (w.text.toLowerCase(Locale.ROOT).contains("ship")) {
-        return w.left;
+      String lw = w.text.toLowerCase(Locale.ROOT);
+      if (!foundShip && (lw.contains("ship") || lw.contains("consign"))) {
+        left = w.left;
+        right = w.right;
+        foundShip = true;
+      } else if (foundShip
+          && (lw.contains("detail")
+              || lw.contains("address")
+              || lw.equals("to")
+              || lw.equals("to:"))) {
+        right = Math.max(right, w.right);
+        break;
       }
     }
-    return fallback;
+    return new float[] {left, right};
   }
 
   private static String sliceLineByColumn(VisualLine line, float minX, float maxX) {
@@ -375,16 +500,23 @@ public final class BosOcrDocumentParser {
 
     List<String> captured = new ArrayList<>();
     for (int i = anchorIdx + 1; i < rawLines.length; i++) {
-      String trimmed = rawLines[i].trim();
+      String trimmed = cleanLeadingPunctuation(rawLines[i].trim());
       if (trimmed.isEmpty()) {
         if (!captured.isEmpty()) break;
         continue;
       }
       if (isStopLine(trimmed)) break;
-      captured.add(trimmed);
+      if (!isIgnorablePrefixToken(trimmed)) {
+        captured.add(trimmed);
+      }
       if (captured.size() >= 6) break;
     }
     assignCapturedShippingLines(captured, out);
+  }
+
+  private static boolean isIgnorablePrefixToken(String s) {
+    String l = s.toLowerCase(Locale.ROOT);
+    return l.equals("to") || l.equals("to,") || l.equals("name") || l.equals("address");
   }
 
   private static boolean assignCapturedShippingLines(
@@ -405,9 +537,11 @@ public final class BosOcrDocumentParser {
     if (idx >= 0) return idx;
     idx = lowerLine.indexOf("shipping detail");
     if (idx >= 0) return idx;
+    idx = lowerLine.indexOf("shipping address");
+    if (idx >= 0) return idx;
     idx = lowerLine.indexOf("ship to");
     if (idx >= 0) return idx;
-    return lowerLine.indexOf("shipping address");
+    return lowerLine.indexOf("consignee");
   }
 
   private static boolean isStopLine(String line) {

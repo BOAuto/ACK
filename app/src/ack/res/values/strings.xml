@@ -43,20 +43,23 @@
 
     <!-- Warehouse -->
     <string name="bos_warehouse_title">Warehouse</string>
-    <string name="bos_tab_assign">Assign Delivery</string>
+    <string name="bos_tab_assign">Assign</string>
     <string name="bos_tab_drivers">Drivers</string>
+    <string name="bos_tab_courier">Courier</string>
     <string name="bos_tab_tasks">Tasks</string>
     <string name="bos_active_segment_label">Segment (Auto-derived from Prefix or Selected)</string>
-    <string name="bos_doc_challan_checkbox">Delivery Challan</string>
-    <string name="bos_doc_invoice_checkbox">Invoice</string>
+    <string name="bos_doc_challan_checkbox">Delivery Challan (Optional)</string>
+    <string name="bos_doc_invoice_checkbox">Invoice (Optional)</string>
     <string name="bos_doc_challan_hint">DC Ref (e.g. BODC/00123/26-27)</string>
     <string name="bos_doc_invoice_hint">Invoice Ref (e.g. BOSI/00123/26-27)</string>
     <string name="bos_scan_inv">Scan Inv</string>
     <string name="bos_scan_dc">Scan DC</string>
+    <string name="bos_scan_docket_copy">Scan Docket Copy</string>
+    <string name="bos_docket_attached">Docket copy attached</string>
     <string name="bos_company_hint">Shipping Company Name</string>
     <string name="bos_shipping_address_hint">Shipping Address</string>
     <string name="bos_ocr_confirm_title">Confirm OCR Extracted Details</string>
-    <string name="bos_ocr_confirmed_banner">OCR details confirmed for this task</string>
+    <string name="bos_ocr_confirmed_banner">OCR extracted — review below &amp; confirm on final assignment</string>
     <string name="bos_ocr_edit_manually">Edit Manually</string>
     <string name="bos_add_to_batch">+ Add Task to Driver Batch</string>
     <string name="bos_staged_batch_header">Staged Tasks for Assignment (%1$d)</string>
@@ -69,7 +72,11 @@
     <string name="bos_courier_party_hint">Courier Party Name</string>
     <string name="bos_awb_number_hint">AWB Number</string>
     <string name="bos_assign_button">Assign Delivery</string>
+    <string name="bos_assign_courier_button">Assign Courier Dispatch</string>
     <string name="bos_assign_batch_button">Assign All (%1$d) Tasks</string>
+    <string name="bos_final_confirm_title">Confirm Final Assignment</string>
+    <string name="bos_company_match_ok">DC &amp; Invoice Company Check: Matched</string>
+    <string name="bos_company_match_warn">WARNING: Invoice company ("%1$s") differs from DC company ("%2$s"). Verify before assigning.</string>
     <string name="bos_assign_success">Delivery task assigned</string>
     <string name="bos_assign_batch_success">%1$d delivery task(s) assigned</string>
     <string name="bos_create_driver">Create Driver (Default Passcode 0000)</string>
@@ -78,13 +85,24 @@
 
     <!-- Driver -->
     <string name="bos_driver_title">Driver Deliveries</string>
-    <string name="bos_driver_hint">Drag handle to reorder • Tap task for delivery actions</string>
+    <string name="bos_driver_hint">Drag handle to reorder • Tap Inv/DC or card for delivery actions</string>
     <string name="bos_driver_empty">No deliveries assigned to you yet</string>
     <string name="bos_action_upload_document">Upload Document</string>
     <string name="bos_action_delivered_without_ack">Delivered w/o Ack</string>
+    <string name="bos_delivered_wo_ack_title">Select Reason (Delivered w/o Ack)</string>
     <string name="bos_action_undelivered">Undelivered</string>
     <string name="bos_task_note_hint">Optional note / reason</string>
     <string name="bos_upload_attached">Document attached to delivery task</string>
+
+    <!-- Courier -->
+    <string name="bos_courier_title">Courier Dispatches</string>
+    <string name="bos_courier_hint">Tap a courier dispatch to update status or scan Acknowledgement Received</string>
+    <string name="bos_courier_empty">No courier dispatches in your segment yet</string>
+    <string name="bos_courier_action_delivered">Mark Delivered</string>
+    <string name="bos_courier_action_mailed">Mark Mailed</string>
+    <string name="bos_courier_action_ack_received">Acknowledgement Received (Scan &amp; Handover)</string>
+    <string name="bos_courier_status_updated">Courier status updated</string>
+    <string name="bos_courier_view_docket">View Docket Copy</string>
 
     <!-- Role Placeholder -->
     <string name="bos_role_placeholder_msg">Dashboard for role "%1$s" (%2$s) is ready for the next module milestone.</string>

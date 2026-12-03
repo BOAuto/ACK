@@ -22,6 +22,13 @@ public class DeliveryTask {
   public static final String STATUS_DELIVERED_WITHOUT_ACK = "DELIVERED_WITHOUT_ACK";
   public static final String STATUS_UNDELIVERED = "UNDELIVERED";
 
+  public static final String STATUS_COURIER_DISPATCHED = "COURIER_DISPATCHED";
+  public static final String STATUS_COURIER_DELIVERED = "COURIER_DELIVERED";
+  public static final String STATUS_COURIER_MAILED = "COURIER_MAILED";
+  public static final String STATUS_COURIER_ACK_RECEIVED = "COURIER_ACK_RECEIVED";
+
+  public static final String HANDOVER_PENDING_VERIFY = "PENDING_VERIFY";
+
   public String id;
   public String targetSegment;
   public String warehouseSegment;
@@ -34,8 +41,10 @@ public class DeliveryTask {
   @Nullable public String driverName;
   @Nullable public String courierParty;
   @Nullable public String awbNumber;
+  @Nullable public String docketCopyUri;
   public int orderIndex;
   public String status;
+  @Nullable public String handoverStage;
   @Nullable public String attachedDocumentUri;
   @Nullable public String attachedDocumentTitle;
   @Nullable public String attachedOcrText;
@@ -60,8 +69,10 @@ public class DeliveryTask {
     t.driverName = driverName;
     t.courierParty = courierParty;
     t.awbNumber = awbNumber;
+    t.docketCopyUri = docketCopyUri;
     t.orderIndex = orderIndex;
     t.status = status;
+    t.handoverStage = handoverStage;
     t.attachedDocumentUri = attachedDocumentUri;
     t.attachedDocumentTitle = attachedDocumentTitle;
     t.attachedOcrText = attachedOcrText;

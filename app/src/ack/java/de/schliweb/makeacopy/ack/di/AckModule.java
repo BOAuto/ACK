@@ -10,6 +10,9 @@
 package de.schliweb.makeacopy.ack.di;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import com.google.gson.Gson;
@@ -21,17 +24,25 @@ import dagger.hilt.components.SingletonComponent;
 import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStore;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
+import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
+import de.schliweb.makeacopy.ui.crop.CropViewModel;
 import de.schliweb.makeacopy.utils.export.ExportCompletionHook;
 import de.schliweb.makeacopy.utils.ocr.OcrCompletionHook;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.UUID;
 import javax.inject.Singleton;
 
 /** Hilt DI module wiring BOS repositories, session persistence, and MakeACopy OCR/export hooks. */
 @Module
 @InstallIn(SingletonComponent.class)
 public class AckModule {
+
+  private static final String DOCKET_DIR_NAME = "documents";
 
   @Provides
   @Singleton
@@ -54,9 +65,17 @@ public class AckModule {
       if (pendingTaskId == null || pendingTaskId.isEmpty()) {
         return;
       }
-      storeRepository.markTaskDeliveredWithAck(
-          pendingTaskId, exportUri != null ? exportUri.toString() : null, title, ocrText);
+      DeliveryTask task = storeRepository.findTaskById(pendingTaskId);
+      boolean isCourier =
+          task != null && DeliveryTask.FULFILLMENT_COURIER.equals(task.fulfillmentType);
+      String uriStr = exportUri != null ? exportUri.toString() : null;
+      if (isCourier) {
+        storeRepository.markCourierAckReceived(pendingTaskId, uriStr, title, ocrText);
+      } else {
+        storeRepository.markTaskDeliveredWithAck(pendingTaskId, uriStr, title, ocrText);
+      }
       sessionManager.setPendingUploadTaskId(null);
+
       if (fragment.isAdded()) {
         fragment
             .requireActivity()
@@ -64,9 +83,15 @@ public class AckModule {
                 () -> {
                   try {
                     NavController navController = NavHostFragment.findNavController(fragment);
-                    navController.popBackStack(R.id.ack_driver, false);
+                    if (isCourier) {
+                      if (!navController.popBackStack(R.id.ack_courier, false)) {
+                        navController.popBackStack(R.id.ack_warehouse, false);
+                      }
+                    } else {
+                      navController.popBackStack(R.id.ack_driver, false);
+                    }
                   } catch (IllegalStateException ignored) {
-                    // Host might not have ack_driver in backstack
+                    // Host might not have target in backstack
                   }
                 });
       }
@@ -76,7 +101,9 @@ public class AckModule {
   @Provides
   @Singleton
   OcrCompletionHook provideOcrCompletionHook(
-      BosStoreRepository storeRepository, AckSessionManager sessionManager) {
+      @ApplicationContext Context context,
+      BosStoreRepository storeRepository,
+      AckSessionManager sessionManager) {
     final Gson gson = new Gson();
     return (fragment, ocrText, words) -> {
       String scanType = sessionManager.getPendingWarehouseScanType();
@@ -86,6 +113,11 @@ public class AckModule {
       BosStore snapshot = storeRepository.getSnapshot();
       BosOcrDocumentParser.ParsedOcrDocument parsed =
           BosOcrDocumentParser.parse(ocrText, words, snapshot.segments, scanType);
+
+      if (BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(scanType) && fragment.isAdded()) {
+        parsed.docketCopyUri = saveDocketBitmap(context, fragment);
+      }
+
       sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));
       sessionManager.setPendingWarehouseScanType(null);
 
@@ -99,5 +131,24 @@ public class AckModule {
       }
       return true;
     };
+  }
+
+  private static String saveDocketBitmap(Context context, androidx.fragment.app.Fragment fragment) {
+    try {
+      CropViewModel cropVm =
+          new ViewModelProvider(fragment.requireActivity()).get(CropViewModel.class);
+      Bitmap bmp = cropVm.getImageBitmap().getValue();
+      if (bmp == null) return null;
+      File dir = new File(context.getFilesDir(), DOCKET_DIR_NAME);
+      if (!dir.isDirectory() && !dir.mkdirs()) return null;
+      File out = new File(dir, "docket_" + UUID.randomUUID() + ".jpg");
+      try (FileOutputStream fos = new FileOutputStream(out)) {
+        bmp.compress(Bitmap.CompressFormat.JPEG, 85, fos);
+        fos.flush();
+      }
+      return Uri.fromFile(out).toString();
+    } catch (IOException | RuntimeException e) {
+      return null;
+    }
   }
 }

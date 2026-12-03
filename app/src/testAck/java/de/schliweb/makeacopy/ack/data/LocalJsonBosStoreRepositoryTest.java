@@ -42,7 +42,7 @@ public class LocalJsonBosStoreRepositoryTest {
 
     BosStore snapshot = repo.getSnapshot();
     assertEquals(8, snapshot.segments.size());
-    assertEquals(5, snapshot.roles.size());
+    assertEquals(6, snapshot.roles.size());
 
     assertSegmentPrefixes(snapshot, "BLR", "BOSI", "BODC", true);
     assertSegmentPrefixes(snapshot, "MUM", "MUSI", "MUDC", true);
@@ -155,6 +155,45 @@ public class LocalJsonBosStoreRepositoryTest {
     List<DeliveryTask> updated = repo.getTasksForDriver("9222222222");
     assertEquals(DeliveryTask.STATUS_DELIVERED_WITHOUT_ACK, updated.get(0).status);
     assertEquals(DeliveryTask.STATUS_DELIVERED_WITH_ACK, updated.get(1).status);
+    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, updated.get(1).handoverStage);
     assertTrue("content://pdf/1".equals(updated.get(1).attachedDocumentUri));
+  }
+
+  @Test
+  public void courierWorkflowAndAckHandover() throws Exception {
+    LocalJsonBosStoreRepository repo = newRepo();
+    DeliveryTask courier = new DeliveryTask();
+    courier.targetSegment = "BLR";
+    courier.warehouseSegment = "BLR";
+    courier.invoiceNumber = "BOSI/00555/26-27";
+    courier.customerCompany = "Zenith Logistics";
+    courier.shippingAddress = "Electronic City, Bengaluru";
+    courier.fulfillmentType = DeliveryTask.FULFILLMENT_COURIER;
+    courier.courierParty = "BlueDart";
+    courier.awbNumber = "BD99887766";
+    courier.docketCopyUri = "file:///tmp/docket.jpg";
+    courier.createdByPhone = "8792879325";
+
+    List<DeliveryTask> saved = repo.assignDeliveryTasksBatch(Arrays.asList(courier));
+    assertEquals(1, saved.size());
+    DeliveryTask task = saved.get(0);
+    assertEquals(DeliveryTask.STATUS_COURIER_DISPATCHED, task.status);
+    assertEquals("file:///tmp/docket.jpg", task.docketCopyUri);
+
+    List<DeliveryTask> blrCouriers = repo.getCourierTasksForSegmentScope("BLR");
+    assertEquals(1, blrCouriers.size());
+    assertEquals(0, repo.getCourierTasksForSegmentScope("DEL").size());
+
+    repo.updateCourierTaskStatus(task.id, DeliveryTask.STATUS_COURIER_DELIVERED);
+    assertEquals(DeliveryTask.STATUS_COURIER_DELIVERED, repo.findTaskById(task.id).status);
+
+    repo.updateCourierTaskStatus(task.id, DeliveryTask.STATUS_COURIER_MAILED);
+    assertEquals(DeliveryTask.STATUS_COURIER_MAILED, repo.findTaskById(task.id).status);
+
+    repo.markCourierAckReceived(task.id, "content://pdf/courier1", "courier_ack.pdf", "signed");
+    DeliveryTask completed = repo.findTaskById(task.id);
+    assertEquals(DeliveryTask.STATUS_COURIER_ACK_RECEIVED, completed.status);
+    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, completed.handoverStage);
+    assertEquals("content://pdf/courier1", completed.attachedDocumentUri);
   }
 }

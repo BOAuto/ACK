@@ -36,13 +36,15 @@ import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosValidation;
 import de.schliweb.makeacopy.databinding.FragmentWarehouseAssignTabBinding;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import javax.inject.Inject;
 
 /**
- * Default Warehouse tab: Driver-first multi-task assignment with Scan Inv / Scan DC OCR auto-fill
- * (without saving scanned documents), segment prefix resolution, and Shipping Details confirmation.
+ * Default Warehouse tab: Driver-first batch assignment or individual Courier dispatch with Scan Inv
+ * / Scan DC / Scan Docket Copy, optional Inv/DC/Both support, segment prefix derivation, and final
+ * assignment company cross-check confirmation.
  */
 @AndroidEntryPoint
 public class WarehouseAssignTabFragment extends Fragment {
@@ -57,14 +59,31 @@ public class WarehouseAssignTabFragment extends Fragment {
   private final List<BosUser> availableDrivers = new ArrayList<>();
   private final List<String> panIndiaSegments = new ArrayList<>();
   private final List<DeliveryTask> stagedTasks = new ArrayList<>();
+  private final List<CompanyPair> stagedCompanyPairs = new ArrayList<>();
   private WarehouseStagedTasksAdapter stagedAdapter;
   private String restoredDriverPhone;
+  private String docketCopyUri;
+  private String invCompany;
+  private String dcCompany;
+
+  private static final class CompanyPair {
+    String invCompany;
+    String dcCompany;
+
+    CompanyPair() {}
+
+    CompanyPair(@Nullable String invCompany, @Nullable String dcCompany) {
+      this.invCompany = invCompany;
+      this.dcCompany = dcCompany;
+    }
+  }
 
   private static final class BatchDraft {
     boolean courierMode;
     String driverPhone;
     String courierParty;
     String awbNumber;
+    String docketCopyUri;
     String targetSegment;
     boolean useChallan;
     String challanNumber;
@@ -72,7 +91,10 @@ public class WarehouseAssignTabFragment extends Fragment {
     String invoiceNumber;
     String customerCompany;
     String shippingAddress;
+    String invCompany;
+    String dcCompany;
     List<DeliveryTask> stagedTasks = new ArrayList<>();
+    List<CompanyPair> stagedCompanyPairs = new ArrayList<>();
   }
 
   @Nullable
@@ -98,6 +120,9 @@ public class WarehouseAssignTabFragment extends Fragment {
             position -> {
               if (position >= 0 && position < stagedTasks.size()) {
                 stagedTasks.remove(position);
+                if (position < stagedCompanyPairs.size()) {
+                  stagedCompanyPairs.remove(position);
+                }
                 renderStagedBatch();
                 saveDraft();
               }
@@ -113,6 +138,8 @@ public class WarehouseAssignTabFragment extends Fragment {
         v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_INV));
     binding.buttonScanDc.setOnClickListener(
         v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DC));
+    binding.buttonScanDocket.setOnClickListener(
+        v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DOCKET));
     binding.buttonAddToBatch.setOnClickListener(v -> addCurrentTaskToBatch());
     binding.buttonAssign.setOnClickListener(v -> submitBatchOrSingle());
 
@@ -161,87 +188,76 @@ public class WarehouseAssignTabFragment extends Fragment {
     }
     if (parsed == null) return;
 
+    if (BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(parsed.docType)) {
+      if (parsed.docketCopyUri != null && !parsed.docketCopyUri.isEmpty()) {
+        docketCopyUri = parsed.docketCopyUri;
+        updateDocketBadge();
+        saveDraft();
+        Toast.makeText(requireContext(), R.string.bos_docket_attached, Toast.LENGTH_SHORT).show();
+      }
+      return;
+    }
+
     if (parsed.derivedSegment != null && !parsed.derivedSegment.isEmpty()) {
       applyDerivedSegment(parsed.derivedSegment);
     }
 
-    if (BosOcrDocumentParser.DOC_TYPE_INV.equals(parsed.docType)) {
+    boolean isInv = BosOcrDocumentParser.DOC_TYPE_INV.equals(parsed.docType);
+    boolean sameTypeRescan = isInv ? (invCompany != null) : (dcCompany != null);
+
+    if (isInv) {
       binding.checkInvoice.setChecked(true);
       if (parsed.documentNumber != null) {
         binding.editInvoiceNumber.setText(parsed.documentNumber);
+      }
+      if (textOf(binding.editChallanNumber).isEmpty()) {
+        binding.checkChallan.setChecked(false);
+      }
+      if (parsed.customerCompany != null && !parsed.customerCompany.trim().isEmpty()) {
+        invCompany = parsed.customerCompany.trim();
       }
     } else {
       binding.checkChallan.setChecked(true);
       if (parsed.documentNumber != null) {
         binding.editChallanNumber.setText(parsed.documentNumber);
       }
+      if (textOf(binding.editInvoiceNumber).isEmpty()) {
+        binding.checkInvoice.setChecked(false);
+      }
+      if (parsed.customerCompany != null && !parsed.customerCompany.trim().isEmpty()) {
+        dcCompany = parsed.customerCompany.trim();
+      }
     }
 
-    if (parsed.customerCompany != null) {
-      binding.editCustomerCompany.setText(parsed.customerCompany);
+    if (parsed.customerCompany != null
+        && !parsed.customerCompany.trim().isEmpty()
+        && (textOf(binding.editCustomerCompany).isEmpty() || sameTypeRescan)) {
+      binding.editCustomerCompany.setText(parsed.customerCompany.trim());
     }
-    if (parsed.shippingAddress != null) {
-      binding.editShippingAddress.setText(parsed.shippingAddress);
+    if (parsed.shippingAddress != null
+        && !parsed.shippingAddress.trim().isEmpty()
+        && (textOf(binding.editShippingAddress).isEmpty() || sameTypeRescan)) {
+      binding.editShippingAddress.setText(parsed.shippingAddress.trim());
     }
 
-    showOcrConfirmationDialog(parsed);
-  }
-
-  private void showOcrConfirmationDialog(BosOcrDocumentParser.ParsedOcrDocument parsed) {
-    String docLabel =
-        BosOcrDocumentParser.DOC_TYPE_INV.equals(parsed.docType) ? "Invoice" : "Delivery Challan";
+    String docLabel = isInv ? "Invoice" : "DC";
     String docNum =
         parsed.documentNumber != null && !parsed.documentNumber.isEmpty()
             ? parsed.documentNumber
-            : "Not detected (please enter manually)";
-    String segText =
-        parsed.derivedSegment != null && !parsed.derivedSegment.isEmpty()
-            ? parsed.derivedSegment
-            : selectedTargetSegment;
-    String company =
+            : "not detected";
+    String comp =
         parsed.customerCompany != null && !parsed.customerCompany.isEmpty()
-            ? parsed.customerCompany
-            : "Not detected";
-    String address =
-        parsed.shippingAddress != null && !parsed.shippingAddress.isEmpty()
-            ? parsed.shippingAddress
-            : "Not detected";
+            ? " • " + parsed.customerCompany
+            : "";
+    binding.textOcrConfirmedBanner.setText("OCR (" + docLabel + "): " + docNum + comp);
+    binding.textOcrConfirmedBanner.setVisibility(View.VISIBLE);
+    saveDraft();
+  }
 
-    String summary =
-        "Document ("
-            + docLabel
-            + "): "
-            + docNum
-            + "\nSegment: "
-            + segText
-            + "\nCompany: "
-            + company
-            + "\nShipping Address: "
-            + address;
-
-    new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(R.string.bos_ocr_confirm_title)
-        .setMessage(summary)
-        .setPositiveButton(
-            R.string.bos_confirm,
-            (d, w) -> {
-              if (binding != null) {
-                binding.textOcrConfirmedBanner.setVisibility(View.VISIBLE);
-              }
-            })
-        .setNegativeButton(
-            R.string.bos_ocr_edit_manually,
-            (d, w) -> {
-              if (binding != null) {
-                binding.textOcrConfirmedBanner.setVisibility(View.GONE);
-                if (BosOcrDocumentParser.DOC_TYPE_INV.equals(parsed.docType)) {
-                  binding.editInvoiceNumber.requestFocus();
-                } else {
-                  binding.editChallanNumber.requestFocus();
-                }
-              }
-            })
-        .show();
+  private void updateDocketBadge() {
+    if (binding == null) return;
+    boolean hasDocket = docketCopyUri != null && !docketCopyUri.isEmpty();
+    binding.textDocketStatus.setVisibility(hasDocket ? View.VISIBLE : View.GONE);
   }
 
   private void applyDerivedSegment(String segmentName) {
@@ -338,9 +354,24 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.radioFulfillment.setOnCheckedChangeListener(
         (group, checkedId) -> {
           boolean isDriver = checkedId == R.id.radio_driver;
-          binding.containerDriver.setVisibility(isDriver ? View.VISIBLE : View.GONE);
-          binding.containerCourier.setVisibility(isDriver ? View.GONE : View.VISIBLE);
+          updateFulfillmentModeUi(isDriver);
         });
+    updateFulfillmentModeUi(binding.radioDriver.isChecked());
+  }
+
+  private void updateFulfillmentModeUi(boolean isDriver) {
+    if (binding == null) return;
+    binding.containerDriver.setVisibility(isDriver ? View.VISIBLE : View.GONE);
+    binding.containerCourier.setVisibility(isDriver ? View.GONE : View.VISIBLE);
+    if (isDriver) {
+      binding.buttonAddToBatch.setVisibility(View.VISIBLE);
+      renderStagedBatch();
+    } else {
+      binding.buttonAddToBatch.setVisibility(View.GONE);
+      binding.textStagedHeader.setVisibility(View.GONE);
+      binding.recyclerStagedTasks.setVisibility(View.GONE);
+      binding.buttonAssign.setText(R.string.bos_assign_courier_button);
+    }
   }
 
   private void updatePrefixHints(BosStore store) {
@@ -452,6 +483,7 @@ public class WarehouseAssignTabFragment extends Fragment {
       task.driverName = driver.name;
       task.courierParty = null;
       task.awbNumber = null;
+      task.docketCopyUri = null;
     } else {
       String courierParty = textOf(binding.editCourierParty);
       String awb = textOf(binding.editAwbNumber);
@@ -466,6 +498,8 @@ public class WarehouseAssignTabFragment extends Fragment {
       task.fulfillmentType = DeliveryTask.FULFILLMENT_COURIER;
       task.courierParty = courierParty;
       task.awbNumber = awb;
+      task.docketCopyUri =
+          (docketCopyUri != null && !docketCopyUri.isEmpty()) ? docketCopyUri : null;
       task.driverPhone = null;
       task.driverName = null;
     }
@@ -473,9 +507,11 @@ public class WarehouseAssignTabFragment extends Fragment {
   }
 
   private void addCurrentTaskToBatch() {
+    if (!binding.radioDriver.isChecked()) return;
     DeliveryTask task = buildCurrentFormTask(true);
     if (task == null) return;
     stagedTasks.add(task);
+    stagedCompanyPairs.add(new CompanyPair(invCompany, dcCompany));
     clearDocumentFields();
     renderStagedBatch();
     saveDraft();
@@ -487,11 +523,24 @@ public class WarehouseAssignTabFragment extends Fragment {
   }
 
   private void submitBatchOrSingle() {
+    boolean isCourier = binding.radioCourier.isChecked();
+    if (isCourier) {
+      DeliveryTask current = buildCurrentFormTask(true);
+      if (current == null) return;
+      showFinalAssignmentConfirmationDialog(
+          Collections.singletonList(current),
+          Collections.singletonList(new CompanyPair(invCompany, dcCompany)),
+          true);
+      return;
+    }
+
     List<DeliveryTask> toAssign = new ArrayList<>();
-    for (DeliveryTask staged : stagedTasks) {
-      DeliveryTask copy = staged.copy();
+    List<CompanyPair> pairs = new ArrayList<>();
+    for (int i = 0; i < stagedTasks.size(); i++) {
+      DeliveryTask copy = stagedTasks.get(i).copy();
       if (!applyFulfillmentToTask(copy, true)) return;
       toAssign.add(copy);
+      pairs.add(i < stagedCompanyPairs.size() ? stagedCompanyPairs.get(i) : new CompanyPair());
     }
 
     boolean formHasDoc =
@@ -502,15 +551,97 @@ public class WarehouseAssignTabFragment extends Fragment {
       DeliveryTask current = buildCurrentFormTask(true);
       if (current == null) return;
       toAssign.add(current);
+      pairs.add(new CompanyPair(invCompany, dcCompany));
     }
 
+    showFinalAssignmentConfirmationDialog(toAssign, pairs, false);
+  }
+
+  private void showFinalAssignmentConfirmationDialog(
+      List<DeliveryTask> toAssign, List<CompanyPair> pairs, boolean isCourier) {
+    StringBuilder sb = new StringBuilder();
+    DeliveryTask first = toAssign.get(0);
+    if (isCourier) {
+      sb.append("Courier: ")
+          .append(first.courierParty)
+          .append(" (AWB: ")
+          .append(first.awbNumber)
+          .append(")\n");
+      sb.append("Docket Copy: ")
+          .append(first.docketCopyUri != null ? "Attached" : "Not scanned")
+          .append("\n\n");
+    } else {
+      sb.append("Driver: ")
+          .append(first.driverName != null ? first.driverName : first.driverPhone)
+          .append(" (")
+          .append(toAssign.size())
+          .append(toAssign.size() == 1 ? " task)\n\n" : " tasks)\n\n");
+    }
+
+    for (int i = 0; i < toAssign.size(); i++) {
+      DeliveryTask t = toAssign.get(i);
+      CompanyPair pair = i < pairs.size() ? pairs.get(i) : new CompanyPair();
+      if (toAssign.size() > 1) {
+        sb.append("Task ").append(i + 1).append(": ");
+      }
+      List<String> docs = new ArrayList<>();
+      if (t.challanNumber != null) docs.add("DC: " + t.challanNumber);
+      if (t.invoiceNumber != null) docs.add("INV: " + t.invoiceNumber);
+      sb.append(String.join(" | ", docs)).append(" [").append(t.targetSegment).append("]\n");
+      sb.append("Company: ")
+          .append(t.customerCompany != null ? t.customerCompany : "Not specified")
+          .append("\n");
+      if (t.shippingAddress != null) {
+        sb.append("Address: ").append(t.shippingAddress).append("\n");
+      }
+
+      boolean hasBothDocs = t.challanNumber != null && t.invoiceNumber != null;
+      if (hasBothDocs
+          && pair.invCompany != null
+          && !pair.invCompany.isEmpty()
+          && pair.dcCompany != null
+          && !pair.dcCompany.isEmpty()) {
+        if (BosOcrDocumentParser.companiesRoughlyMatch(pair.invCompany, pair.dcCompany)) {
+          sb.append("✓ ").append(getString(R.string.bos_company_match_ok)).append("\n");
+        } else {
+          sb.append("⚠ ")
+              .append(getString(R.string.bos_company_match_warn, pair.invCompany, pair.dcCompany))
+              .append("\n");
+        }
+      }
+      if (i < toAssign.size() - 1) {
+        sb.append("\n");
+      }
+    }
+
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_final_confirm_title)
+        .setMessage(sb.toString().trim())
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            R.string.bos_confirm, (d, w) -> performFinalAssignment(toAssign, isCourier))
+        .show();
+  }
+
+  private void performFinalAssignment(List<DeliveryTask> toAssign, boolean isCourier) {
     storeRepository.assignDeliveryTasksBatch(toAssign);
-    stagedTasks.clear();
     clearDocumentFields();
-    binding.editCourierParty.setText("");
-    binding.editAwbNumber.setText("");
-    sessionManager.setWarehouseBatchDraftJson(null);
-    renderStagedBatch();
+    if (isCourier) {
+      binding.editCourierParty.setText("");
+      binding.editAwbNumber.setText("");
+      docketCopyUri = null;
+      updateDocketBadge();
+      saveDraft();
+    } else {
+      stagedTasks.clear();
+      stagedCompanyPairs.clear();
+      binding.editCourierParty.setText("");
+      binding.editAwbNumber.setText("");
+      docketCopyUri = null;
+      updateDocketBadge();
+      sessionManager.setWarehouseBatchDraftJson(null);
+      renderStagedBatch();
+    }
 
     String msg =
         toAssign.size() == 1
@@ -525,14 +656,24 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.editInvoiceNumber.setText("");
     binding.editCustomerCompany.setText("");
     binding.editShippingAddress.setText("");
+    binding.checkChallan.setChecked(false);
+    binding.checkInvoice.setChecked(false);
     binding.tilChallanNumber.setError(null);
     binding.tilInvoiceNumber.setError(null);
     binding.textOcrConfirmedBanner.setVisibility(View.GONE);
+    invCompany = null;
+    dcCompany = null;
   }
 
   private void renderStagedBatch() {
     if (binding == null) return;
     stagedAdapter.submitList(stagedTasks);
+    if (binding.radioCourier.isChecked()) {
+      binding.textStagedHeader.setVisibility(View.GONE);
+      binding.recyclerStagedTasks.setVisibility(View.GONE);
+      binding.buttonAssign.setText(R.string.bos_assign_courier_button);
+      return;
+    }
     boolean hasStaged = !stagedTasks.isEmpty();
     binding.textStagedHeader.setVisibility(hasStaged ? View.VISIBLE : View.GONE);
     binding.recyclerStagedTasks.setVisibility(hasStaged ? View.VISIBLE : View.GONE);
@@ -586,6 +727,7 @@ public class WarehouseAssignTabFragment extends Fragment {
     }
     draft.courierParty = textOf(binding.editCourierParty);
     draft.awbNumber = textOf(binding.editAwbNumber);
+    draft.docketCopyUri = docketCopyUri;
     draft.targetSegment = selectedTargetSegment;
     draft.useChallan = binding.checkChallan.isChecked();
     draft.challanNumber = textOf(binding.editChallanNumber);
@@ -593,7 +735,10 @@ public class WarehouseAssignTabFragment extends Fragment {
     draft.invoiceNumber = textOf(binding.editInvoiceNumber);
     draft.customerCompany = textOf(binding.editCustomerCompany);
     draft.shippingAddress = textOf(binding.editShippingAddress);
+    draft.invCompany = invCompany;
+    draft.dcCompany = dcCompany;
     draft.stagedTasks.addAll(stagedTasks);
+    draft.stagedCompanyPairs.addAll(stagedCompanyPairs);
     sessionManager.setWarehouseBatchDraftJson(gson.toJson(draft));
   }
 
@@ -602,6 +747,7 @@ public class WarehouseAssignTabFragment extends Fragment {
     String json = sessionManager.getWarehouseBatchDraftJson();
     if (json == null || json.isEmpty()) {
       renderStagedBatch();
+      updateDocketBadge();
       return;
     }
     try {
@@ -615,6 +761,8 @@ public class WarehouseAssignTabFragment extends Fragment {
       restoredDriverPhone = draft.driverPhone;
       if (draft.courierParty != null) binding.editCourierParty.setText(draft.courierParty);
       if (draft.awbNumber != null) binding.editAwbNumber.setText(draft.awbNumber);
+      docketCopyUri = draft.docketCopyUri;
+      updateDocketBadge();
       if (draft.targetSegment != null && !draft.targetSegment.isEmpty()) {
         applyDerivedSegment(draft.targetSegment);
       }
@@ -624,11 +772,15 @@ public class WarehouseAssignTabFragment extends Fragment {
       if (draft.invoiceNumber != null) binding.editInvoiceNumber.setText(draft.invoiceNumber);
       if (draft.customerCompany != null) binding.editCustomerCompany.setText(draft.customerCompany);
       if (draft.shippingAddress != null) binding.editShippingAddress.setText(draft.shippingAddress);
+      invCompany = draft.invCompany;
+      dcCompany = draft.dcCompany;
       stagedTasks.clear();
       if (draft.stagedTasks != null) stagedTasks.addAll(draft.stagedTasks);
-      renderStagedBatch();
+      stagedCompanyPairs.clear();
+      if (draft.stagedCompanyPairs != null) stagedCompanyPairs.addAll(draft.stagedCompanyPairs);
+      updateFulfillmentModeUi(binding.radioDriver.isChecked());
     } catch (RuntimeException ignored) {
-      renderStagedBatch();
+      updateFulfillmentModeUi(binding.radioDriver.isChecked());
     }
   }
 

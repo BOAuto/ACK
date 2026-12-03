@@ -119,8 +119,36 @@ public class DriverFragment extends Fragment
             });
   }
 
+  private static final String[] DELIVERED_WO_ACK_REASONS =
+      new String[] {
+        "Replacement",
+        "Person Not Available",
+        "Security / Gate Drop",
+        "Stamp / Sign Refused",
+        "Goods Left at Reception"
+      };
+
   @Override
   public void onTaskClick(@NonNull DeliveryTask task) {
+    String title =
+        (task.customerCompany != null && !task.customerCompany.isEmpty())
+            ? task.customerCompany
+            : (task.challanNumber != null
+                ? task.challanNumber
+                : (task.invoiceNumber != null ? task.invoiceNumber : "Delivery Task"));
+    showTaskActionSheet(task, title);
+  }
+
+  @Override
+  public void onDocumentClick(@NonNull DeliveryTask task, @NonNull String docRef) {
+    String title =
+        (task.customerCompany != null && !task.customerCompany.isEmpty())
+            ? docRef + " • " + task.customerCompany
+            : docRef;
+    showTaskActionSheet(task, title);
+  }
+
+  private void showTaskActionSheet(@NonNull DeliveryTask task, @NonNull String title) {
     String[] options =
         new String[] {
           getString(R.string.bos_action_upload_document),
@@ -128,19 +156,16 @@ public class DriverFragment extends Fragment
           getString(R.string.bos_action_undelivered)
         };
     new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(
-            task.challanNumber != null
-                ? task.challanNumber
-                : (task.invoiceNumber != null ? task.invoiceNumber : "Delivery Task"))
+        .setTitle(title)
         .setItems(
             options,
             (dialog, which) -> {
               if (which == 0) {
                 startMakeACopyUpload(task);
               } else if (which == 1) {
-                promptNoteAndUpdateStatus(task, true);
+                promptDeliveredWithoutAckReason(task);
               } else {
-                promptNoteAndUpdateStatus(task, false);
+                promptUndeliveredNote(task);
               }
             })
         .setNegativeButton(R.string.bos_cancel, null)
@@ -152,17 +177,29 @@ public class DriverFragment extends Fragment
     NavHostFragment.findNavController(this).navigate(R.id.mobile_navigation);
   }
 
-  private void promptNoteAndUpdateStatus(@NonNull DeliveryTask task, boolean deliveredWithoutAck) {
+  private void promptDeliveredWithoutAckReason(@NonNull DeliveryTask task) {
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_delivered_wo_ack_title)
+        .setItems(
+            DELIVERED_WO_ACK_REASONS,
+            (dialog, which) -> {
+              String reason = DELIVERED_WO_ACK_REASONS[which];
+              storeRepository.markTaskDeliveredWithoutAck(task.id, reason);
+              Toast.makeText(requireContext(), "Delivered w/o Ack: " + reason, Toast.LENGTH_SHORT)
+                  .show();
+            })
+        .setNegativeButton(R.string.bos_cancel, null)
+        .show();
+  }
+
+  private void promptUndeliveredNote(@NonNull DeliveryTask task) {
     EditText noteInput = new EditText(requireContext());
     noteInput.setHint(R.string.bos_task_note_hint);
     int pad = (int) (16 * getResources().getDisplayMetrics().density);
     noteInput.setPadding(pad, pad, pad, pad);
 
     new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(
-            deliveredWithoutAck
-                ? R.string.bos_action_delivered_without_ack
-                : R.string.bos_action_undelivered)
+        .setTitle(R.string.bos_action_undelivered)
         .setView(noteInput)
         .setNegativeButton(R.string.bos_cancel, null)
         .setPositiveButton(
@@ -170,11 +207,7 @@ public class DriverFragment extends Fragment
             (d, w) -> {
               String note =
                   noteInput.getText() != null ? noteInput.getText().toString().trim() : "";
-              if (deliveredWithoutAck) {
-                storeRepository.markTaskDeliveredWithoutAck(task.id, note.isEmpty() ? null : note);
-              } else {
-                storeRepository.markTaskUndelivered(task.id, note.isEmpty() ? null : note);
-              }
+              storeRepository.markTaskUndelivered(task.id, note.isEmpty() ? null : note);
               Toast.makeText(requireContext(), "Task status updated", Toast.LENGTH_SHORT).show();
             })
         .show();

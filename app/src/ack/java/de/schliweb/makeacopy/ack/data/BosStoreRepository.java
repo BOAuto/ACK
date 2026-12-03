@@ -61,6 +61,12 @@ public interface BosStoreRepository {
   @NonNull
   List<DeliveryTask> getTasksForSegmentScope(@NonNull String warehouseSegment);
 
+  @NonNull
+  List<DeliveryTask> getCourierTasksForSegmentScope(@NonNull String segment);
+
+  @Nullable
+  DeliveryTask findTaskById(@NonNull String taskId);
+
   void reorderDriverTasks(@NonNull String driverPhone, @NonNull List<String> orderedTaskIds);
 
   void markTaskDeliveredWithAck(
@@ -72,4 +78,12 @@ public interface BosStoreRepository {
   void markTaskDeliveredWithoutAck(@NonNull String taskId, @Nullable String note);
 
   void markTaskUndelivered(@NonNull String taskId, @Nullable String note);
+
+  void updateCourierTaskStatus(@NonNull String taskId, @NonNull String status);
+
+  void markCourierAckReceived(
+      @NonNull String taskId,
+      @Nullable String documentUri,
+      @Nullable String documentTitle,
+      @Nullable String ocrText);
 }

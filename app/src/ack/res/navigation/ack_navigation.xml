@@ -30,6 +30,12 @@
         tools:layout="@layout/fragment_driver" />
 
     <fragment
+        android:id="@+id/ack_courier"
+        android:name="de.schliweb.makeacopy.ack.ui.courier.CourierFragment"
+        android:label="@string/bos_courier_title"
+        tools:layout="@layout/fragment_courier" />
+
+    <fragment
         android:id="@+id/ack_role_placeholder"
         android:name="de.schliweb.makeacopy.ack.ui.common.RolePlaceholderFragment"
         android:label="@string/app_name"

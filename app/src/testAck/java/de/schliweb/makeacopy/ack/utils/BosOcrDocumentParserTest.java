@@ -10,7 +10,10 @@
 package de.schliweb.makeacopy.ack.utils;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import de.schliweb.makeacopy.ack.data.BosSegment;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
@@ -99,6 +102,57 @@ public class BosOcrDocumentParserTest {
     assertEquals("PUN", parsed.derivedSegment);
     assertEquals("ShipTarget Industries", parsed.customerCompany);
     assertEquals("88 MIDC Pune", parsed.shippingAddress);
+  }
+
+  @Test
+  public void parsesPixelSpaceBoxesWithCenteredShippingHeaderAndLeftSiblingColumn() {
+    // Simulates PaddleResultBuilder 2000x2800 pixel-space boxes with Billing on left
+    // and Shipping Details centered over a slightly left-aligned right column.
+    List<BosOcrDocumentParser.WordBox> boxes =
+        Arrays.asList(
+            box("Billing", 120f, 600f, 340f, 650f),
+            box("Details", 360f, 600f, 540f, 650f),
+            box("Shipping", 1240f, 600f, 1480f, 650f),
+            box("Details", 1500f, 600f, 1720f, 650f),
+            box("Biller", 120f, 700f, 320f, 750f),
+            box("Pvt", 340f, 700f, 460f, 750f),
+            box("Ltd", 480f, 700f, 600f, 750f),
+            box("Zenith", 1040f, 700f, 1280f, 750f),
+            box("Logistics", 1300f, 700f, 1620f, 750f),
+            box("India", 1640f, 700f, 1820f, 750f),
+            box("1st", 120f, 780f, 220f, 830f),
+            box("Cross", 240f, 780f, 420f, 830f),
+            box("Plot", 1040f, 780f, 1180f, 830f),
+            box("77,", 1200f, 780f, 1300f, 830f),
+            box("Electronic", 1320f, 780f, 1650f, 830f),
+            box("City", 1670f, 780f, 1810f, 830f),
+            box("Bengaluru", 1040f, 850f, 1380f, 900f),
+            box("560100", 1400f, 850f, 1640f, 900f));
+
+    BosOcrDocumentParser.ParsedOcrDocument parsed =
+        BosOcrDocumentParser.parseWithBoxes(
+            "DC: BODC/00321/26-27", boxes, segments, BosOcrDocumentParser.DOC_TYPE_DC);
+
+    assertEquals("BODC/00321/26-27", parsed.documentNumber);
+    assertEquals("BLR", parsed.derivedSegment);
+    assertEquals("Zenith Logistics India", parsed.customerCompany);
+    assertEquals("Plot 77, Electronic City, Bengaluru 560100", parsed.shippingAddress);
+  }
+
+  @Test
+  public void companiesRoughlyMatchAndDocketReturnsCleanResult() {
+    assertTrue(
+        BosOcrDocumentParser.companiesRoughlyMatch(
+            "Acme Manufacturing Pvt. Ltd.", "ACME MANUFACTURING PRIVATE LIMITED"));
+    assertTrue(
+        BosOcrDocumentParser.companiesRoughlyMatch("Sahyadri Traders", "Sahyadri Traders LLP"));
+    assertFalse(BosOcrDocumentParser.companiesRoughlyMatch("Zenith Logistics", "Horizon Foods"));
+
+    BosOcrDocumentParser.ParsedOcrDocument docket =
+        BosOcrDocumentParser.parse(
+            "BLUEDART AWB 123456789", null, segments, BosOcrDocumentParser.DOC_TYPE_DOCKET);
+    assertEquals(BosOcrDocumentParser.DOC_TYPE_DOCKET, docket.docType);
+    assertNull(docket.documentNumber);
   }
 
   private static BosOcrDocumentParser.WordBox box(String text, float l, float t, float r, float b) {

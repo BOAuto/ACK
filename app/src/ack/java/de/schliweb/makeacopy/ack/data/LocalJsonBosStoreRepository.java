@@ -49,6 +49,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   public static final String ROLE_SUPER_USER = "SuperUser";
   public static final String ROLE_WAREHOUSE = "warehouse";
   public static final String ROLE_DRIVER = "Driver";
+  public static final String ROLE_COURIER = "courier";
   public static final String DEFAULT_RESET_PASSCODE = "0000";
 
   private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -385,7 +386,10 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     saved.createdAtEpochMs = now;
     saved.updatedAtEpochMs = now;
     if (saved.status == null || saved.status.isEmpty()) {
-      saved.status = DeliveryTask.STATUS_ASSIGNED;
+      saved.status =
+          DeliveryTask.FULFILLMENT_COURIER.equals(saved.fulfillmentType)
+              ? DeliveryTask.STATUS_COURIER_DISPATCHED
+              : DeliveryTask.STATUS_ASSIGNED;
     }
 
     int nextOrder = 0;
@@ -438,6 +442,38 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     }
   }
 
+  @NonNull
+  @Override
+  public List<DeliveryTask> getCourierTasksForSegmentScope(@NonNull String segment) {
+    String cleanSeg = BosValidation.trimOrEmpty(segment);
+    synchronized (lock) {
+      List<DeliveryTask> result = new ArrayList<>();
+      for (DeliveryTask t : store.tasks) {
+        if (DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)
+            && (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
+                || cleanSeg.equalsIgnoreCase(t.warehouseSegment)
+                || cleanSeg.equalsIgnoreCase(t.targetSegment))) {
+          result.add(t.copy());
+        }
+      }
+      result.sort((a, b) -> Long.compare(b.createdAtEpochMs, a.createdAtEpochMs));
+      return result;
+    }
+  }
+
+  @Nullable
+  @Override
+  public DeliveryTask findTaskById(@NonNull String taskId) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          return t.copy();
+        }
+      }
+      return null;
+    }
+  }
+
   @Override
   public void reorderDriverTasks(
       @NonNull String driverPhone, @NonNull List<String> orderedTaskIds) {
@@ -468,6 +504,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.status = DeliveryTask.STATUS_DELIVERED_WITH_ACK;
+          t.handoverStage = DeliveryTask.HANDOVER_PENDING_VERIFY;
           t.attachedDocumentUri = documentUri;
           t.attachedDocumentTitle = documentTitle;
           t.attachedOcrText = ocrText;
@@ -487,6 +524,33 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   @Override
   public void markTaskUndelivered(@NonNull String taskId, @Nullable String note) {
     updateTaskStatus(taskId, DeliveryTask.STATUS_UNDELIVERED, note);
+  }
+
+  @Override
+  public void updateCourierTaskStatus(@NonNull String taskId, @NonNull String status) {
+    updateTaskStatus(taskId, status, null);
+  }
+
+  @Override
+  public void markCourierAckReceived(
+      @NonNull String taskId,
+      @Nullable String documentUri,
+      @Nullable String documentTitle,
+      @Nullable String ocrText) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          t.status = DeliveryTask.STATUS_COURIER_ACK_RECEIVED;
+          t.handoverStage = DeliveryTask.HANDOVER_PENDING_VERIFY;
+          t.attachedDocumentUri = documentUri;
+          t.attachedDocumentTitle = documentTitle;
+          t.attachedOcrText = ocrText;
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+    }
   }
 
   private void updateTaskStatus(
@@ -551,6 +615,17 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     }
     if (target.roles.isEmpty()) {
       target.roles.addAll(defaultRoles());
+    } else {
+      boolean hasCourier = false;
+      for (BosRole r : target.roles) {
+        if (ROLE_COURIER.equalsIgnoreCase(r.name)) {
+          hasCourier = true;
+          break;
+        }
+      }
+      if (!hasCourier) {
+        target.roles.add(new BosRole(ROLE_COURIER));
+      }
     }
     boolean hasSuperUser = false;
     for (BosUser u : target.users) {
@@ -602,6 +677,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         new BosRole(ROLE_SUPER_USER),
         new BosRole(ROLE_WAREHOUSE),
         new BosRole(ROLE_DRIVER),
+        new BosRole(ROLE_COURIER),
         new BosRole("verify"),
         new BosRole("invoice"));
   }

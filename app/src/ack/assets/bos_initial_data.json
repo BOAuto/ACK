@@ -23,6 +23,7 @@
     { "name": "SuperUser" },
     { "name": "warehouse" },
     { "name": "Driver" },
+    { "name": "courier" },
     { "name": "verify" },
     { "name": "invoice" }
   ],
