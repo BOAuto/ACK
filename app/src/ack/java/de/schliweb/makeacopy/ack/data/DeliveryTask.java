@@ -36,6 +36,8 @@ public class DeliveryTask {
   @Nullable public String invoiceNumber;
   @Nullable public String customerCompany;
   @Nullable public String shippingAddress;
+  @Nullable public String receiverName;
+  @Nullable public String receiverPhone;
   public String fulfillmentType;
   @Nullable public String driverPhone;
   @Nullable public String driverName;
@@ -64,6 +66,8 @@ public class DeliveryTask {
     t.invoiceNumber = invoiceNumber;
     t.customerCompany = customerCompany;
     t.shippingAddress = shippingAddress;
+    t.receiverName = receiverName;
+    t.receiverPhone = receiverPhone;
     t.fulfillmentType = fulfillmentType;
     t.driverPhone = driverPhone;
     t.driverName = driverName;

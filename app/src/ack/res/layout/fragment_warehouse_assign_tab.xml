@@ -312,6 +312,61 @@
                 android:minLines="2" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <TextView
+            style="@style/Widget.MakeACopy.OptionsLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/bos_receiver_section_label" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_pick_contact"
+            style="@style/Widget.MakeACopy.Button.Tonal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/bos_pick_contact"
+            app:icon="@drawable/ic_call" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:hint="@string/bos_receiver_name_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/edit_receiver_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textPersonName|textCapWords"
+                    android:singleLine="true" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:hint="@string/bos_receiver_phone_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/edit_receiver_phone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="phone"
+                    android:singleLine="true" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_add_to_batch"
             style="@style/Widget.MakeACopy.Button.Outlined"

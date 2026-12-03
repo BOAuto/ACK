@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ack:
     runs-on: ubuntu-latest
@@ -18,13 +22,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - name: Set up JDK 21
+      - name: Set up JDK 21 & Gradle cache
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: 'gradle'
 
       - name: Install Android SDK NDK 28.0.13004108
         run: |
@@ -32,35 +37,40 @@ jobs:
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
 
+      - name: Cache prebuilt NCNN libraries
+        id: cache-ncnn
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs
+          key: ncnn-${{ runner.os }}-ndk28.0.13004108-cmake3.31.6-arm64v7a-${{ hashFiles('app/src/main/cpp/**', 'scripts/build_ncnn_android.sh', 'external/ncnn/CMakeLists.txt', 'external/ncnn/src/**') }}
+
       - name: Set up CMake 3.31.6
+        if: steps.cache-ncnn.outputs.cache-hit != 'true'
         uses: jwlawson/actions-setup-cmake@0d6a7d60b009d01c9e7523be22153ff8f19460d3 # v2.2.0
         with:
           cmake-version: '3.31.6'
 
-      - name: Export ANDROID_* and CMake paths
-        run: |
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.0.13004108" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "NCNN_CMAKE=$(which cmake)" >> $GITHUB_ENV
-
       - name: Build NCNN (arm64-v8a + armeabi-v7a)
+        if: steps.cache-ncnn.outputs.cache-hit != 'true'
         env:
           ABIS: "arm64-v8a armeabi-v7a"
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.0.13004108
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
+          export NCNN_CMAKE=$(which cmake)
           chmod +x scripts/build_ncnn_android.sh
           ./scripts/build_ncnn_android.sh
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Spotless Format Check
-        run: ./gradlew --no-daemon spotlessCheck
-
-      - name: Verify Model Asset SHA256
-        run: ./gradlew --no-daemon :app:verifyModelAssetSha256
-
-      - name: Run Ack and Upstream Unit Tests
-        run: ./gradlew --no-daemon :app:testAckDebugUnitTest :app:testUpstreamDebugUnitTest
+      - name: Verify, Test & Build BOS (Ack) Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --build-cache --parallel \
+            spotlessCheck \
+            :app:verifyModelAssetSha256 \
+            :app:testAckDebugUnitTest \
+            :app:testUpstreamDebugUnitTest \
+            :app:assembleAckDebug \
+            -PenableAbiSplits=false
 
       - name: Upload Test Results on Failure
         if: failure()
@@ -68,9 +78,6 @@ jobs:
         with:
           name: test-results
           path: app/build/test-results/
-
-      - name: Build Testable BOS (Ack) Debug APK
-        run: ./gradlew --no-daemon :app:assembleAckDebug -PenableAbiSplits=false
 
       - name: Upload BOS Debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

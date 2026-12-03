@@ -122,6 +122,8 @@ public class LocalJsonBosStoreRepositoryTest {
     t1.invoiceNumber = "BOSI/00201/26-27";
     t1.customerCompany = "Acme Corp";
     t1.shippingAddress = "Peenya, Bengaluru";
+    t1.receiverName = "Ramesh";
+    t1.receiverPhone = "+919876543210";
     t1.fulfillmentType = DeliveryTask.FULFILLMENT_DRIVER;
     t1.driverPhone = "9222222222";
     t1.driverName = "Ravi";
@@ -148,6 +150,8 @@ public class LocalJsonBosStoreRepositoryTest {
     assertEquals(saved2.id, driverTasks.get(0).id);
     assertEquals(saved1.id, driverTasks.get(1).id);
     assertEquals("Acme Corp", driverTasks.get(1).customerCompany);
+    assertEquals("Ramesh", driverTasks.get(1).receiverName);
+    assertEquals("+919876543210", driverTasks.get(1).receiverPhone);
 
     repo.markTaskDeliveredWithAck(saved1.id, "content://pdf/1", "ack1.pdf", "signed");
     repo.markTaskDeliveredWithoutAck(saved2.id, "customer accepted");

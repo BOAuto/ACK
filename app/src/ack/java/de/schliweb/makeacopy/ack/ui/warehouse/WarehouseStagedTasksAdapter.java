@@ -64,8 +64,19 @@ public class WarehouseStagedTasksAdapter
       if (ship.length() > 0) ship.append(" — ");
       ship.append(t.shippingAddress);
     }
+    if ((t.receiverName != null && !t.receiverName.isEmpty())
+        || (t.receiverPhone != null && !t.receiverPhone.isEmpty())) {
+      if (ship.length() > 0) ship.append("\n");
+      ship.append("Receiver: ");
+      if (t.receiverName != null && !t.receiverName.isEmpty()) {
+        ship.append(t.receiverName).append(" ");
+      }
+      if (t.receiverPhone != null && !t.receiverPhone.isEmpty()) {
+        ship.append(t.receiverPhone);
+      }
+    }
     holder.binding.textStagedShipping.setText(
-        ship.length() > 0 ? ship.toString() : "No shipping details captured");
+        ship.length() > 0 ? ship.toString().trim() : "No shipping details captured");
     holder.binding.buttonRemoveStaged.setOnClickListener(
         v -> removeListener.onRemove(holder.getBindingAdapterPosition()));
   }

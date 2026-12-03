@@ -9,6 +9,9 @@
  */
 package de.schliweb.makeacopy.ack.ui.driver;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -32,6 +35,7 @@ import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosNavigator;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
 import de.schliweb.makeacopy.databinding.FragmentDriverBinding;
+import java.util.ArrayList;
 import java.util.List;
 import javax.inject.Inject;
 
@@ -148,24 +152,55 @@ public class DriverFragment extends Fragment
     showTaskActionSheet(task, title);
   }
 
+  @Override
+  public void onCallReceiverClick(@NonNull DeliveryTask task) {
+    dialReceiver(task);
+  }
+
+  private void dialReceiver(@NonNull DeliveryTask task) {
+    if (task.receiverPhone == null || task.receiverPhone.trim().isEmpty()) return;
+    Intent dialIntent =
+        new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", task.receiverPhone.trim(), null));
+    try {
+      startActivity(dialIntent);
+    } catch (ActivityNotFoundException ex) {
+      Toast.makeText(requireContext(), R.string.bos_no_dialer_app, Toast.LENGTH_SHORT).show();
+    }
+  }
+
   private void showTaskActionSheet(@NonNull DeliveryTask task, @NonNull String title) {
-    String[] options =
-        new String[] {
-          getString(R.string.bos_action_upload_document),
-          getString(R.string.bos_action_delivered_without_ack),
-          getString(R.string.bos_action_undelivered)
-        };
+    List<String> options = new ArrayList<>();
+    options.add(getString(R.string.bos_action_upload_document));
+    options.add(getString(R.string.bos_action_delivered_without_ack));
+    options.add(getString(R.string.bos_action_undelivered));
+    boolean hasReceiverPhone = task.receiverPhone != null && !task.receiverPhone.trim().isEmpty();
+    if (hasReceiverPhone) {
+      String label =
+          (task.receiverName != null && !task.receiverName.trim().isEmpty())
+              ? getString(R.string.bos_call_receiver)
+                  + ": "
+                  + task.receiverName.trim()
+                  + " ("
+                  + task.receiverPhone.trim()
+                  + ")"
+              : getString(R.string.bos_call_receiver) + " (" + task.receiverPhone.trim() + ")";
+      options.add(label);
+    }
+
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(title)
+        .setCancelable(false)
         .setItems(
-            options,
+            options.toArray(new String[0]),
             (dialog, which) -> {
               if (which == 0) {
                 startMakeACopyUpload(task);
               } else if (which == 1) {
                 promptDeliveredWithoutAckReason(task);
-              } else {
+              } else if (which == 2) {
                 promptUndeliveredNote(task);
+              } else if (which == 3 && hasReceiverPhone) {
+                dialReceiver(task);
               }
             })
         .setNegativeButton(R.string.bos_cancel, null)
@@ -180,6 +215,7 @@ public class DriverFragment extends Fragment
   private void promptDeliveredWithoutAckReason(@NonNull DeliveryTask task) {
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.bos_delivered_wo_ack_title)
+        .setCancelable(false)
         .setItems(
             DELIVERED_WO_ACK_REASONS,
             (dialog, which) -> {
@@ -201,6 +237,7 @@ public class DriverFragment extends Fragment
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.bos_action_undelivered)
         .setView(noteInput)
+        .setCancelable(false)
         .setNegativeButton(R.string.bos_cancel, null)
         .setPositiveButton(
             R.string.bos_save,

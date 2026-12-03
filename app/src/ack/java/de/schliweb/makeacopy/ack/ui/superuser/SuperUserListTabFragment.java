@@ -18,6 +18,7 @@ import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -157,6 +158,7 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.bos_delete)
         .setMessage("Delete \"" + key + "\"?")
+        .setCancelable(false)
         .setNegativeButton(R.string.bos_cancel, null)
         .setPositiveButton(
             R.string.bos_delete,
@@ -209,13 +211,20 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
       editPasscode.setText(LocalJsonBosStoreRepository.DEFAULT_RESET_PASSCODE);
     }
 
-    new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(existing == null ? R.string.bos_add_user : R.string.bos_edit_user)
-        .setView(dialogView)
-        .setNegativeButton(R.string.bos_cancel, null)
-        .setPositiveButton(
-            R.string.bos_save,
-            (d, w) -> {
+    AlertDialog dialog =
+        new MaterialAlertDialogBuilder(requireContext())
+            .setTitle(existing == null ? R.string.bos_add_user : R.string.bos_edit_user)
+            .setView(dialogView)
+            .setCancelable(false)
+            .setNegativeButton(R.string.bos_cancel, null)
+            .setPositiveButton(R.string.bos_save, null)
+            .create();
+    dialog.setCanceledOnTouchOutside(false);
+    dialog.show();
+    dialog
+        .getButton(AlertDialog.BUTTON_POSITIVE)
+        .setOnClickListener(
+            v -> {
               try {
                 String name = getText(editName);
                 String phone = getText(editPhone);
@@ -231,11 +240,11 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
                 storeRepository.upsertUser(
                     new BosUser(phone, name, seg, role, passcode),
                     existing != null ? existing.phone : null);
+                dialog.dismiss();
               } catch (RuntimeException ex) {
                 Toast.makeText(requireContext(), ex.getMessage(), Toast.LENGTH_SHORT).show();
               }
-            })
-        .show();
+            });
   }
 
   private void showSegmentDialog(@Nullable BosSegment existing) {
@@ -251,22 +260,29 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
       editChal.setText(existing.challanPrefix);
     }
 
-    new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(existing == null ? R.string.bos_add_segment : R.string.bos_edit_segment)
-        .setView(dialogView)
-        .setNegativeButton(R.string.bos_cancel, null)
-        .setPositiveButton(
-            R.string.bos_save,
-            (d, w) -> {
+    AlertDialog dialog =
+        new MaterialAlertDialogBuilder(requireContext())
+            .setTitle(existing == null ? R.string.bos_add_segment : R.string.bos_edit_segment)
+            .setView(dialogView)
+            .setCancelable(false)
+            .setNegativeButton(R.string.bos_cancel, null)
+            .setPositiveButton(R.string.bos_save, null)
+            .create();
+    dialog.setCanceledOnTouchOutside(false);
+    dialog.show();
+    dialog
+        .getButton(AlertDialog.BUTTON_POSITIVE)
+        .setOnClickListener(
+            v -> {
               try {
                 storeRepository.upsertSegment(
                     new BosSegment(getText(editName), getText(editInv), getText(editChal)),
                     existing != null ? existing.name : null);
+                dialog.dismiss();
               } catch (RuntimeException ex) {
                 Toast.makeText(requireContext(), ex.getMessage(), Toast.LENGTH_SHORT).show();
               }
-            })
-        .show();
+            });
   }
 
   private void showRoleDialog(@Nullable BosRole existing) {
@@ -276,21 +292,28 @@ public class SuperUserListTabFragment extends Fragment implements SuperUserAdmin
       editName.setText(existing.name);
     }
 
-    new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(existing == null ? R.string.bos_add_role : R.string.bos_edit_role)
-        .setView(dialogView)
-        .setNegativeButton(R.string.bos_cancel, null)
-        .setPositiveButton(
-            R.string.bos_save,
-            (d, w) -> {
+    AlertDialog dialog =
+        new MaterialAlertDialogBuilder(requireContext())
+            .setTitle(existing == null ? R.string.bos_add_role : R.string.bos_edit_role)
+            .setView(dialogView)
+            .setCancelable(false)
+            .setNegativeButton(R.string.bos_cancel, null)
+            .setPositiveButton(R.string.bos_save, null)
+            .create();
+    dialog.setCanceledOnTouchOutside(false);
+    dialog.show();
+    dialog
+        .getButton(AlertDialog.BUTTON_POSITIVE)
+        .setOnClickListener(
+            v -> {
               try {
                 storeRepository.upsertRole(
                     new BosRole(getText(editName)), existing != null ? existing.name : null);
+                dialog.dismiss();
               } catch (RuntimeException ex) {
                 Toast.makeText(requireContext(), ex.getMessage(), Toast.LENGTH_SHORT).show();
               }
-            })
-        .show();
+            });
   }
 
   private static String getText(TextInputEditText edit) {

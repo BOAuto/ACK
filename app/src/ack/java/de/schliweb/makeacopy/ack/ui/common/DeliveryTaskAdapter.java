@@ -36,6 +36,8 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
       onTaskClick(task);
     }
 
+    default void onCallReceiverClick(@NonNull DeliveryTask task) {}
+
     default void onStartDrag(@NonNull RecyclerView.ViewHolder viewHolder) {}
 
     default void onMoveUp(int position) {}
@@ -139,6 +141,20 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     holder.binding.textTaskDetails.setText(formatDetailsLine(t));
     holder.binding.textTaskStatus.setText(formatStatus(t));
 
+    boolean hasReceiverPhone = t.receiverPhone != null && !t.receiverPhone.trim().isEmpty();
+    if (hasReceiverPhone && reorderEnabled && listener != null) {
+      String recLabel =
+          (t.receiverName != null && !t.receiverName.trim().isEmpty())
+              ? "Call " + t.receiverName.trim() + " (" + t.receiverPhone.trim() + ")"
+              : "Call " + t.receiverPhone.trim();
+      holder.binding.buttonCallReceiver.setVisibility(View.VISIBLE);
+      holder.binding.buttonCallReceiver.setText(recLabel);
+      holder.binding.buttonCallReceiver.setOnClickListener(v -> listener.onCallReceiverClick(t));
+    } else {
+      holder.binding.buttonCallReceiver.setVisibility(View.GONE);
+      holder.binding.buttonCallReceiver.setOnClickListener(null);
+    }
+
     boolean allowDrag = reorderEnabled && listener != null;
     holder.binding.dragHandle.setVisibility(allowDrag ? View.VISIBLE : View.GONE);
     holder.binding.reorderButtons.setVisibility(allowDrag ? View.VISIBLE : View.GONE);
@@ -193,6 +209,16 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
           .append(")");
       if (t.docketCopyUri != null && !t.docketCopyUri.isEmpty()) {
         sb.append("\nDocket Copy: Attached");
+      }
+    }
+    if ((t.receiverName != null && !t.receiverName.trim().isEmpty())
+        || (t.receiverPhone != null && !t.receiverPhone.trim().isEmpty())) {
+      sb.append("\nReceiver: ");
+      if (t.receiverName != null && !t.receiverName.trim().isEmpty()) {
+        sb.append(t.receiverName.trim()).append(" ");
+      }
+      if (t.receiverPhone != null && !t.receiverPhone.trim().isEmpty()) {
+        sb.append("(").append(t.receiverPhone.trim()).append(")");
       }
     }
     if (t.attachedDocumentTitle != null && !t.attachedDocumentTitle.isEmpty()) {

@@ -9,13 +9,21 @@
  */
 package de.schliweb.makeacopy.ack.ui.warehouse;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.ContactsContract;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -43,8 +51,8 @@ import javax.inject.Inject;
 
 /**
  * Default Warehouse tab: Driver-first batch assignment or individual Courier dispatch with Scan Inv
- * / Scan DC / Scan Docket Copy, optional Inv/DC/Both support, segment prefix derivation, and final
- * assignment company cross-check confirmation.
+ * / Scan DC / Scan Docket Copy, optional Inv/DC/Both support, optional Receiver Contact picker,
+ * segment prefix derivation, and final assignment company cross-check confirmation.
  */
 @AndroidEntryPoint
 public class WarehouseAssignTabFragment extends Fragment {
@@ -65,6 +73,18 @@ public class WarehouseAssignTabFragment extends Fragment {
   private String docketCopyUri;
   private String invCompany;
   private String dcCompany;
+
+  private final ActivityResultLauncher<Intent> pickContactLauncher =
+      registerForActivityResult(
+          new ActivityResultContracts.StartActivityForResult(),
+          result -> {
+            if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+              Uri contactUri = result.getData().getData();
+              if (contactUri != null) {
+                populateReceiverFromContactUri(contactUri);
+              }
+            }
+          });
 
   private static final class CompanyPair {
     String invCompany;
@@ -91,6 +111,8 @@ public class WarehouseAssignTabFragment extends Fragment {
     String invoiceNumber;
     String customerCompany;
     String shippingAddress;
+    String receiverName;
+    String receiverPhone;
     String invCompany;
     String dcCompany;
     List<DeliveryTask> stagedTasks = new ArrayList<>();
@@ -140,6 +162,7 @@ public class WarehouseAssignTabFragment extends Fragment {
         v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DC));
     binding.buttonScanDocket.setOnClickListener(
         v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DOCKET));
+    binding.buttonPickContact.setOnClickListener(v -> launchContactPicker());
     binding.buttonAddToBatch.setOnClickListener(v -> addCurrentTaskToBatch());
     binding.buttonAssign.setOnClickListener(v -> submitBatchOrSingle());
 
@@ -156,6 +179,44 @@ public class WarehouseAssignTabFragment extends Fragment {
                 refreshDriverDropdown();
               }
             });
+  }
+
+  private void launchContactPicker() {
+    saveDraft();
+    Intent intent =
+        new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE);
+    try {
+      pickContactLauncher.launch(intent);
+    } catch (ActivityNotFoundException ex) {
+      Toast.makeText(requireContext(), R.string.bos_no_contacts_app, Toast.LENGTH_SHORT).show();
+    }
+  }
+
+  private void populateReceiverFromContactUri(@NonNull Uri contactUri) {
+    if (binding == null) return;
+    String[] projection =
+        new String[] {
+          ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+          ContactsContract.CommonDataKinds.Phone.NUMBER
+        };
+    try (Cursor cursor =
+        requireContext().getContentResolver().query(contactUri, projection, null, null, null)) {
+      if (cursor != null && cursor.moveToFirst()) {
+        int nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+        int numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER);
+        String name = nameIdx >= 0 ? cursor.getString(nameIdx) : null;
+        String phone = numIdx >= 0 ? cursor.getString(numIdx) : null;
+        if (name != null && !name.trim().isEmpty()) {
+          binding.editReceiverName.setText(name.trim());
+        }
+        if (phone != null && !phone.trim().isEmpty()) {
+          binding.editReceiverPhone.setText(phone.trim());
+        }
+        saveDraft();
+      }
+    } catch (SecurityException | RuntimeException ex) {
+      Toast.makeText(requireContext(), R.string.bos_no_contacts_app, Toast.LENGTH_SHORT).show();
+    }
   }
 
   @Override
@@ -458,8 +519,12 @@ public class WarehouseAssignTabFragment extends Fragment {
 
     String company = textOf(binding.editCustomerCompany);
     String address = textOf(binding.editShippingAddress);
+    String recName = textOf(binding.editReceiverName);
+    String recPhone = textOf(binding.editReceiverPhone);
     task.customerCompany = company.isEmpty() ? null : company;
     task.shippingAddress = address.isEmpty() ? null : address;
+    task.receiverName = recName.isEmpty() ? null : recName;
+    task.receiverPhone = recPhone.isEmpty() ? null : recPhone;
 
     if (!applyFulfillmentToTask(task, showErrors)) {
       return null;
@@ -594,6 +659,17 @@ public class WarehouseAssignTabFragment extends Fragment {
       if (t.shippingAddress != null) {
         sb.append("Address: ").append(t.shippingAddress).append("\n");
       }
+      if ((t.receiverName != null && !t.receiverName.isEmpty())
+          || (t.receiverPhone != null && !t.receiverPhone.isEmpty())) {
+        sb.append("Receiver: ");
+        if (t.receiverName != null && !t.receiverName.isEmpty()) {
+          sb.append(t.receiverName).append(" ");
+        }
+        if (t.receiverPhone != null && !t.receiverPhone.isEmpty()) {
+          sb.append("(").append(t.receiverPhone).append(")");
+        }
+        sb.append("\n");
+      }
 
       boolean hasBothDocs = t.challanNumber != null && t.invoiceNumber != null;
       if (hasBothDocs
@@ -617,6 +693,7 @@ public class WarehouseAssignTabFragment extends Fragment {
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.bos_final_confirm_title)
         .setMessage(sb.toString().trim())
+        .setCancelable(false)
         .setNegativeButton(R.string.bos_cancel, null)
         .setPositiveButton(
             R.string.bos_confirm, (d, w) -> performFinalAssignment(toAssign, isCourier))
@@ -656,6 +733,8 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.editInvoiceNumber.setText("");
     binding.editCustomerCompany.setText("");
     binding.editShippingAddress.setText("");
+    binding.editReceiverName.setText("");
+    binding.editReceiverPhone.setText("");
     binding.checkChallan.setChecked(false);
     binding.checkInvoice.setChecked(false);
     binding.tilChallanNumber.setError(null);
@@ -735,6 +814,8 @@ public class WarehouseAssignTabFragment extends Fragment {
     draft.invoiceNumber = textOf(binding.editInvoiceNumber);
     draft.customerCompany = textOf(binding.editCustomerCompany);
     draft.shippingAddress = textOf(binding.editShippingAddress);
+    draft.receiverName = textOf(binding.editReceiverName);
+    draft.receiverPhone = textOf(binding.editReceiverPhone);
     draft.invCompany = invCompany;
     draft.dcCompany = dcCompany;
     draft.stagedTasks.addAll(stagedTasks);
@@ -772,6 +853,8 @@ public class WarehouseAssignTabFragment extends Fragment {
       if (draft.invoiceNumber != null) binding.editInvoiceNumber.setText(draft.invoiceNumber);
       if (draft.customerCompany != null) binding.editCustomerCompany.setText(draft.customerCompany);
       if (draft.shippingAddress != null) binding.editShippingAddress.setText(draft.shippingAddress);
+      if (draft.receiverName != null) binding.editReceiverName.setText(draft.receiverName);
+      if (draft.receiverPhone != null) binding.editReceiverPhone.setText(draft.receiverPhone);
       invCompany = draft.invCompany;
       dcCompany = draft.dcCompany;
       stagedTasks.clear();
@@ -796,6 +879,12 @@ public class WarehouseAssignTabFragment extends Fragment {
       if (s.name.equalsIgnoreCase(segName)) return s;
     }
     return null;
+  }
+
+  @Override
+  public void onPause() {
+    super.onPause();
+    saveDraft();
   }
 
   @Override

@@ -58,6 +58,13 @@
     <string name="bos_docket_attached">Docket copy attached</string>
     <string name="bos_company_hint">Shipping Company Name</string>
     <string name="bos_shipping_address_hint">Shipping Address</string>
+    <string name="bos_receiver_section_label">Receiver Contact (Optional)</string>
+    <string name="bos_pick_contact">Pick from Contacts</string>
+    <string name="bos_receiver_name_hint">Receiver Name (Optional)</string>
+    <string name="bos_receiver_phone_hint">Receiver Phone (Optional)</string>
+    <string name="bos_no_contacts_app">Contacts picker unavailable on this device</string>
+    <string name="bos_no_dialer_app">Phone dialer unavailable on this device</string>
+    <string name="bos_call_receiver">Call Receiver</string>
     <string name="bos_ocr_confirm_title">Confirm OCR Extracted Details</string>
     <string name="bos_ocr_confirmed_banner">OCR extracted — review below &amp; confirm on final assignment</string>
     <string name="bos_ocr_edit_manually">Edit Manually</string>

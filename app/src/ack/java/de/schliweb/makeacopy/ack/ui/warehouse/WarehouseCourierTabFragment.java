@@ -107,6 +107,7 @@ public class WarehouseCourierTabFragment extends Fragment {
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.bos_courier_view_docket)
         .setView(iv)
+        .setCancelable(false)
         .setPositiveButton(R.string.bos_confirm, null)
         .show();
   }
