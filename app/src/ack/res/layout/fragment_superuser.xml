@@ -26,6 +26,16 @@
                 android:text="@string/bos_logout" />
         </com.google.android.material.appbar.MaterialToolbar>
 
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_manual_entry"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSurfaceContainerLow"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/bos_superuser_manual_entry_toggle"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tab_layout"
             android:layout_width="match_parent"

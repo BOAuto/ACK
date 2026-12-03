@@ -233,19 +233,21 @@
             android:layout_marginTop="4dp"
             android:visibility="gone" />
 
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/check_challan"
-            android:layout_width="wrap_content"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_enter_manually"
+            style="@style/Widget.MakeACopy.Button.Outlined"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:checked="false"
-            android:text="@string/bos_doc_challan_checkbox" />
+            android:text="@string/bos_enter_manually"
+            android:visibility="gone" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/til_challan_number"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:hint="@string/bos_doc_challan_hint"
             android:visibility="gone">
 
@@ -257,19 +259,12 @@
                 android:singleLine="true" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/check_invoice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:checked="false"
-            android:text="@string/bos_doc_invoice_checkbox" />
-
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/til_invoice_number"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:hint="@string/bos_doc_invoice_hint"
             android:visibility="gone">
 
@@ -282,11 +277,13 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/til_customer_company"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="@string/bos_company_hint">
+            android:hint="@string/bos_company_hint"
+            android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edit_customer_company"
@@ -297,11 +294,13 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/til_shipping_address"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="@string/bos_shipping_address_hint">
+            android:hint="@string/bos_shipping_address_hint"
+            android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edit_shipping_address"

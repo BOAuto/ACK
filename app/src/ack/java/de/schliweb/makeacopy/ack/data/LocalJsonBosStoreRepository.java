@@ -50,6 +50,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   public static final String ROLE_WAREHOUSE = "warehouse";
   public static final String ROLE_DRIVER = "Driver";
   public static final String ROLE_COURIER = "courier";
+  public static final String ROLE_INVOICE = "invoice";
   public static final String DEFAULT_RESET_PASSCODE = "0000";
 
   private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -431,6 +432,9 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     synchronized (lock) {
       List<DeliveryTask> result = new ArrayList<>();
       for (DeliveryTask t : store.tasks) {
+        if (DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)) {
+          continue;
+        }
         if (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
             || cleanSeg.equalsIgnoreCase(t.warehouseSegment)
             || cleanSeg.equalsIgnoreCase(t.targetSegment)) {
@@ -550,6 +554,14 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           return;
         }
       }
+    }
+  }
+
+  @Override
+  public void setManualEntryEnabled(boolean enabled) {
+    synchronized (lock) {
+      store.manualEntryEnabled = enabled;
+      persistAndNotifyLocked();
     }
   }
 

@@ -27,8 +27,8 @@ import de.schliweb.makeacopy.databinding.FragmentWarehouseBinding;
 import javax.inject.Inject;
 
 /**
- * Warehouse dashboard hosting 4 tabs: Assign (default), Drivers (create & reset passcodes),
- * Courier, and Tasks.
+ * Warehouse dashboard hosting 3 tabs: Assign (default), Drivers (create & reset passcodes), and
+ * Tasks (Driver deliveries only).
  */
 @AndroidEntryPoint
 public class WarehouseFragment extends Fragment {
@@ -86,8 +86,6 @@ public class WarehouseFragment extends Fragment {
     if (position == 1) {
       target = new WarehouseDriversTabFragment();
     } else if (position == 2) {
-      target = new WarehouseCourierTabFragment();
-    } else if (position == 3) {
       target = new WarehouseTasksTabFragment();
     } else {
       target = new WarehouseAssignTabFragment();

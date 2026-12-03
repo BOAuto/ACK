@@ -155,6 +155,36 @@ public class BosOcrDocumentParserTest {
     assertNull(docket.documentNumber);
   }
 
+  @Test
+  public void stopsAddressAtBigVerticalGapAndDoesNotClipLongLeftCompanyName() {
+    List<BosOcrDocumentParser.WordBox> boxes =
+        Arrays.asList(
+            box("Shipping", 50f, 300f, 180f, 340f),
+            box("Details", 190f, 300f, 300f, 340f),
+            box("Brilliant", 50f, 360f, 190f, 395f),
+            box("Office", 200f, 360f, 310f, 395f),
+            box("Solutions", 320f, 360f, 520f, 395f),
+            box("Private", 530f, 360f, 670f, 395f),
+            box("Limited", 680f, 360f, 840f, 395f),
+            box("42,", 50f, 415f, 100f, 450f),
+            box("MG", 110f, 415f, 170f, 450f),
+            box("Road", 180f, 415f, 270f, 450f),
+            box("Bengaluru", 50f, 470f, 230f, 505f),
+            box("560001", 240f, 470f, 360f, 505f),
+            // Big vertical gap (> 1.75x line height) followed by table row that must be ignored
+            box("Item", 50f, 620f, 140f, 655f),
+            box("Name", 150f, 620f, 250f, 655f));
+
+    BosOcrDocumentParser.ParsedOcrDocument parsed =
+        BosOcrDocumentParser.parseWithBoxes(
+            "BOSI/00777/26-27", boxes, segments, BosOcrDocumentParser.DOC_TYPE_INV);
+
+    assertEquals("BOSI/00777/26-27", parsed.documentNumber);
+    assertEquals("BLR", parsed.derivedSegment);
+    assertEquals("Brilliant Office Solutions Private Limited", parsed.customerCompany);
+    assertEquals("42, MG Road, Bengaluru 560001", parsed.shippingAddress);
+  }
+
   private static BosOcrDocumentParser.WordBox box(String text, float l, float t, float r, float b) {
     return new BosOcrDocumentParser.WordBox(text, l, t, r, b);
   }

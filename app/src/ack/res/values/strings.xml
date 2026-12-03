@@ -40,6 +40,7 @@
     <string name="bos_add_role">Add Role</string>
     <string name="bos_edit_role">Edit Role</string>
     <string name="bos_role_name_hint">Role Name</string>
+    <string name="bos_superuser_manual_entry_toggle">Allow Manual Document Entry (Warehouse)</string>
 
     <!-- Warehouse -->
     <string name="bos_warehouse_title">Warehouse</string>
@@ -48,8 +49,7 @@
     <string name="bos_tab_courier">Courier</string>
     <string name="bos_tab_tasks">Tasks</string>
     <string name="bos_active_segment_label">Segment (Auto-derived from Prefix or Selected)</string>
-    <string name="bos_doc_challan_checkbox">Delivery Challan (Optional)</string>
-    <string name="bos_doc_invoice_checkbox">Invoice (Optional)</string>
+    <string name="bos_enter_manually">Enter Manually</string>
     <string name="bos_doc_challan_hint">DC Ref (e.g. BODC/00123/26-27)</string>
     <string name="bos_doc_invoice_hint">Invoice Ref (e.g. BOSI/00123/26-27)</string>
     <string name="bos_scan_inv">Scan Inv</string>
@@ -66,12 +66,15 @@
     <string name="bos_no_dialer_app">Phone dialer unavailable on this device</string>
     <string name="bos_call_receiver">Call Receiver</string>
     <string name="bos_ocr_confirm_title">Confirm OCR Extracted Details</string>
-    <string name="bos_ocr_confirmed_banner">OCR extracted — review below &amp; confirm on final assignment</string>
+    <string name="bos_ocr_confirmed_banner">OCR extracted — review below &amp; confirm when adding to batch</string>
     <string name="bos_ocr_edit_manually">Edit Manually</string>
     <string name="bos_add_to_batch">+ Add Task to Driver Batch</string>
+    <string name="bos_confirm_add_to_batch_title">Confirm Task for Driver Batch</string>
+    <string name="bos_missing_docs_scan">Scan Invoice or DC first</string>
+    <string name="bos_missing_docs_scan_or_manual">Scan Invoice/DC or tap Enter Manually</string>
     <string name="bos_staged_batch_header">Staged Tasks for Assignment (%1$d)</string>
     <string name="bos_fulfillment_label">Step 1: Select Driver or Courier Partner</string>
-    <string name="bos_doc_section_label">Step 2: Scan or Enter Document &amp; Shipping Details</string>
+    <string name="bos_doc_section_label">Step 2: Scan Document &amp; Shipping Details</string>
     <string name="bos_fulfillment_driver">Driver</string>
     <string name="bos_fulfillment_courier">Courier Partner</string>
     <string name="bos_select_driver_hint">Select Driver</string>
@@ -81,9 +84,9 @@
     <string name="bos_assign_button">Assign Delivery</string>
     <string name="bos_assign_courier_button">Assign Courier Dispatch</string>
     <string name="bos_assign_batch_button">Assign All (%1$d) Tasks</string>
-    <string name="bos_final_confirm_title">Confirm Final Assignment</string>
+    <string name="bos_final_confirm_title">Confirm Courier Dispatch</string>
     <string name="bos_company_match_ok">DC &amp; Invoice Company Check: Matched</string>
-    <string name="bos_company_match_warn">WARNING: Invoice company ("%1$s") differs from DC company ("%2$s"). Verify before assigning.</string>
+    <string name="bos_company_match_warn">WARNING: Invoice company ("%1$s") differs from DC company ("%2$s"). Verify before adding.</string>
     <string name="bos_assign_success">Delivery task assigned</string>
     <string name="bos_assign_batch_success">%1$d delivery task(s) assigned</string>
     <string name="bos_create_driver">Create Driver (Default Passcode 0000)</string>
@@ -101,8 +104,9 @@
     <string name="bos_task_note_hint">Optional note / reason</string>
     <string name="bos_upload_attached">Document attached to delivery task</string>
 
-    <!-- Courier -->
+    <!-- Courier / Invoice -->
     <string name="bos_courier_title">Courier Dispatches</string>
+    <string name="bos_invoice_title">Invoice &amp; Courier</string>
     <string name="bos_courier_hint">Tap a courier dispatch to update status or scan Acknowledgement Received</string>
     <string name="bos_courier_empty">No courier dispatches in your segment yet</string>
     <string name="bos_courier_action_delivered">Mark Delivered</string>

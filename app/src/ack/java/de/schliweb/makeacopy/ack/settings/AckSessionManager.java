@@ -21,6 +21,9 @@ import androidx.annotation.Nullable;
 public class AckSessionManager {
 
   private static final String PREFS_NAME = "ack_prefs";
+  private static final String PREFS_EXPORT_OPTIONS = "export_options";
+  private static final String PREFS_CROP_OPTIONS = "crop_options";
+  private static final String KEY_A4_DEFAULTS_APPLIED = "bos_a4_defaults_v1";
   private static final String KEY_LOGGED_IN_PHONE = "logged_in_phone";
   private static final String KEY_PENDING_TASK_ID = "pending_upload_task_id";
   private static final String KEY_WAREHOUSE_SCAN_TYPE = "warehouse_scan_type";
@@ -28,10 +31,48 @@ public class AckSessionManager {
   private static final String KEY_WAREHOUSE_BATCH_DRAFT_JSON = "warehouse_batch_draft_json";
 
   private final SharedPreferences prefs;
+  private final SharedPreferences exportPrefs;
+  private final SharedPreferences cropPrefs;
 
   public AckSessionManager(@NonNull Context context) {
-    this.prefs =
-        context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    Context appContext = context.getApplicationContext();
+    this.prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    this.exportPrefs = appContext.getSharedPreferences(PREFS_EXPORT_OPTIONS, Context.MODE_PRIVATE);
+    this.cropPrefs = appContext.getSharedPreferences(PREFS_CROP_OPTIONS, Context.MODE_PRIVATE);
+    applyBosGeneralSettingsA4IfNeeded();
+  }
+
+  /** Ensures BOS general scan/export settings default to A4 paper size. */
+  public void applyBosGeneralSettingsA4IfNeeded() {
+    if (!prefs.getBoolean(KEY_A4_DEFAULTS_APPLIED, false)) {
+      exportPrefs.edit().putString("page_format", "A4").apply();
+      cropPrefs.edit().putString("aspect", "A4").apply();
+      prefs.edit().putBoolean(KEY_A4_DEFAULTS_APPLIED, true).apply();
+    }
+  }
+
+  /** Configures MakeACopy scan flow for Drivers: skip OCR completely and export on A4 paper. */
+  public void prepareDriverScanPrefs() {
+    exportPrefs
+        .edit()
+        .putBoolean("skip_ocr", true)
+        .putBoolean("ocr_in_background", false)
+        .putBoolean("include_ocr", false)
+        .putString("page_format", "A4")
+        .apply();
+    cropPrefs.edit().putString("aspect", "A4").apply();
+  }
+
+  /** Configures MakeACopy scan flow for Warehouse OCR scanning on A4 paper. */
+  public void prepareWarehouseOcrScanPrefs() {
+    exportPrefs
+        .edit()
+        .putBoolean("skip_ocr", false)
+        .putBoolean("ocr_in_background", false)
+        .putBoolean("include_ocr", false)
+        .putString("page_format", "A4")
+        .apply();
+    cropPrefs.edit().putString("aspect", "A4").apply();
   }
 
   @Nullable

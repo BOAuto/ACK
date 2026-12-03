@@ -86,4 +86,6 @@ public interface BosStoreRepository {
       @Nullable String documentUri,
       @Nullable String documentTitle,
       @Nullable String ocrText);
+
+  void setManualEntryEnabled(boolean enabled);
 }

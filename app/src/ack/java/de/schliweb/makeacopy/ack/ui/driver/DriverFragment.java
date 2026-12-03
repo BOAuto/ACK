@@ -208,6 +208,7 @@ public class DriverFragment extends Fragment
   }
 
   private void startMakeACopyUpload(@NonNull DeliveryTask task) {
+    sessionManager.prepareDriverScanPrefs();
     sessionManager.setPendingUploadTaskId(task.id);
     NavHostFragment.findNavController(this).navigate(R.id.mobile_navigation);
   }

@@ -184,6 +184,15 @@ public class LocalJsonBosStoreRepositoryTest {
     assertEquals(DeliveryTask.STATUS_COURIER_DISPATCHED, task.status);
     assertEquals("file:///tmp/docket.jpg", task.docketCopyUri);
 
+    BosStore snapshot = repo.getSnapshot();
+    assertEquals(false, snapshot.manualEntryEnabled);
+    repo.setManualEntryEnabled(true);
+    assertEquals(true, repo.getSnapshot().manualEntryEnabled);
+    repo.setManualEntryEnabled(false);
+
+    List<DeliveryTask> blrDriversOnly = repo.getTasksForSegmentScope("BLR");
+    assertEquals(0, blrDriversOnly.size());
+
     List<DeliveryTask> blrCouriers = repo.getCourierTasksForSegmentScope("BLR");
     assertEquals(1, blrCouriers.size());
     assertEquals(0, repo.getCourierTasksForSegmentScope("DEL").size());

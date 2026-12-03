@@ -16,6 +16,7 @@ import java.util.List;
 public class BosStore {
 
   public int schemaVersion = 1;
+  public boolean manualEntryEnabled;
   public List<BosUser> users = new ArrayList<>();
   public List<BosSegment> segments = new ArrayList<>();
   public List<BosRole> roles = new ArrayList<>();
@@ -26,6 +27,7 @@ public class BosStore {
   public BosStore copy() {
     BosStore copy = new BosStore();
     copy.schemaVersion = schemaVersion;
+    copy.manualEntryEnabled = manualEntryEnabled;
     if (users != null) {
       for (BosUser u : users) copy.users.add(u.copy());
     }

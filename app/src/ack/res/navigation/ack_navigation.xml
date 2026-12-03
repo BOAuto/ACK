@@ -36,6 +36,12 @@
         tools:layout="@layout/fragment_courier" />
 
     <fragment
+        android:id="@+id/ack_invoice"
+        android:name="de.schliweb.makeacopy.ack.ui.invoice.InvoiceFragment"
+        android:label="@string/bos_invoice_title"
+        tools:layout="@layout/fragment_invoice" />
+
+    <fragment
         android:id="@+id/ack_role_placeholder"
         android:name="de.schliweb.makeacopy.ack.ui.common.RolePlaceholderFragment"
         android:label="@string/app_name"

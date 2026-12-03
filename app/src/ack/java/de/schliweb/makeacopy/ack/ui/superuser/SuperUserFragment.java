@@ -19,19 +19,22 @@ import androidx.fragment.app.Fragment;
 import com.google.android.material.tabs.TabLayout;
 import dagger.hilt.android.AndroidEntryPoint;
 import de.schliweb.makeacopy.R;
+import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosNavigator;
 import de.schliweb.makeacopy.databinding.FragmentSuperuserBinding;
 import javax.inject.Inject;
 
-/** SuperUser dashboard with Users, Segments, and Roles tabs. */
+/** SuperUser dashboard with Users, Segments, and Roles tabs plus global Warehouse config. */
 @AndroidEntryPoint
 public class SuperUserFragment extends Fragment {
 
   @Inject AckSessionManager sessionManager;
+  @Inject BosStoreRepository storeRepository;
 
   private FragmentSuperuserBinding binding;
   private int currentTabIndex = SuperUserListTabFragment.TAB_USERS;
+  private boolean updatingSwitchFromStore;
 
   @Nullable
   @Override
@@ -48,6 +51,24 @@ public class SuperUserFragment extends Fragment {
     super.onViewCreated(view, savedInstanceState);
 
     binding.buttonLogout.setOnClickListener(v -> BosNavigator.logout(this, sessionManager));
+    binding.switchManualEntry.setOnCheckedChangeListener(
+        (buttonView, isChecked) -> {
+          if (!updatingSwitchFromStore) {
+            storeRepository.setManualEntryEnabled(isChecked);
+          }
+        });
+    storeRepository
+        .observeStore()
+        .observe(
+            getViewLifecycleOwner(),
+            store -> {
+              if (store != null && binding != null) {
+                updatingSwitchFromStore = true;
+                binding.switchManualEntry.setChecked(store.manualEntryEnabled);
+                updatingSwitchFromStore = false;
+              }
+            });
+
     binding.fabAdd.setOnClickListener(
         v -> {
           Fragment current =

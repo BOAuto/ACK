@@ -84,8 +84,10 @@ public class AckModule {
                   try {
                     NavController navController = NavHostFragment.findNavController(fragment);
                     if (isCourier) {
-                      if (!navController.popBackStack(R.id.ack_courier, false)) {
-                        navController.popBackStack(R.id.ack_warehouse, false);
+                      if (!navController.popBackStack(R.id.ack_invoice, false)) {
+                        if (!navController.popBackStack(R.id.ack_courier, false)) {
+                          navController.popBackStack(R.id.ack_warehouse, false);
+                        }
                       }
                     } else {
                       navController.popBackStack(R.id.ack_driver, false);
