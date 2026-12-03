@@ -79,6 +79,8 @@ public interface BosStoreRepository {
 
   void markTaskUndelivered(@NonNull String taskId, @Nullable String note);
 
+  void submitDriverHandover(@NonNull List<String> taskIds);
+
   void updateCourierTaskStatus(@NonNull String taskId, @NonNull String status);
 
   void markCourierAckReceived(

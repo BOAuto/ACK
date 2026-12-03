@@ -50,13 +50,6 @@ public class BosShippingStrokeAnalyzerTest {
     assertEquals("BOSI/00512/26-27", parsed.documentNumber);
     assertEquals("Apex Robotics Pvt Ltd", parsed.customerCompany);
     assertEquals("Plot 18, Whitefield, Bengaluru 560066", parsed.shippingAddress);
-
-    String debug =
-        BosOcrDebugReportBuilder.buildFromBoxes("", boxes, page.width, page.height, page.sampler());
-    assertTrue(debug.contains("=== BITMAP STROKE & INK ANALYSIS ==="));
-    assertTrue(debug.contains("[1 BOLD -> COMPANY] \"Apex Robotics Pvt Ltd\""));
-    assertTrue(debug.contains("[2 NORMAL -> ADDRESS] \"Plot 18, Whitefield\""));
-    assertTrue(debug.contains("Final Company: Apex Robotics Pvt Ltd"));
   }
 
   @Test
@@ -127,6 +120,48 @@ public class BosShippingStrokeAnalyzerTest {
     assertFalse(analysis.usedBitmapBoldness);
     assertEquals("Standard Line Co", analysis.companyName);
     assertEquals("88 Industrial Estate", analysis.shippingAddress);
+  }
+
+  @Test
+  public void stopsSpatialAddressAtSixDigitPincodeOrGstin() {
+    SyntheticPage page = new SyntheticPage(1000, 1400);
+    List<BosOcrDocumentParser.WordBox> pinBoxes = new ArrayList<>();
+    page.drawLineWithBoxes(pinBoxes, "Shipping Details", 120, 200, 26, 2, false);
+    page.drawLineWithBoxes(pinBoxes, "Nova Industrial Co", 120, 240, 26, 5, false);
+    page.drawLineWithBoxes(pinBoxes, "Sector 5, Koramangala", 120, 280, 26, 2, false);
+    page.drawLineWithBoxes(pinBoxes, "Bengaluru 560034 Phone 99999", 120, 320, 26, 2, false);
+    page.drawLineWithBoxes(pinBoxes, "Extra Footer Line", 120, 360, 26, 2, false);
+
+    BosOcrDocumentParser.ParsedOcrDocument pinRes =
+        BosOcrDocumentParser.parseWithBoxes(
+            "",
+            pinBoxes,
+            segments,
+            BosOcrDocumentParser.DOC_TYPE_INV,
+            page.width,
+            page.height,
+            page.sampler());
+    assertEquals("Nova Industrial Co", pinRes.customerCompany);
+    assertEquals("Sector 5, Koramangala, Bengaluru 560034", pinRes.shippingAddress);
+
+    SyntheticPage gstPage = new SyntheticPage(1000, 1400);
+    List<BosOcrDocumentParser.WordBox> gstBoxes = new ArrayList<>();
+    gstPage.drawLineWithBoxes(gstBoxes, "Shipping Details", 120, 200, 26, 2, false);
+    gstPage.drawLineWithBoxes(gstBoxes, "Nova Industrial Co", 120, 240, 26, 5, false);
+    gstPage.drawLineWithBoxes(gstBoxes, "Chakan MIDC Phase II", 120, 280, 26, 2, false);
+    gstPage.drawLineWithBoxes(gstBoxes, "GSTIN 27ABCDE1234F1Z5", 120, 320, 26, 2, false);
+
+    BosOcrDocumentParser.ParsedOcrDocument gstRes =
+        BosOcrDocumentParser.parseWithBoxes(
+            "",
+            gstBoxes,
+            segments,
+            BosOcrDocumentParser.DOC_TYPE_DC,
+            gstPage.width,
+            gstPage.height,
+            gstPage.sampler());
+    assertEquals("Nova Industrial Co", gstRes.customerCompany);
+    assertEquals("Chakan MIDC Phase II", gstRes.shippingAddress);
   }
 
   /**

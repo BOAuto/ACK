@@ -158,9 +158,15 @@ public class LocalJsonBosStoreRepositoryTest {
 
     List<DeliveryTask> updated = repo.getTasksForDriver("9222222222");
     assertEquals(DeliveryTask.STATUS_DELIVERED_WITHOUT_ACK, updated.get(0).status);
+    assertNull(updated.get(0).handoverStage);
     assertEquals(DeliveryTask.STATUS_DELIVERED_WITH_ACK, updated.get(1).status);
-    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, updated.get(1).handoverStage);
+    assertNull(updated.get(1).handoverStage);
     assertTrue("content://pdf/1".equals(updated.get(1).attachedDocumentUri));
+
+    repo.submitDriverHandover(Arrays.asList(saved1.id, saved2.id));
+    List<DeliveryTask> submitted = repo.getTasksForDriver("9222222222");
+    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, submitted.get(0).handoverStage);
+    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, submitted.get(1).handoverStage);
   }
 
   @Test

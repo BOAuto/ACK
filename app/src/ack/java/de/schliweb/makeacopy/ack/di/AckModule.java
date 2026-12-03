@@ -27,7 +27,6 @@ import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
-import de.schliweb.makeacopy.ack.utils.BosOcrDebugReportBuilder;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosShippingStrokeAnalyzer;
 import de.schliweb.makeacopy.ui.crop.CropViewModel;
@@ -154,9 +153,6 @@ public class AckModule {
 
       if (isDocket && fragment.isAdded()) {
         parsed.docketCopyUri = saveDocketBitmap(context, fragment);
-      } else if (!isDocket) {
-        parsed.debugReport =
-            BosOcrDebugReportBuilder.build(ocrText, words, pageW, pageH, roiSampler);
       }
 
       sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));

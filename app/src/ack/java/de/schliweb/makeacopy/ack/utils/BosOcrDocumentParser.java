@@ -37,6 +37,12 @@ public final class BosOcrDocumentParser {
       Pattern.compile(
           "(?<![A-Za-z0-9])([A-Za-z0-9]{4})\\s*/\\s*(\\d{5})\\s*/\\s*(\\d{2}\\s*-\\s*\\d{2})(?![A-Za-z0-9])");
 
+  private static final Pattern PINCODE_PATTERN =
+      Pattern.compile("(?<![A-Za-z0-9])([1-9]\\d{2}\\s?\\d{3})(?![A-Za-z0-9])");
+
+  private static final Pattern GSTIN_STOP_PATTERN =
+      Pattern.compile("(?i)(?:^|\\b|\\s)(gstin|gst1n|gst\\s*no)(?:\\b|:|\\s|$)");
+
   private static final List<String> STOP_KEYWORDS =
       List.of(
           "description",
@@ -109,7 +115,6 @@ public final class BosOcrDocumentParser {
     @Nullable public String shippingAddress;
     @Nullable public String docketCopyUri;
     @Nullable public String rawText;
-    @Nullable public String debugReport;
 
     public boolean hasExtractedDetails() {
       return (documentNumber != null && !documentNumber.isEmpty())
@@ -469,6 +474,47 @@ public final class BosOcrDocumentParser {
     return sb.toString().trim();
   }
 
+  static final class AddressLineDecision {
+    final String text;
+    final boolean stopAfterLine;
+    final boolean stopBeforeLine;
+
+    AddressLineDecision(String text, boolean stopAfterLine, boolean stopBeforeLine) {
+      this.text = text;
+      this.stopAfterLine = stopAfterLine;
+      this.stopBeforeLine = stopBeforeLine;
+    }
+  }
+
+  static boolean containsSixDigitPincode(@Nullable String text) {
+    return text != null && PINCODE_PATTERN.matcher(text).find();
+  }
+
+  static AddressLineDecision evaluateAddressLine(String cleaned, boolean allowPincodeStop) {
+    if (cleaned == null || cleaned.isEmpty()) {
+      return new AddressLineDecision("", false, false);
+    }
+    if (allowPincodeStop) {
+      Matcher pin = PINCODE_PATTERN.matcher(cleaned);
+      if (pin.find()) {
+        String upToPin = cleaned.substring(0, pin.end()).replaceAll("[,;:\\-\\s]+$", "").trim();
+        return new AddressLineDecision(upToPin, true, false);
+      }
+    }
+    Matcher gstin = GSTIN_STOP_PATTERN.matcher(cleaned);
+    if (gstin.find()) {
+      String before = cleaned.substring(0, gstin.start()).replaceAll("[,;:\\-\\s]+$", "").trim();
+      if (before.isEmpty()) {
+        return new AddressLineDecision("", false, true);
+      }
+      return new AddressLineDecision(before, true, false);
+    }
+    if (isStopLine(cleaned)) {
+      return new AddressLineDecision("", false, true);
+    }
+    return new AddressLineDecision(cleaned, false, false);
+  }
+
   private static void extractShippingFromLines(String text, ParsedOcrDocument out) {
     if (text == null || text.trim().isEmpty()) return;
     String[] rawLines = text.split("\\r?\\n");
@@ -488,11 +534,14 @@ public final class BosOcrDocumentParser {
         if (!captured.isEmpty()) break;
         continue;
       }
-      if (isStopLine(trimmed)) break;
-      if (!captured.isEmpty() || !isIgnorablePrefixToken(trimmed)) {
-        captured.add(trimmed);
+      if (captured.isEmpty() && isIgnorablePrefixToken(trimmed)) continue;
+
+      AddressLineDecision decision = evaluateAddressLine(trimmed, !captured.isEmpty());
+      if (decision.stopBeforeLine) break;
+      if (!decision.text.isEmpty()) {
+        captured.add(decision.text);
       }
-      if (captured.size() >= 7) break;
+      if (decision.stopAfterLine || captured.size() >= 8) break;
     }
     assignCapturedShippingLines(captured, out);
   }

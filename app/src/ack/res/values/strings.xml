@@ -108,8 +108,18 @@
 
     <!-- Driver -->
     <string name="bos_driver_title">Driver Deliveries</string>
-    <string name="bos_driver_hint">Drag handle to reorder • Tap Inv/DC or card for delivery actions</string>
+    <string name="bos_driver_tab_tasks">Tasks</string>
+    <string name="bos_driver_tab_completed">Completed</string>
+    <string name="bos_driver_tab_submitted">Submitted</string>
+    <string name="bos_driver_hint">Expand card for address &amp; clickable Inv/DC actions</string>
     <string name="bos_driver_empty">No deliveries assigned to you yet</string>
+    <string name="bos_driver_empty_completed">No completed tasks awaiting handover</string>
+    <string name="bos_driver_empty_submitted">No tasks submitted for handover yet</string>
+    <string name="bos_driver_initiate_handover">Initiate Handover (%1$d)</string>
+    <string name="bos_driver_action_handover_one">Initiate Handover</string>
+    <string name="bos_driver_handover_confirm_title">Initiate Handover</string>
+    <string name="bos_driver_handover_confirm_msg">Submit %1$d completed task(s) for handover?</string>
+    <string name="bos_driver_handover_done">%1$d task(s) submitted for handover</string>
     <string name="bos_action_upload_document">Upload Document</string>
     <string name="bos_action_delivered_without_ack">Delivered w/o Ack</string>
     <string name="bos_delivered_wo_ack_title">Select Reason (Delivered w/o Ack)</string>

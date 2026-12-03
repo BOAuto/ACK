@@ -9,23 +9,24 @@
  */
 package de.schliweb.makeacopy.ack.ui.common;
 
-import android.annotation.SuppressLint;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
+import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.databinding.ItemDeliveryTaskBinding;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Shared RecyclerView adapter for {@link DeliveryTask} cards used by both Warehouse (read-only) and
- * Driver (drag-reorderable + interactive actions).
+ * Shared RecyclerView adapter for {@link DeliveryTask} cards used by Warehouse/Courier/Invoice
+ * (always expanded with segment/party details) and Driver (collapsible cards without segment/driver
+ * clutter, featuring direct Call icon and clickable Inv/DC actions).
  */
 public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapter.TaskHolder> {
 
@@ -37,47 +38,29 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     }
 
     default void onCallReceiverClick(@NonNull DeliveryTask task) {}
-
-    default void onStartDrag(@NonNull RecyclerView.ViewHolder viewHolder) {}
-
-    default void onMoveUp(int position) {}
-
-    default void onMoveDown(int position) {}
   }
 
   private final List<DeliveryTask> tasks = new ArrayList<>();
-  private final boolean reorderEnabled;
+  private final Set<String> expandedIds = new HashSet<>();
+  private final boolean driverCollapsibleMode;
+  private boolean readOnlyActions;
   @Nullable private final DriverInteractionListener listener;
 
-  public DeliveryTaskAdapter(boolean reorderEnabled, @Nullable DriverInteractionListener listener) {
-    this.reorderEnabled = reorderEnabled;
+  public DeliveryTaskAdapter(
+      boolean driverCollapsibleMode, @Nullable DriverInteractionListener listener) {
+    this.driverCollapsibleMode = driverCollapsibleMode;
     this.listener = listener;
+  }
+
+  public void setReadOnlyActions(boolean readOnlyActions) {
+    this.readOnlyActions = readOnlyActions;
+    notifyDataSetChanged();
   }
 
   public void submitList(@NonNull List<DeliveryTask> newTasks) {
     tasks.clear();
     tasks.addAll(newTasks);
     notifyDataSetChanged();
-  }
-
-  public void moveItem(int fromPosition, int toPosition) {
-    if (fromPosition < 0
-        || toPosition < 0
-        || fromPosition >= tasks.size()
-        || toPosition >= tasks.size()) {
-      return;
-    }
-    Collections.swap(tasks, fromPosition, toPosition);
-    notifyItemMoved(fromPosition, toPosition);
-  }
-
-  @NonNull
-  public List<String> getOrderedIds() {
-    List<String> ids = new ArrayList<>(tasks.size());
-    for (DeliveryTask t : tasks) {
-      ids.add(t.id);
-    }
-    return ids;
   }
 
   @NonNull
@@ -88,7 +71,6 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     return new TaskHolder(binding);
   }
 
-  @SuppressLint("ClickableViewAccessibility")
   @Override
   public void onBindViewHolder(@NonNull TaskHolder holder, int position) {
     DeliveryTask t = tasks.get(position);
@@ -98,6 +80,43 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
             ? t.customerCompany.trim()
             : formatDocLineFallback(t);
     holder.binding.textTaskCompany.setText(companyTitle);
+
+    boolean hasReceiverPhone = t.receiverPhone != null && !t.receiverPhone.trim().isEmpty();
+    if (hasReceiverPhone && listener != null) {
+      holder.binding.buttonCallIcon.setVisibility(View.VISIBLE);
+      holder.binding.buttonCallIcon.setOnClickListener(v -> listener.onCallReceiverClick(t));
+    } else {
+      holder.binding.buttonCallIcon.setVisibility(View.GONE);
+      holder.binding.buttonCallIcon.setOnClickListener(null);
+    }
+
+    boolean isExpanded = !driverCollapsibleMode || expandedIds.contains(t.id);
+    if (driverCollapsibleMode) {
+      holder.binding.buttonExpandToggle.setVisibility(View.VISIBLE);
+      holder.binding.buttonExpandToggle.setImageResource(
+          isExpanded ? R.drawable.ic_arrow_drop_up : R.drawable.ic_arrow_drop_down);
+
+      View.OnClickListener toggleClick =
+          v -> {
+            if (expandedIds.contains(t.id)) {
+              expandedIds.remove(t.id);
+            } else {
+              expandedIds.add(t.id);
+            }
+            int adapterPos = holder.getBindingAdapterPosition();
+            if (adapterPos != RecyclerView.NO_POSITION) {
+              notifyItemChanged(adapterPos);
+            }
+          };
+      holder.binding.buttonExpandToggle.setOnClickListener(toggleClick);
+      holder.binding.headerRow.setOnClickListener(toggleClick);
+    } else {
+      holder.binding.buttonExpandToggle.setVisibility(View.GONE);
+      holder.binding.buttonExpandToggle.setOnClickListener(null);
+      holder.binding.headerRow.setOnClickListener(null);
+    }
+
+    holder.binding.containerCardDetails.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
 
     if (t.shippingAddress != null && !t.shippingAddress.trim().isEmpty()) {
       holder.binding.textTaskAddress.setVisibility(View.VISIBLE);
@@ -110,25 +129,12 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     boolean hasInv = t.invoiceNumber != null && !t.invoiceNumber.trim().isEmpty();
     holder.binding.docChipsContainer.setVisibility((hasDc || hasInv) ? View.VISIBLE : View.GONE);
 
-    if (hasDc) {
-      String dcLabel = "DC: " + t.challanNumber.trim();
-      holder.binding.chipChallan.setVisibility(View.VISIBLE);
-      holder.binding.chipChallan.setText(dcLabel);
-      if (listener != null) {
-        holder.binding.chipChallan.setOnClickListener(v -> listener.onDocumentClick(t, dcLabel));
-      } else {
-        holder.binding.chipChallan.setOnClickListener(null);
-      }
-    } else {
-      holder.binding.chipChallan.setVisibility(View.GONE);
-      holder.binding.chipChallan.setOnClickListener(null);
-    }
-
     if (hasInv) {
       String invLabel = "INV: " + t.invoiceNumber.trim();
       holder.binding.chipInvoice.setVisibility(View.VISIBLE);
       holder.binding.chipInvoice.setText(invLabel);
-      if (listener != null) {
+      if (listener != null && !readOnlyActions) {
+        holder.binding.chipInvoice.setEnabled(true);
         holder.binding.chipInvoice.setOnClickListener(v -> listener.onDocumentClick(t, invLabel));
       } else {
         holder.binding.chipInvoice.setOnClickListener(null);
@@ -138,49 +144,38 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
       holder.binding.chipInvoice.setOnClickListener(null);
     }
 
-    holder.binding.textTaskDetails.setText(formatDetailsLine(t));
+    if (hasDc) {
+      String dcLabel = "DC: " + t.challanNumber.trim();
+      holder.binding.chipChallan.setVisibility(View.VISIBLE);
+      holder.binding.chipChallan.setText(dcLabel);
+      if (listener != null && !readOnlyActions) {
+        holder.binding.chipChallan.setEnabled(true);
+        holder.binding.chipChallan.setOnClickListener(v -> listener.onDocumentClick(t, dcLabel));
+      } else {
+        holder.binding.chipChallan.setOnClickListener(null);
+      }
+    } else {
+      holder.binding.chipChallan.setVisibility(View.GONE);
+      holder.binding.chipChallan.setOnClickListener(null);
+    }
+
+    String details = driverCollapsibleMode ? formatDriverNoteLine(t) : formatDetailsLine(t);
+    if (!details.isEmpty()) {
+      holder.binding.textTaskDetails.setVisibility(View.VISIBLE);
+      holder.binding.textTaskDetails.setText(details);
+    } else {
+      holder.binding.textTaskDetails.setVisibility(View.GONE);
+    }
+
     holder.binding.textTaskStatus.setText(formatStatus(t));
 
-    boolean hasReceiverPhone = t.receiverPhone != null && !t.receiverPhone.trim().isEmpty();
-    if (hasReceiverPhone && reorderEnabled && listener != null) {
-      String recLabel =
-          (t.receiverName != null && !t.receiverName.trim().isEmpty())
-              ? "Call " + t.receiverName.trim() + " (" + t.receiverPhone.trim() + ")"
-              : "Call " + t.receiverPhone.trim();
-      holder.binding.buttonCallReceiver.setVisibility(View.VISIBLE);
-      holder.binding.buttonCallReceiver.setText(recLabel);
-      holder.binding.buttonCallReceiver.setOnClickListener(v -> listener.onCallReceiverClick(t));
-    } else {
-      holder.binding.buttonCallReceiver.setVisibility(View.GONE);
-      holder.binding.buttonCallReceiver.setOnClickListener(null);
-    }
-
-    boolean allowDrag = reorderEnabled && listener != null;
-    holder.binding.dragHandle.setVisibility(allowDrag ? View.VISIBLE : View.GONE);
-    holder.binding.reorderButtons.setVisibility(allowDrag ? View.VISIBLE : View.GONE);
-
-    if (listener != null) {
+    if (!driverCollapsibleMode && listener != null && !readOnlyActions) {
       holder.binding.getRoot().setOnClickListener(v -> listener.onTaskClick(t));
+    } else if (driverCollapsibleMode && listener != null && !readOnlyActions) {
+      holder.binding.containerCardDetails.setOnClickListener(v -> listener.onTaskClick(t));
     } else {
       holder.binding.getRoot().setOnClickListener(null);
-    }
-
-    if (allowDrag) {
-      holder.binding.dragHandle.setOnTouchListener(
-          (v, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-              listener.onStartDrag(holder);
-            }
-            return false;
-          });
-      holder.binding.buttonMoveUp.setEnabled(position > 0);
-      holder.binding.buttonMoveDown.setEnabled(position < tasks.size() - 1);
-      holder.binding.buttonMoveUp.setOnClickListener(
-          v -> listener.onMoveUp(holder.getBindingAdapterPosition()));
-      holder.binding.buttonMoveDown.setOnClickListener(
-          v -> listener.onMoveDown(holder.getBindingAdapterPosition()));
-    } else {
-      holder.binding.dragHandle.setOnTouchListener(null);
+      holder.binding.containerCardDetails.setOnClickListener(null);
     }
   }
 
@@ -194,6 +189,16 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
       return t.courierParty.trim();
     }
     return "Task " + t.id;
+  }
+
+  private static String formatDriverNoteLine(DeliveryTask t) {
+    StringBuilder sb = new StringBuilder();
+    if (t.attachedDocumentTitle != null && !t.attachedDocumentTitle.isEmpty()) {
+      sb.append("Ack Doc: ").append(t.attachedDocumentTitle);
+    } else if (t.note != null && !t.note.isEmpty()) {
+      sb.append("Reason: ").append(t.note);
+    }
+    return sb.toString();
   }
 
   private static String formatDetailsLine(DeliveryTask t) {
@@ -248,13 +253,13 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     } else {
       base = "Assigned";
     }
-    if (DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage)) {
-      return base + " • Pending Verify";
+    if (t.handoverStage != null && !t.handoverStage.isEmpty()) {
+      return base + " • Handover Submitted";
     }
     return base;
   }
 
-  public static final class TaskHolder extends RecyclerView.ViewHolder {
+  static final class TaskHolder extends RecyclerView.ViewHolder {
     final ItemDeliveryTaskBinding binding;
 
     TaskHolder(ItemDeliveryTaskBinding binding) {

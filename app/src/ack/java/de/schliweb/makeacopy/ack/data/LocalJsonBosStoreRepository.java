@@ -508,7 +508,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.status = DeliveryTask.STATUS_DELIVERED_WITH_ACK;
-          t.handoverStage = DeliveryTask.HANDOVER_PENDING_VERIFY;
+          t.handoverStage = null;
           t.attachedDocumentUri = documentUri;
           t.attachedDocumentTitle = documentTitle;
           t.attachedOcrText = ocrText;
@@ -528,6 +528,27 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   @Override
   public void markTaskUndelivered(@NonNull String taskId, @Nullable String note) {
     updateTaskStatus(taskId, DeliveryTask.STATUS_UNDELIVERED, note);
+  }
+
+  @Override
+  public void submitDriverHandover(@NonNull List<String> taskIds) {
+    if (taskIds.isEmpty()) return;
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      for (DeliveryTask t : store.tasks) {
+        if (DeliveryTask.FULFILLMENT_DRIVER.equals(t.fulfillmentType)
+            && taskIds.contains(t.id)
+            && !DeliveryTask.STATUS_ASSIGNED.equals(t.status)) {
+          t.handoverStage = DeliveryTask.HANDOVER_PENDING_VERIFY;
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
   }
 
   @Override

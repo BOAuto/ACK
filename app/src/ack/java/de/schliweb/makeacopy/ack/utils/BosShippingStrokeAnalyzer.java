@@ -952,17 +952,15 @@ public final class BosShippingStrokeAnalyzer {
 
       if (!candidates.isEmpty()) {
         float refHeight = Math.max(0.006f, bodyLineHeight > 0f ? bodyLineHeight : anchorHeight);
-        if ((line.top - prevBottom) > refHeight * 1.75f) {
+        float gapLimit = BosOcrDocumentParser.containsSixDigitPincode(slice.text) ? 2.4f : 1.75f;
+        if ((line.top - prevBottom) > refHeight * gapLimit) {
           stopReason =
               String.format(
                   Locale.ROOT,
-                  "Vertical gap (%.2fx line height > 1.75x) before \"%s\"",
+                  "Vertical gap (%.2fx line height > %.2fx) before \"%s\"",
                   (line.top - prevBottom) / refHeight,
+                  gapLimit,
                   slice.text);
-          break;
-        }
-        if (BosOcrDocumentParser.isStopLine(slice.text)) {
-          stopReason = "Stop keyword hit: \"" + slice.text + "\"";
           break;
         }
       }
@@ -970,13 +968,30 @@ public final class BosShippingStrokeAnalyzer {
       String cleaned = BosOcrDocumentParser.cleanLeadingPunctuation(slice.text);
       if (!cleaned.isEmpty()
           && (!candidates.isEmpty() || !BosOcrDocumentParser.isIgnorablePrefixToken(cleaned))) {
-        if (!candidates.isEmpty() || !BosOcrDocumentParser.isStopLine(cleaned)) {
-          candidates.add(slice);
+        BosOcrDocumentParser.AddressLineDecision decision =
+            BosOcrDocumentParser.evaluateAddressLine(cleaned, !candidates.isEmpty());
+        if (decision.stopBeforeLine) {
+          stopReason = "Stopped at keyword/GSTIN: \"" + cleaned + "\"";
+          break;
+        }
+        if (!decision.text.isEmpty()) {
+          CandidateLine accepted =
+              decision.text.equals(slice.text)
+                  ? slice
+                  : new CandidateLine(
+                      decision.text,
+                      slice.leftUnit,
+                      slice.topUnit,
+                      slice.rightUnit,
+                      slice.bottomUnit,
+                      slice.wordHeightsPx);
+          candidates.add(accepted);
           if (bodyLineHeight <= 0f) {
             bodyLineHeight = Math.max(0.006f, slice.bottomUnit - slice.topUnit);
           }
-        } else {
-          stopReason = "Stop keyword hit: \"" + cleaned + "\"";
+        }
+        if (decision.stopAfterLine) {
+          stopReason = "Stopped at pincode/GSTIN boundary: \"" + decision.text + "\"";
           break;
         }
       }

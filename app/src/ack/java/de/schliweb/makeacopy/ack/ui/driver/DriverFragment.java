@@ -22,10 +22,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
-import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.tabs.TabLayout;
 import dagger.hilt.android.AndroidEntryPoint;
 import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
@@ -37,25 +36,41 @@ import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
 import de.schliweb.makeacopy.databinding.FragmentDriverBinding;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import javax.inject.Inject;
 
 /**
- * Driver dashboard: lists delivery tasks assigned to the logged-in driver, supports drag-and-drop /
- * button reordering, and presents 3 delivery actions (Upload Document via MakeACopy, Delivered w/o
- * Ack, Undelivered).
+ * Driver dashboard with 3 tabs (Tasks, Completed, Submitted) and collapsible delivery cards
+ * supporting direct Call, clickable Inv/DC delivery actions, status modification, and handover
+ * initiation.
  */
 @AndroidEntryPoint
 public class DriverFragment extends Fragment
     implements DeliveryTaskAdapter.DriverInteractionListener {
+
+  static final int TAB_TASKS = 0;
+  static final int TAB_COMPLETED = 1;
+  static final int TAB_SUBMITTED = 2;
+
+  private static final String[] DELIVERED_WO_ACK_REASONS =
+      new String[] {
+        "Replacement",
+        "Person Not Available",
+        "Security / Gate Drop",
+        "Stamp / Sign Refused",
+        "Goods Left at Reception"
+      };
 
   @Inject BosStoreRepository storeRepository;
   @Inject AckSessionManager sessionManager;
 
   private FragmentDriverBinding binding;
   private DeliveryTaskAdapter adapter;
-  private ItemTouchHelper itemTouchHelper;
   private BosUser driverUser;
+  private int currentTab = TAB_TASKS;
+  private List<DeliveryTask> allDriverTasks = new ArrayList<>();
+  private List<DeliveryTask> visibleTabTasks = new ArrayList<>();
 
   @Nullable
   @Override
@@ -70,7 +85,7 @@ public class DriverFragment extends Fragment
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    BosUiUtils.applySystemBarInsets(view, binding.topAppBar, binding.recyclerDriverTasks, null);
+    BosUiUtils.applySystemBarInsets(view, binding.topAppBar, view, null);
 
     binding.buttonLogout.setOnClickListener(v -> BosNavigator.logout(this, sessionManager));
 
@@ -80,38 +95,36 @@ public class DriverFragment extends Fragment
       BosNavigator.logout(this, sessionManager);
       return;
     }
-    binding.topAppBar.setTitle(driverUser.name + " • " + driverUser.segment);
+    binding.topAppBar.setTitle(driverUser.name);
 
     adapter = new DeliveryTaskAdapter(true, this);
     binding.recyclerDriverTasks.setLayoutManager(new LinearLayoutManager(requireContext()));
     binding.recyclerDriverTasks.setAdapter(adapter);
 
-    itemTouchHelper =
-        new ItemTouchHelper(
-            new ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
-              @Override
-              public boolean onMove(
-                  @NonNull RecyclerView recyclerView,
-                  @NonNull RecyclerView.ViewHolder viewHolder,
-                  @NonNull RecyclerView.ViewHolder target) {
-                adapter.moveItem(
-                    viewHolder.getBindingAdapterPosition(), target.getBindingAdapterPosition());
-                return true;
-              }
+    binding.tabLayout.addOnTabSelectedListener(
+        new TabLayout.OnTabSelectedListener() {
+          @Override
+          public void onTabSelected(TabLayout.Tab tab) {
+            currentTab = tab.getPosition();
+            renderTabTasks();
+          }
 
-              @Override
-              public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {}
+          @Override
+          public void onTabUnselected(TabLayout.Tab tab) {}
 
-              @Override
-              public void clearView(
-                  @NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-                super.clearView(recyclerView, viewHolder);
-                if (driverUser != null) {
-                  storeRepository.reorderDriverTasks(driverUser.phone, adapter.getOrderedIds());
-                }
-              }
-            });
-    itemTouchHelper.attachToRecyclerView(binding.recyclerDriverTasks);
+          @Override
+          public void onTabReselected(TabLayout.Tab tab) {}
+        });
+
+    binding.buttonInitiateHandover.setOnClickListener(
+        v -> {
+          if (currentTab != TAB_COMPLETED || visibleTabTasks.isEmpty()) return;
+          List<String> ids = new ArrayList<>(visibleTabTasks.size());
+          for (DeliveryTask t : visibleTabTasks) {
+            ids.add(t.id);
+          }
+          confirmAndInitiateHandover(ids);
+        });
 
     storeRepository
         .observeStore()
@@ -119,23 +132,59 @@ public class DriverFragment extends Fragment
             getViewLifecycleOwner(),
             store -> {
               if (store == null || binding == null || driverUser == null) return;
-              List<DeliveryTask> tasks = storeRepository.getTasksForDriver(driverUser.phone);
-              adapter.submitList(tasks);
-              binding.textEmptyDriver.setVisibility(tasks.isEmpty() ? View.VISIBLE : View.GONE);
+              allDriverTasks = storeRepository.getTasksForDriver(driverUser.phone);
+              renderTabTasks();
             });
   }
 
-  private static final String[] DELIVERED_WO_ACK_REASONS =
-      new String[] {
-        "Replacement",
-        "Person Not Available",
-        "Security / Gate Drop",
-        "Stamp / Sign Refused",
-        "Goods Left at Reception"
-      };
+  private void renderTabTasks() {
+    if (binding == null) return;
+    visibleTabTasks = filterTasksForTab(allDriverTasks, currentTab);
+    adapter.setReadOnlyActions(currentTab == TAB_SUBMITTED);
+    adapter.submitList(visibleTabTasks);
+
+    if (visibleTabTasks.isEmpty()) {
+      binding.textEmptyDriver.setVisibility(View.VISIBLE);
+      if (currentTab == TAB_COMPLETED) {
+        binding.textEmptyDriver.setText(R.string.bos_driver_empty_completed);
+      } else if (currentTab == TAB_SUBMITTED) {
+        binding.textEmptyDriver.setText(R.string.bos_driver_empty_submitted);
+      } else {
+        binding.textEmptyDriver.setText(R.string.bos_driver_empty);
+      }
+    } else {
+      binding.textEmptyDriver.setVisibility(View.GONE);
+    }
+
+    if (currentTab == TAB_COMPLETED && !visibleTabTasks.isEmpty()) {
+      binding.buttonInitiateHandover.setVisibility(View.VISIBLE);
+      binding.buttonInitiateHandover.setText(
+          getString(R.string.bos_driver_initiate_handover, visibleTabTasks.size()));
+    } else {
+      binding.buttonInitiateHandover.setVisibility(View.GONE);
+    }
+  }
+
+  @NonNull
+  static List<DeliveryTask> filterTasksForTab(@NonNull List<DeliveryTask> tasks, int tabIndex) {
+    List<DeliveryTask> filtered = new ArrayList<>();
+    for (DeliveryTask t : tasks) {
+      boolean isSubmitted = t.handoverStage != null && !t.handoverStage.trim().isEmpty();
+      boolean isPending = t.status == null || DeliveryTask.STATUS_ASSIGNED.equals(t.status);
+      if (tabIndex == TAB_SUBMITTED) {
+        if (isSubmitted) filtered.add(t);
+      } else if (tabIndex == TAB_COMPLETED) {
+        if (!isPending && !isSubmitted) filtered.add(t);
+      } else {
+        if (isPending && !isSubmitted) filtered.add(t);
+      }
+    }
+    return filtered;
+  }
 
   @Override
   public void onTaskClick(@NonNull DeliveryTask task) {
+    if (currentTab == TAB_SUBMITTED) return;
     String title =
         (task.customerCompany != null && !task.customerCompany.isEmpty())
             ? task.customerCompany
@@ -147,6 +196,7 @@ public class DriverFragment extends Fragment
 
   @Override
   public void onDocumentClick(@NonNull DeliveryTask task, @NonNull String docRef) {
+    if (currentTab == TAB_SUBMITTED) return;
     String title =
         (task.customerCompany != null && !task.customerCompany.isEmpty())
             ? docRef + " • " + task.customerCompany
@@ -172,9 +222,22 @@ public class DriverFragment extends Fragment
 
   private void showTaskActionSheet(@NonNull DeliveryTask task, @NonNull String title) {
     List<String> options = new ArrayList<>();
+    List<Runnable> actions = new ArrayList<>();
+
     options.add(getString(R.string.bos_action_upload_document));
+    actions.add(() -> startMakeACopyUpload(task));
+
     options.add(getString(R.string.bos_action_delivered_without_ack));
+    actions.add(() -> promptDeliveredWithoutAckReason(task));
+
     options.add(getString(R.string.bos_action_undelivered));
+    actions.add(() -> promptUndeliveredNote(task));
+
+    if (currentTab == TAB_COMPLETED) {
+      options.add(getString(R.string.bos_driver_action_handover_one));
+      actions.add(() -> confirmAndInitiateHandover(Collections.singletonList(task.id)));
+    }
+
     boolean hasReceiverPhone = task.receiverPhone != null && !task.receiverPhone.trim().isEmpty();
     if (hasReceiverPhone) {
       String label =
@@ -187,6 +250,7 @@ public class DriverFragment extends Fragment
                   + ")"
               : getString(R.string.bos_call_receiver) + " (" + task.receiverPhone.trim() + ")";
       options.add(label);
+      actions.add(() -> dialReceiver(task));
     }
 
     new MaterialAlertDialogBuilder(requireContext())
@@ -195,17 +259,31 @@ public class DriverFragment extends Fragment
         .setItems(
             options.toArray(new String[0]),
             (dialog, which) -> {
-              if (which == 0) {
-                startMakeACopyUpload(task);
-              } else if (which == 1) {
-                promptDeliveredWithoutAckReason(task);
-              } else if (which == 2) {
-                promptUndeliveredNote(task);
-              } else if (which == 3 && hasReceiverPhone) {
-                dialReceiver(task);
+              if (which >= 0 && which < actions.size()) {
+                actions.get(which).run();
               }
             })
         .setNegativeButton(R.string.bos_cancel, null)
+        .show();
+  }
+
+  private void confirmAndInitiateHandover(@NonNull List<String> taskIds) {
+    if (taskIds.isEmpty()) return;
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_driver_handover_confirm_title)
+        .setMessage(getString(R.string.bos_driver_handover_confirm_msg, taskIds.size()))
+        .setCancelable(false)
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            R.string.bos_confirm,
+            (d, w) -> {
+              storeRepository.submitDriverHandover(taskIds);
+              Toast.makeText(
+                      requireContext(),
+                      getString(R.string.bos_driver_handover_done, taskIds.size()),
+                      Toast.LENGTH_SHORT)
+                  .show();
+            })
         .show();
   }
 
@@ -251,29 +329,6 @@ public class DriverFragment extends Fragment
               Toast.makeText(requireContext(), "Task status updated", Toast.LENGTH_SHORT).show();
             })
         .show();
-  }
-
-  @Override
-  public void onStartDrag(@NonNull RecyclerView.ViewHolder viewHolder) {
-    if (itemTouchHelper != null) {
-      itemTouchHelper.startDrag(viewHolder);
-    }
-  }
-
-  @Override
-  public void onMoveUp(int position) {
-    if (position > 0 && driverUser != null) {
-      adapter.moveItem(position, position - 1);
-      storeRepository.reorderDriverTasks(driverUser.phone, adapter.getOrderedIds());
-    }
-  }
-
-  @Override
-  public void onMoveDown(int position) {
-    if (position >= 0 && position < adapter.getItemCount() - 1 && driverUser != null) {
-      adapter.moveItem(position, position + 1);
-      storeRepository.reorderDriverTasks(driverUser.phone, adapter.getOrderedIds());
-    }
   }
 
   @Override
