@@ -17,6 +17,7 @@ public class BosStore {
 
   public int schemaVersion = 1;
   public boolean manualEntryEnabled;
+  public boolean showSegmentSelector;
   public List<BosUser> users = new ArrayList<>();
   public List<BosSegment> segments = new ArrayList<>();
   public List<BosRole> roles = new ArrayList<>();
@@ -28,6 +29,7 @@ public class BosStore {
     BosStore copy = new BosStore();
     copy.schemaVersion = schemaVersion;
     copy.manualEntryEnabled = manualEntryEnabled;
+    copy.showSegmentSelector = showSegmentSelector;
     if (users != null) {
       for (BosUser u : users) copy.users.add(u.copy());
     }

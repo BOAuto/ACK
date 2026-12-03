@@ -565,6 +565,14 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     }
   }
 
+  @Override
+  public void setShowSegmentSelector(boolean enabled) {
+    synchronized (lock) {
+      store.showSegmentSelector = enabled;
+      persistAndNotifyLocked();
+    }
+  }
+
   private void updateTaskStatus(
       @NonNull String taskId, @NonNull String status, @Nullable String note) {
     synchronized (lock) {

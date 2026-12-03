@@ -22,6 +22,7 @@ import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosNavigator;
+import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.databinding.FragmentSuperuserBinding;
 import javax.inject.Inject;
 
@@ -49,12 +50,20 @@ public class SuperUserFragment extends Fragment {
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
+    BosUiUtils.applySystemBarInsets(
+        view, binding.topAppBar, binding.superuserTabContainer, binding.fabAdd);
 
     binding.buttonLogout.setOnClickListener(v -> BosNavigator.logout(this, sessionManager));
     binding.switchManualEntry.setOnCheckedChangeListener(
         (buttonView, isChecked) -> {
           if (!updatingSwitchFromStore) {
             storeRepository.setManualEntryEnabled(isChecked);
+          }
+        });
+    binding.switchSegmentSelector.setOnCheckedChangeListener(
+        (buttonView, isChecked) -> {
+          if (!updatingSwitchFromStore) {
+            storeRepository.setShowSegmentSelector(isChecked);
           }
         });
     storeRepository
@@ -65,6 +74,7 @@ public class SuperUserFragment extends Fragment {
               if (store != null && binding != null) {
                 updatingSwitchFromStore = true;
                 binding.switchManualEntry.setChecked(store.manualEntryEnabled);
+                binding.switchSegmentSelector.setChecked(store.showSegmentSelector);
                 updatingSwitchFromStore = false;
               }
             });

@@ -35,6 +35,11 @@ public class BosValidationTest {
     assertFalse(BosValidation.isValidPasscode("12345"));
     assertFalse(BosValidation.isValidPasscode("ab12"));
     assertFalse(BosValidation.isValidPasscode(null));
+
+    assertFalse(BosValidation.isCustomPasscode("0000"));
+    assertFalse(BosValidation.isCustomPasscode(" 0000 "));
+    assertFalse(BosValidation.isCustomPasscode("123"));
+    assertTrue(BosValidation.isCustomPasscode("4321"));
   }
 
   @Test

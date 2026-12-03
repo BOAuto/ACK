@@ -31,12 +31,32 @@ public final class BosOcrDebugReportBuilder {
   @NonNull
   public static String build(
       @Nullable String ocrText, @Nullable List<RecognizedWord> words, int pageW, int pageH) {
-    return buildFromBoxes(ocrText, BosOcrDocumentParser.toWordBoxes(words), pageW, pageH);
+    return build(ocrText, words, pageW, pageH, null);
+  }
+
+  @NonNull
+  public static String build(
+      @Nullable String ocrText,
+      @Nullable List<RecognizedWord> words,
+      int pageW,
+      int pageH,
+      @Nullable BosShippingStrokeAnalyzer.LineRoiSampler sampler) {
+    return buildFromBoxes(ocrText, BosOcrDocumentParser.toWordBoxes(words), pageW, pageH, sampler);
   }
 
   @NonNull
   static String buildFromBoxes(
       @Nullable String ocrText, @Nullable List<WordBox> boxes, int pageW, int pageH) {
+    return buildFromBoxes(ocrText, boxes, pageW, pageH, null);
+  }
+
+  @NonNull
+  static String buildFromBoxes(
+      @Nullable String ocrText,
+      @Nullable List<WordBox> boxes,
+      int pageW,
+      int pageH,
+      @Nullable BosShippingStrokeAnalyzer.LineRoiSampler sampler) {
     StringBuilder sb = new StringBuilder();
     if (boxes == null || boxes.isEmpty() || !BosOcrDocumentParser.hasNonZeroGeometry(boxes)) {
       sb.append("Page: ").append(pageW).append(" x ").append(pageH).append(" px\n");
@@ -292,7 +312,61 @@ public final class BosOcrDebugReportBuilder {
         .append(distinctHeights.size() > 1 ? "Multiple heights -> " : "Single height -> ")
         .append(distinctHeights)
         .append(" px");
+
+    if (sampler != null) {
+      appendBitmapStrokeReport(sb, boxes, pageW, pageH, sampler);
+    }
     return sb.toString().trim();
+  }
+
+  private static void appendBitmapStrokeReport(
+      StringBuilder sb,
+      List<WordBox> rawBoxes,
+      int pageW,
+      int pageH,
+      BosShippingStrokeAnalyzer.LineRoiSampler sampler) {
+    List<WordBox> unitBoxes = BosOcrDocumentParser.normalizeToUnitSpace(rawBoxes, pageW, pageH);
+    BosShippingStrokeAnalyzer.ShippingBlock block =
+        BosShippingStrokeAnalyzer.locateShippingBlock(unitBoxes);
+    BosShippingStrokeAnalyzer.ShippingAnalysisResult analysis =
+        BosShippingStrokeAnalyzer.analyzeAndClassify(block, sampler);
+
+    sb.append("\n\n=== BITMAP STROKE & INK ANALYSIS ===\n");
+    sb.append("Otsu Threshold: ")
+        .append(analysis.otsuThreshold >= 0 ? analysis.otsuThreshold + " / 255" : "N/A")
+        .append("\n");
+    sb.append("Decision: ").append(analysis.decisionSummary).append("\n");
+    for (int i = 0; i < analysis.analyzedLines.size(); i++) {
+      BosShippingStrokeAnalyzer.AnalyzedLine al = analysis.analyzedLines.get(i);
+      BosShippingStrokeAnalyzer.LinePixelMetrics m = al.metrics;
+      sb.append(
+              String.format(
+                  Locale.ROOT,
+                  "[%d %s%s] \"%s\"\n",
+                  i + 1,
+                  al.markedBold ? "BOLD" : "NORMAL",
+                  " -> " + al.role,
+                  al.line.text))
+          .append(
+              m.valid
+                  ? String.format(
+                      Locale.ROOT,
+                      "  stroke=%.2fpx (iso=%.2f, iqr=%.2f) | inkDensity=%.1f%% | tightH=%dpx |"
+                          + " boldRatio=%.2fx | borderRowsCut=%d\n",
+                      m.strokeThicknessPx,
+                      m.isoStrokePx,
+                      m.iqrStrokePx,
+                      m.activeInkDensity * 100f,
+                      m.tightHeightPx,
+                      al.boldnessRatio,
+                      m.suppressedBorderRows)
+                  : "  (insufficient ink / invalid ROI)\n");
+    }
+    sb.append("Final Company: ")
+        .append(analysis.companyName != null ? analysis.companyName : "(none)")
+        .append("\n");
+    sb.append("Final Address: ")
+        .append(analysis.shippingAddress != null ? analysis.shippingAddress : "(none)");
   }
 
   private static String formatWordHeightsIfMultiple(Set<Integer> heights) {

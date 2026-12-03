@@ -13,21 +13,31 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import dagger.hilt.android.AndroidEntryPoint;
+import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
 import de.schliweb.makeacopy.databinding.FragmentWarehouseTasksTabBinding;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import javax.inject.Inject;
 
-/** Warehouse tab displaying assigned delivery tasks within the warehouse user's segment scope. */
+/**
+ * Warehouse tab displaying assigned driver delivery tasks within the warehouse user's segment
+ * scope, filterable by driver.
+ */
 @AndroidEntryPoint
 public class WarehouseTasksTabFragment extends Fragment {
 
@@ -36,6 +46,10 @@ public class WarehouseTasksTabFragment extends Fragment {
 
   private FragmentWarehouseTasksTabBinding binding;
   private DeliveryTaskAdapter adapter;
+  private final List<String> filterDriverPhones = new ArrayList<>();
+  private List<DeliveryTask> allScopedTasks = new ArrayList<>();
+  @Nullable private String selectedDriverPhone;
+  private boolean updatingSpinner;
 
   @Nullable
   @Override
@@ -58,16 +72,109 @@ public class WarehouseTasksTabFragment extends Fragment {
     binding.recyclerTasks.setLayoutManager(new LinearLayoutManager(requireContext()));
     binding.recyclerTasks.setAdapter(adapter);
 
+    binding.spinnerFilterDriver.setOnItemSelectedListener(
+        new AdapterView.OnItemSelectedListener() {
+          @Override
+          public void onItemSelected(AdapterView<?> parent, View v, int position, long id) {
+            if (updatingSpinner) return;
+            if (position >= 0 && position < filterDriverPhones.size()) {
+              selectedDriverPhone = filterDriverPhones.get(position);
+              applyDriverFilter();
+            }
+          }
+
+          @Override
+          public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
     storeRepository
         .observeStore()
         .observe(
             getViewLifecycleOwner(),
             store -> {
               if (store == null || binding == null) return;
-              List<DeliveryTask> tasks = storeRepository.getTasksForSegmentScope(user.segment);
-              adapter.submitList(tasks);
-              binding.textEmptyTasks.setVisibility(tasks.isEmpty() ? View.VISIBLE : View.GONE);
+              allScopedTasks = storeRepository.getTasksForSegmentScope(user.segment);
+              refreshFilterOptions(user.segment);
+              applyDriverFilter();
             });
+  }
+
+  private void refreshFilterOptions(@NonNull String segmentScope) {
+    if (binding == null) return;
+    Map<String, String> driverMap = new LinkedHashMap<>();
+    for (BosUser d : storeRepository.getDriversForSegment(segmentScope)) {
+      if (d.phone != null && !d.phone.trim().isEmpty()) {
+        String label =
+            (d.name != null && !d.name.trim().isEmpty() ? d.name.trim() : d.phone)
+                + " ("
+                + d.phone
+                + ")";
+        driverMap.put(d.phone, label);
+      }
+    }
+    for (DeliveryTask t : allScopedTasks) {
+      if (t.driverPhone != null
+          && !t.driverPhone.trim().isEmpty()
+          && !driverMap.containsKey(t.driverPhone)) {
+        String label =
+            (t.driverName != null && !t.driverName.trim().isEmpty()
+                    ? t.driverName.trim()
+                    : t.driverPhone)
+                + " ("
+                + t.driverPhone
+                + ")";
+        driverMap.put(t.driverPhone, label);
+      }
+    }
+
+    filterDriverPhones.clear();
+    List<String> labels = new ArrayList<>();
+    filterDriverPhones.add(null);
+    labels.add(getString(R.string.bos_filter_all_drivers));
+
+    List<Map.Entry<String, String>> entries = new ArrayList<>(driverMap.entrySet());
+    entries.sort(
+        (a, b) ->
+            a.getValue().toLowerCase(Locale.ROOT).compareTo(b.getValue().toLowerCase(Locale.ROOT)));
+    for (Map.Entry<String, String> e : entries) {
+      filterDriverPhones.add(e.getKey());
+      labels.add(e.getValue());
+    }
+
+    updatingSpinner = true;
+    ArrayAdapter<String> spinnerAdapter =
+        new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, labels);
+    binding.spinnerFilterDriver.setAdapter(spinnerAdapter);
+    int selIdx = selectedDriverPhone != null ? filterDriverPhones.indexOf(selectedDriverPhone) : 0;
+    if (selIdx < 0) {
+      selIdx = 0;
+      selectedDriverPhone = null;
+    }
+    binding.spinnerFilterDriver.setSelection(selIdx);
+    updatingSpinner = false;
+  }
+
+  private void applyDriverFilter() {
+    if (binding == null) return;
+    List<DeliveryTask> filtered = filterTasksByDriver(allScopedTasks, selectedDriverPhone);
+    adapter.submitList(filtered);
+    binding.textEmptyTasks.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+    binding.textTaskCount.setText(String.valueOf(filtered.size()));
+  }
+
+  @NonNull
+  static List<DeliveryTask> filterTasksByDriver(
+      @NonNull List<DeliveryTask> tasks, @Nullable String driverPhone) {
+    if (driverPhone == null || driverPhone.trim().isEmpty()) {
+      return new ArrayList<>(tasks);
+    }
+    List<DeliveryTask> filtered = new ArrayList<>();
+    for (DeliveryTask t : tasks) {
+      if (driverPhone.equals(t.driverPhone)) {
+        filtered.add(t);
+      }
+    }
+    return filtered;
   }
 
   @Override

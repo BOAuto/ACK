@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "manualEntryEnabled": false,
+  "showSegmentSelector": false,
   "users": [
     {
       "phone": "8792879325",

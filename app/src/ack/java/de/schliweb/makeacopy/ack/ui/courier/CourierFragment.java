@@ -31,6 +31,7 @@ import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosNavigator;
+import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
 import de.schliweb.makeacopy.databinding.FragmentCourierBinding;
 import java.util.ArrayList;
@@ -65,6 +66,7 @@ public class CourierFragment extends Fragment {
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
+    BosUiUtils.applySystemBarInsets(view, binding.topAppBar, binding.recyclerCourierTasks, null);
 
     binding.buttonLogout.setOnClickListener(v -> BosNavigator.logout(this, sessionManager));
 

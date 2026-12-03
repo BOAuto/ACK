@@ -1,44 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/scroll_assign"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="16dp">
 
-        <!-- Step 1: Driver / Courier Entry Point -->
-        <TextView
-            style="@style/Widget.MakeACopy.OptionsLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/bos_fulfillment_label" />
-
-        <RadioGroup
-            android:id="@+id/radio_fulfillment"
+        <!-- Fulfillment Mode Toggle -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <com.google.android.material.radiobutton.MaterialRadioButton
-                android:id="@+id/radio_driver"
+            <TextView
+                style="@style/Widget.MakeACopy.OptionsLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="@string/bos_fulfillment_driver" />
+                android:layout_marginEnd="10dp"
+                android:text="@string/bos_fulfillment_label" />
 
-            <com.google.android.material.radiobutton.MaterialRadioButton
-                android:id="@+id/radio_courier"
-                android:layout_width="wrap_content"
+            <RadioGroup
+                android:id="@+id/radio_fulfillment"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="20dp"
-                android:text="@string/bos_fulfillment_courier" />
-        </RadioGroup>
+                android:layout_weight="1"
+                android:orientation="horizontal">
 
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/radio_driver"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:checked="true"
+                    android:minHeight="0dp"
+                    android:text="@string/bos_fulfillment_driver" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/radio_courier"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="12dp"
+                    android:minHeight="0dp"
+                    android:text="@string/bos_fulfillment_courier" />
+            </RadioGroup>
+        </LinearLayout>
+
+        <!-- Driver Step 1: Select Driver -->
         <LinearLayout
             android:id="@+id/container_driver"
             android:layout_width="match_parent"
@@ -55,92 +72,31 @@
             <Spinner
                 android:id="@+id/spinner_driver"
                 android:layout_width="match_parent"
-                android:layout_height="48dp" />
+                android:layout_height="42dp" />
 
             <TextView
                 android:id="@+id/text_no_drivers"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="2dp"
                 android:text="@string/bos_no_drivers_in_segment"
                 android:textColor="?attr/colorError"
                 android:visibility="gone" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/container_courier"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/bos_courier_party_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/edit_courier_party"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textCapWords"
-                    android:singleLine="true" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:hint="@string/bos_awb_number_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/edit_awb_number"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textCapCharacters"
-                    android:singleLine="true" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/button_scan_docket"
-                style="@style/Widget.MakeACopy.Button.Tonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/bos_scan_docket_copy"
-                app:icon="@drawable/ic_document" />
-
-            <TextView
-                android:id="@+id/text_docket_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:background="?attr/colorSecondaryContainer"
-                android:paddingStart="12dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="6dp"
-                android:text="@string/bos_docket_attached"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorOnSecondaryContainer"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <!-- Step 2: Scan Inv / Scan DC + Document & Shipping Details -->
+        <!-- Scan Inv / Scan DC & Shipping Details (Step 2 for Driver, Step 1 for Courier) -->
         <TextView
+            android:id="@+id/text_doc_section_label"
             style="@style/Widget.MakeACopy.OptionsLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="8dp"
             android:text="@string/bos_doc_section_label" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
@@ -150,6 +106,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
+                android:minHeight="44dp"
                 android:text="@string/bos_scan_inv"
                 app:icon="@drawable/ic_document" />
 
@@ -160,6 +117,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
+                android:minHeight="44dp"
                 android:text="@string/bos_scan_dc"
                 app:icon="@drawable/ic_document" />
         </LinearLayout>
@@ -168,77 +126,86 @@
             android:id="@+id/text_ocr_confirmed_banner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:background="?attr/colorPrimaryContainer"
-            android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="6dp"
+            android:paddingStart="10dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="5dp"
             android:text="@string/bos_ocr_confirmed_banner"
             android:textAppearance="?attr/textAppearanceLabelLarge"
             android:textColor="?attr/colorOnPrimaryContainer"
             android:visibility="gone" />
 
-        <!-- Segment Display / Override -->
-        <TextView
-            style="@style/Widget.MakeACopy.OptionsLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="@string/bos_active_segment_label" />
-
-        <TextView
-            android:id="@+id/text_fixed_segment"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="?attr/colorSecondaryContainer"
-            android:paddingStart="14dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="6dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="?attr/colorOnSecondaryContainer"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/toggle_mum_blr"
-            android:layout_width="wrap_content"
+        <!-- Segment Selector (Hidden by default; controlled by SuperUser toggle, hidden in Courier) -->
+        <LinearLayout
+            android:id="@+id/container_segment_selector"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:visibility="gone"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:orientation="vertical"
+            android:visibility="gone">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_seg_mum"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+            <TextView
+                style="@style/Widget.MakeACopy.OptionsLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="MUM" />
+                android:text="@string/bos_active_segment_label" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_seg_blr"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+            <TextView
+                android:id="@+id/text_fixed_segment"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="BLR" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+                android:layout_marginTop="4dp"
+                android:background="?attr/colorSecondaryContainer"
+                android:paddingStart="12dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="4dp"
+                android:textAppearance="?attr/textAppearanceTitleMedium"
+                android:textColor="?attr/colorOnSecondaryContainer"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
-        <Spinner
-            android:id="@+id/spinner_panindia_segment"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="4dp"
-            android:visibility="gone" />
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/toggle_mum_blr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:visibility="gone"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_seg_mum"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="MUM" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_seg_blr"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="BLR" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <Spinner
+                android:id="@+id/spinner_panindia_segment"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="4dp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_enter_manually"
             style="@style/Widget.MakeACopy.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
+            android:minHeight="40dp"
             android:text="@string/bos_enter_manually"
             android:visibility="gone" />
 
@@ -247,7 +214,7 @@
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:hint="@string/bos_doc_challan_hint"
             android:visibility="gone">
 
@@ -264,7 +231,7 @@
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:hint="@string/bos_doc_invoice_hint"
             android:visibility="gone">
 
@@ -281,7 +248,7 @@
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:hint="@string/bos_company_hint"
             android:visibility="gone">
 
@@ -298,7 +265,7 @@
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:hint="@string/bos_shipping_address_hint"
             android:visibility="gone">
 
@@ -307,63 +274,163 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textMultiLine"
-                android:maxLines="4"
+                android:maxLines="3"
                 android:minLines="2" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <TextView
-            style="@style/Widget.MakeACopy.OptionsLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/bos_receiver_section_label" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_pick_contact"
-            style="@style/Widget.MakeACopy.Button.Tonal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="@string/bos_pick_contact"
-            app:icon="@drawable/ic_call" />
-
+        <!-- Courier Step 2: Scan Docket Copy & Courier Details -->
         <LinearLayout
+            android:id="@+id/container_courier"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:visibility="gone">
 
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="0dp"
+            <TextView
+                style="@style/Widget.MakeACopy.OptionsLabel"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:hint="@string/bos_receiver_name_hint">
+                android:text="@string/bos_courier_step2_label" />
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/edit_receiver_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textPersonName|textCapWords"
-                    android:singleLine="true" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="0dp"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_scan_docket"
+                style="@style/Widget.MakeACopy.Button.Tonal"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:hint="@string/bos_receiver_phone_hint">
+                android:layout_marginTop="4dp"
+                android:minHeight="44dp"
+                android:text="@string/bos_scan_docket_copy"
+                app:icon="@drawable/ic_document" />
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/edit_receiver_phone"
-                    android:layout_width="match_parent"
+            <TextView
+                android:id="@+id/text_docket_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="?attr/colorSecondaryContainer"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:text="@string/bos_docket_attached"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:textColor="?attr/colorOnSecondaryContainer"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:inputType="phone"
-                    android:singleLine="true" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:hint="@string/bos_courier_party_hint">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_courier_party"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textCapWords"
+                        android:singleLine="true" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:hint="@string/bos_awb_number_hint">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_awb_number"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textCapCharacters"
+                        android:singleLine="true" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Receiver Contact (Driver Mode Only) -->
+        <LinearLayout
+            android:id="@+id/container_receiver_contact"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/Widget.MakeACopy.OptionsLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/bos_receiver_section_label" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_pick_contact"
+                    style="@style/Widget.MakeACopy.Button.Tonal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="38dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/bos_pick_contact"
+                    android:textSize="12sp"
+                    app:icon="@drawable/ic_call"
+                    app:iconSize="16dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:hint="@string/bos_receiver_name_hint">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_receiver_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textPersonName|textCapWords"
+                        android:singleLine="true" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:hint="@string/bos_receiver_phone_hint">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_receiver_phone"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="phone"
+                        android:singleLine="true" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
@@ -371,7 +438,8 @@
             style="@style/Widget.MakeACopy.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="8dp"
+            android:minHeight="44dp"
             android:text="@string/bos_add_to_batch" />
 
         <!-- Step 3: Staged Batch List & Assign -->
@@ -380,14 +448,14 @@
             style="@style/Widget.MakeACopy.OptionsLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:visibility="gone" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler_staged_tasks"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:nestedScrollingEnabled="false"
             android:visibility="gone" />
 
@@ -395,8 +463,8 @@
             android:id="@+id/button_assign"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:minHeight="52dp"
+            android:layout_marginTop="10dp"
+            android:minHeight="48dp"
             android:text="@string/bos_assign_button" />
 
     </LinearLayout>

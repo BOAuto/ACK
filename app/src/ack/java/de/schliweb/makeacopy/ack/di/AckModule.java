@@ -29,6 +29,7 @@ import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.utils.BosOcrDebugReportBuilder;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
+import de.schliweb.makeacopy.ack.utils.BosShippingStrokeAnalyzer;
 import de.schliweb.makeacopy.ui.crop.CropViewModel;
 import de.schliweb.makeacopy.ui.ocr.OCRViewModel;
 import de.schliweb.makeacopy.utils.export.ExportCompletionHook;
@@ -116,37 +117,46 @@ public class AckModule {
       }
       int pageW = 0;
       int pageH = 0;
+      BosShippingStrokeAnalyzer.LineRoiSampler roiSampler = null;
+      boolean isDocket = BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(scanType);
       if (fragment.isAdded()) {
         try {
           OCRViewModel ocrVm =
               new ViewModelProvider(fragment.requireActivity()).get(OCRViewModel.class);
           OCRViewModel.OcrUiState uiState = ocrVm.getState().getValue();
           OCRViewModel.OcrTransform tx = uiState != null ? uiState.transform() : null;
+          CropViewModel cropVm =
+              new ViewModelProvider(fragment.requireActivity()).get(CropViewModel.class);
+          Bitmap bmp = cropVm.getImageBitmap().getValue();
+          Integer ur = cropVm.getUserRotationDegrees().getValue();
+          Integer br = cropVm.getBestOcrRotationDegrees().getValue();
+          int totalRot = (((ur != null ? ur : 0) + (br != null ? br : 0)) % 360 + 360) % 360;
+
           if (tx != null && tx.dstW() > 0 && tx.dstH() > 0) {
             pageW = tx.dstW();
             pageH = tx.dstH();
-          } else {
-            CropViewModel cropVm =
-                new ViewModelProvider(fragment.requireActivity()).get(CropViewModel.class);
-            Bitmap bmp = cropVm.getImageBitmap().getValue();
-            if (bmp != null) {
-              pageW = bmp.getWidth();
-              pageH = bmp.getHeight();
-            }
+          } else if (bmp != null && !bmp.isRecycled()) {
+            pageW = (totalRot % 180 == 90) ? bmp.getHeight() : bmp.getWidth();
+            pageH = (totalRot % 180 == 90) ? bmp.getWidth() : bmp.getHeight();
+          }
+          if (!isDocket && bmp != null && !bmp.isRecycled()) {
+            roiSampler = BosShippingStrokeAnalyzer.createBitmapSampler(bmp, totalRot);
           }
         } catch (RuntimeException ignored) {
-          // Best-effort page dimension lookup
+          // Best-effort page dimension & ROI pixel sampling
         }
       }
 
       BosStore snapshot = storeRepository.getSnapshot();
       BosOcrDocumentParser.ParsedOcrDocument parsed =
-          BosOcrDocumentParser.parse(ocrText, words, snapshot.segments, scanType, pageW, pageH);
+          BosOcrDocumentParser.parse(
+              ocrText, words, snapshot.segments, scanType, pageW, pageH, roiSampler);
 
-      if (BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(scanType) && fragment.isAdded()) {
+      if (isDocket && fragment.isAdded()) {
         parsed.docketCopyUri = saveDocketBitmap(context, fragment);
-      } else if (!BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(scanType)) {
-        parsed.debugReport = BosOcrDebugReportBuilder.build(ocrText, words, pageW, pageH);
+      } else if (!isDocket) {
+        parsed.debugReport =
+            BosOcrDebugReportBuilder.build(ocrText, words, pageW, pageH, roiSampler);
       }
 
       sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));

@@ -3,18 +3,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="10dp">
 
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp">
+        android:layout_marginBottom="8dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="10dp">
 
             <TextView
                 android:id="@+id/text_driver_segment_header"
@@ -27,15 +27,15 @@
             <Spinner
                 android:id="@+id/spinner_driver_segment_panindia"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="6dp"
+                android:layout_height="42dp"
+                android:layout_marginTop="4dp"
                 android:visibility="gone" />
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:hint="@string/bos_name_hint">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -50,7 +50,7 @@
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:hint="@string/bos_phone_hint">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -66,7 +66,8 @@
                 android:id="@+id/button_create_driver"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
+                android:minHeight="44dp"
                 android:text="@string/bos_create_driver" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -75,7 +76,8 @@
         android:id="@+id/recycler_drivers"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:clipToPadding="false" />
 
     <TextView
         android:id="@+id/text_empty_drivers"

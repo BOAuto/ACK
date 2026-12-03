@@ -186,9 +186,13 @@ public class LocalJsonBosStoreRepositoryTest {
 
     BosStore snapshot = repo.getSnapshot();
     assertEquals(false, snapshot.manualEntryEnabled);
+    assertEquals(false, snapshot.showSegmentSelector);
     repo.setManualEntryEnabled(true);
+    repo.setShowSegmentSelector(true);
     assertEquals(true, repo.getSnapshot().manualEntryEnabled);
+    assertEquals(true, repo.getSnapshot().showSegmentSelector);
     repo.setManualEntryEnabled(false);
+    repo.setShowSegmentSelector(false);
 
     List<DeliveryTask> blrDriversOnly = repo.getTasksForSegmentScope("BLR");
     assertEquals(0, blrDriversOnly.size());
@@ -208,5 +212,27 @@ public class LocalJsonBosStoreRepositoryTest {
     assertEquals(DeliveryTask.STATUS_COURIER_ACK_RECEIVED, completed.status);
     assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, completed.handoverStage);
     assertEquals("content://pdf/courier1", completed.attachedDocumentUri);
+  }
+
+  @Test
+  public void changingDefaultPasscodePersistsAcrossSubsequentLogins() throws Exception {
+    File storeFile = new File(tempFolder.newFolder("ack_data_pw"), "bos_store.json");
+    LocalJsonBosStoreRepository repo = new LocalJsonBosStoreRepository(storeFile, null);
+    BosUser driver = new BosUser("9555555555", "Ravi", "BLR", "Driver", "0000");
+    repo.upsertUser(driver, null);
+
+    BosUser initial = repo.authenticate("9555555555", "0000");
+    assertNotNull(initial);
+
+    BosUser updated = initial.copy();
+    updated.passcode = "2580";
+    repo.upsertUser(updated, updated.phone);
+
+    // Reload repository from disk to verify persistence across sessions
+    LocalJsonBosStoreRepository reloaded = new LocalJsonBosStoreRepository(storeFile, null);
+    assertNull(reloaded.authenticate("9555555555", "0000"));
+    BosUser loggedIn = reloaded.authenticate("9555555555", "2580");
+    assertNotNull(loggedIn);
+    assertEquals("Ravi", loggedIn.name);
   }
 }

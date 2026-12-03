@@ -81,6 +81,7 @@ public class WarehouseAssignTabFragment extends Fragment {
   private String dcCompany;
   private boolean manualEntryAllowed;
   private boolean manualEntryExpanded;
+  private boolean showSegmentSelector;
 
   private final ActivityResultLauncher<Intent> pickContactLauncher =
       registerForActivityResult(
@@ -189,10 +190,12 @@ public class WarehouseAssignTabFragment extends Fragment {
             store -> {
               if (store != null) {
                 manualEntryAllowed = store.manualEntryEnabled;
+                showSegmentSelector = store.showSegmentSelector;
                 if (!manualEntryAllowed) {
                   manualEntryExpanded = false;
                 }
                 refreshDocumentFieldsVisibility();
+                refreshSegmentSelectorVisibility();
                 refreshPanIndiaSegments(store);
                 updatePrefixHints(store);
                 refreshDriverDropdown();
@@ -318,11 +321,15 @@ public class WarehouseAssignTabFragment extends Fragment {
         parsed.documentNumber != null && !parsed.documentNumber.isEmpty()
             ? parsed.documentNumber
             : "not detected";
+    String segTag =
+        parsed.derivedSegment != null && !parsed.derivedSegment.isEmpty()
+            ? " • " + parsed.derivedSegment
+            : "";
     String comp =
         parsed.customerCompany != null && !parsed.customerCompany.isEmpty()
             ? " • " + parsed.customerCompany
             : "";
-    binding.textOcrConfirmedBanner.setText("OCR (" + docLabel + "): " + docNum + comp);
+    binding.textOcrConfirmedBanner.setText("OCR (" + docLabel + "): " + docNum + segTag + comp);
     binding.textOcrConfirmedBanner.setVisibility(View.VISIBLE);
     refreshDocumentFieldsVisibility();
     saveDraft();
@@ -483,6 +490,10 @@ public class WarehouseAssignTabFragment extends Fragment {
     if (binding == null) return;
     binding.containerDriver.setVisibility(isDriver ? View.VISIBLE : View.GONE);
     binding.containerCourier.setVisibility(isDriver ? View.GONE : View.VISIBLE);
+    binding.containerReceiverContact.setVisibility(isDriver ? View.VISIBLE : View.GONE);
+    binding.textDocSectionLabel.setText(
+        isDriver ? R.string.bos_doc_section_label : R.string.bos_courier_doc_section_label);
+    refreshSegmentSelectorVisibility();
     if (isDriver) {
       binding.buttonAddToBatch.setVisibility(View.VISIBLE);
       renderStagedBatch();
@@ -492,6 +503,13 @@ public class WarehouseAssignTabFragment extends Fragment {
       binding.recyclerStagedTasks.setVisibility(View.GONE);
       binding.buttonAssign.setText(R.string.bos_assign_courier_button);
     }
+  }
+
+  private void refreshSegmentSelectorVisibility() {
+    if (binding == null) return;
+    boolean isDriver = binding.radioDriver.isChecked();
+    binding.containerSegmentSelector.setVisibility(
+        (isDriver && showSegmentSelector) ? View.VISIBLE : View.GONE);
   }
 
   private void updatePrefixHints(BosStore store) {
@@ -569,8 +587,9 @@ public class WarehouseAssignTabFragment extends Fragment {
 
     String company = textOf(binding.editCustomerCompany);
     String address = textOf(binding.editShippingAddress);
-    String recName = textOf(binding.editReceiverName);
-    String recPhone = textOf(binding.editReceiverPhone);
+    boolean isDriver = binding.radioDriver.isChecked();
+    String recName = isDriver ? textOf(binding.editReceiverName) : "";
+    String recPhone = isDriver ? textOf(binding.editReceiverPhone) : "";
     task.customerCompany = company.isEmpty() ? null : company;
     task.shippingAddress = address.isEmpty() ? null : address;
     task.receiverName = recName.isEmpty() ? null : recName;

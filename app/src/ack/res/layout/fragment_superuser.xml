@@ -31,9 +31,25 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?attr/colorSurfaceContainerLow"
+            android:minHeight="40dp"
             android:paddingStart="16dp"
+            android:paddingTop="2dp"
             android:paddingEnd="16dp"
+            android:paddingBottom="2dp"
             android:text="@string/bos_superuser_manual_entry_toggle"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_segment_selector"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSurfaceContainerLow"
+            android:minHeight="40dp"
+            android:paddingStart="16dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="4dp"
+            android:text="@string/bos_superuser_segment_toggle"
             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
         <com.google.android.material.tabs.TabLayout

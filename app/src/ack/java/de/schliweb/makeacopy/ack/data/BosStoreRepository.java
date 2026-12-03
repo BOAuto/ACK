@@ -88,4 +88,6 @@ public interface BosStoreRepository {
       @Nullable String ocrText);
 
   void setManualEntryEnabled(boolean enabled);
+
+  void setShowSegmentSelector(boolean enabled);
 }

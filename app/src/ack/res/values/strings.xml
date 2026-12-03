@@ -12,6 +12,14 @@
     <string name="bos_login_invalid_passcode">Enter a valid 4-digit passcode</string>
     <string name="bos_login_failed">Invalid phone number or passcode</string>
     <string name="bos_logout">Logout</string>
+    <string name="bos_change_passcode_title">Set Your New Passcode</string>
+    <string name="bos_change_passcode_message">Passcode 0000 is temporary. Set a new 4-digit passcode to continue and use for future logins.</string>
+    <string name="bos_new_passcode_hint">New 4-Digit Passcode</string>
+    <string name="bos_confirm_passcode_hint">Confirm 4-Digit Passcode</string>
+    <string name="bos_change_passcode_save">Save &amp; Continue</string>
+    <string name="bos_change_passcode_cannot_be_default">New passcode cannot be 0000</string>
+    <string name="bos_change_passcode_mismatch">Passcodes do not match</string>
+    <string name="bos_change_passcode_saved">Passcode updated</string>
 
     <!-- Common -->
     <string name="bos_save">Save</string>
@@ -41,6 +49,7 @@
     <string name="bos_edit_role">Edit Role</string>
     <string name="bos_role_name_hint">Role Name</string>
     <string name="bos_superuser_manual_entry_toggle">Allow Manual Document Entry (Warehouse)</string>
+    <string name="bos_superuser_segment_toggle">Show Segment Selector (Warehouse)</string>
 
     <!-- Warehouse -->
     <string name="bos_warehouse_title">Warehouse</string>
@@ -73,11 +82,13 @@
     <string name="bos_missing_docs_scan">Scan Invoice or DC first</string>
     <string name="bos_missing_docs_scan_or_manual">Scan Invoice/DC or tap Enter Manually</string>
     <string name="bos_staged_batch_header">Staged Tasks for Assignment (%1$d)</string>
-    <string name="bos_fulfillment_label">Step 1: Select Driver or Courier Partner</string>
+    <string name="bos_fulfillment_label">Fulfillment Mode</string>
     <string name="bos_doc_section_label">Step 2: Scan Document &amp; Shipping Details</string>
+    <string name="bos_courier_doc_section_label">Step 1: Scan Invoice / DC &amp; Shipping Details</string>
+    <string name="bos_courier_step2_label">Step 2: Scan Docket Copy &amp; Courier Details</string>
     <string name="bos_fulfillment_driver">Driver</string>
     <string name="bos_fulfillment_courier">Courier Partner</string>
-    <string name="bos_select_driver_hint">Select Driver</string>
+    <string name="bos_select_driver_hint">Step 1: Select Driver</string>
     <string name="bos_no_drivers_in_segment">No drivers in your segment yet. Create one in the Drivers tab.</string>
     <string name="bos_courier_party_hint">Courier Party Name</string>
     <string name="bos_awb_number_hint">AWB Number</string>
@@ -92,6 +103,8 @@
     <string name="bos_create_driver">Create Driver (Default Passcode 0000)</string>
     <string name="bos_reset_passcode">Reset to 0000</string>
     <string name="bos_passcode_reset_done">Passcode reset to 0000</string>
+    <string name="bos_filter_driver_label">Driver:</string>
+    <string name="bos_filter_all_drivers">All Drivers</string>
 
     <!-- Driver -->
     <string name="bos_driver_title">Driver Deliveries</string>

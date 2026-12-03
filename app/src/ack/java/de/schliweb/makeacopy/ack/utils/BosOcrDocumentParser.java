@@ -125,7 +125,7 @@ public final class BosOcrDocumentParser {
       @Nullable List<RecognizedWord> words,
       @NonNull List<BosSegment> segments,
       @Nullable String expectedDocType) {
-    return parse(ocrText, words, segments, expectedDocType, 0, 0);
+    return parse(ocrText, words, segments, expectedDocType, 0, 0, null);
   }
 
   @NonNull
@@ -136,8 +136,20 @@ public final class BosOcrDocumentParser {
       @Nullable String expectedDocType,
       int pageW,
       int pageH) {
+    return parse(ocrText, words, segments, expectedDocType, pageW, pageH, null);
+  }
+
+  @NonNull
+  public static ParsedOcrDocument parse(
+      @Nullable String ocrText,
+      @Nullable List<RecognizedWord> words,
+      @NonNull List<BosSegment> segments,
+      @Nullable String expectedDocType,
+      int pageW,
+      int pageH,
+      @Nullable BosShippingStrokeAnalyzer.LineRoiSampler sampler) {
     List<WordBox> boxes = toWordBoxes(words);
-    return parseWithBoxes(ocrText, boxes, segments, expectedDocType, pageW, pageH);
+    return parseWithBoxes(ocrText, boxes, segments, expectedDocType, pageW, pageH, sampler);
   }
 
   @NonNull
@@ -146,7 +158,7 @@ public final class BosOcrDocumentParser {
       @Nullable List<WordBox> boxes,
       @NonNull List<BosSegment> segments,
       @Nullable String expectedDocType) {
-    return parseWithBoxes(ocrText, boxes, segments, expectedDocType, 0, 0);
+    return parseWithBoxes(ocrText, boxes, segments, expectedDocType, 0, 0, null);
   }
 
   @NonNull
@@ -157,6 +169,18 @@ public final class BosOcrDocumentParser {
       @Nullable String expectedDocType,
       int pageW,
       int pageH) {
+    return parseWithBoxes(ocrText, boxes, segments, expectedDocType, pageW, pageH, null);
+  }
+
+  @NonNull
+  static ParsedOcrDocument parseWithBoxes(
+      @Nullable String ocrText,
+      @Nullable List<WordBox> boxes,
+      @NonNull List<BosSegment> segments,
+      @Nullable String expectedDocType,
+      int pageW,
+      int pageH,
+      @Nullable BosShippingStrokeAnalyzer.LineRoiSampler sampler) {
     ParsedOcrDocument result = new ParsedOcrDocument();
     result.docType = expectedDocType != null ? expectedDocType : DOC_TYPE_INV;
     result.rawText = ocrText;
@@ -174,7 +198,8 @@ public final class BosOcrDocumentParser {
     extractDocumentReference(normalizedText, segments, expectedDocType, result);
     if (boxes == null
         || !hasNonZeroGeometry(boxes)
-        || !extractShippingFromSpatialBoxes(normalizeToUnitSpace(boxes, pageW, pageH), result)) {
+        || !extractShippingFromSpatialBoxes(
+            normalizeToUnitSpace(boxes, pageW, pageH), result, sampler)) {
       extractShippingFromLines(normalizedText, result);
     }
     return result;
@@ -367,121 +392,28 @@ public final class BosOcrDocumentParser {
   }
 
   private static boolean extractShippingFromSpatialBoxes(
-      List<WordBox> unitBoxes, ParsedOcrDocument out) {
-    List<VisualLine> lines = groupBoxesIntoLines(unitBoxes);
-    if (lines.isEmpty()) return false;
-
-    int anchorIdx = -1;
-    float anchorLeft = 0f;
-    float anchorRight = 1f;
-    float anchorBottom = 0f;
-    float anchorHeight = 0.02f;
-
-    for (int i = 0; i < lines.size(); i++) {
-      VisualLine line = lines.get(i);
-      String lower = line.text.toLowerCase(Locale.ROOT);
-      if (indexOfShippingAnchor(lower) >= 0) {
-        anchorIdx = i;
-        anchorBottom = line.bottom;
-        anchorHeight = Math.max(0.01f, line.bottom - line.top);
-        float[] span = findAnchorHorizontalSpan(line);
-        anchorLeft = span[0];
-        anchorRight = span[1];
-        break;
-      }
-    }
-    if (anchorIdx < 0) {
-      for (int i = 0; i < lines.size(); i++) {
-        VisualLine line = lines.get(i);
-        String norm = normalizeOcrLookalikesForAnchor(line.text.toLowerCase(Locale.ROOT));
-        if (indexOfShippingAnchor(norm) >= 0) {
-          anchorIdx = i;
-          anchorBottom = line.bottom;
-          anchorHeight = Math.max(0.01f, line.bottom - line.top);
-          float[] span = findAnchorHorizontalSpan(line);
-          anchorLeft = span[0];
-          anchorRight = span[1];
-          break;
-        }
-      }
-    }
-    if (anchorIdx < 0) return false;
-
-    // Anchor X starts at "Shipping Details" left edge minus a shallow 3% scan-tilt margin.
-    // This avoids picking random words from adjacent columns to the left.
-    float minX = Math.max(0f, anchorLeft - 0.03f);
-    float maxX = 1.0f;
-
-    VisualLine anchorLine = lines.get(anchorIdx);
-    for (WordBox w : anchorLine.words) {
-      if (w.left > anchorRight + 0.08f) {
-        float midRight = (anchorRight + w.left) * 0.5f;
-        maxX = Math.min(maxX, midRight);
-      }
+      List<WordBox> unitBoxes,
+      ParsedOcrDocument out,
+      @Nullable BosShippingStrokeAnalyzer.LineRoiSampler sampler) {
+    BosShippingStrokeAnalyzer.ShippingBlock block =
+        BosShippingStrokeAnalyzer.locateShippingBlock(unitBoxes);
+    if (!block.anchorFound || block.contentLines.isEmpty()) {
+      return false;
     }
 
-    // Infer right-column boundary only when there is a real horizontal gutter (>= 0.06f) so long
-    // left-column company names or addresses are never clipped mid-line.
-    if (maxX >= 0.99f && anchorLeft < 0.35f) {
-      for (int i = Math.max(0, anchorIdx - 1);
-          i <= Math.min(lines.size() - 1, anchorIdx + 2);
-          i++) {
-        List<WordBox> rowWords = lines.get(i).words;
-        float prevRight = -1f;
-        for (WordBox w : rowWords) {
-          if (w.text == null || w.left < minX) continue;
-          if (prevRight >= 0f
-              && w.left > Math.max(0.45f, anchorRight + 0.08f)
-              && (w.left - prevRight) >= 0.06f) {
-            maxX = Math.min(maxX, (prevRight + w.left) * 0.5f);
-            break;
-          }
-          prevRight = Math.max(prevRight, w.right);
-        }
-      }
+    BosShippingStrokeAnalyzer.ShippingAnalysisResult analysis =
+        BosShippingStrokeAnalyzer.analyzeAndClassify(block, sampler);
+    if (analysis.companyName == null || analysis.companyName.isEmpty()) {
+      return false;
     }
-
-    // Find next anchor directly beneath "Shipping Details" as Company Name, and remaining lines
-    // starting at [minX, maxX] until a big vertical gap appears as Shipping Address.
-    List<String> capturedLines = new ArrayList<>();
-    float prevBottom = anchorBottom;
-    float bodyLineHeight = 0f;
-    for (int i = anchorIdx + 1; i < lines.size(); i++) {
-      VisualLine line = lines.get(i);
-      if (line.top < anchorBottom - anchorHeight * 0.15f) continue;
-
-      String colText = sliceLineByColumn(line, minX, maxX);
-      if (colText.isEmpty()) continue;
-
-      if (!capturedLines.isEmpty()) {
-        float refHeight = Math.max(0.006f, bodyLineHeight > 0f ? bodyLineHeight : anchorHeight);
-        if ((line.top - prevBottom) > refHeight * 1.75f) {
-          break;
-        }
-        if (isStopLine(colText)) {
-          break;
-        }
-      }
-
-      String cleaned = cleanLeadingPunctuation(colText);
-      if (!cleaned.isEmpty() && (!capturedLines.isEmpty() || !isIgnorablePrefixToken(cleaned))) {
-        if (!capturedLines.isEmpty() || !isStopLine(cleaned)) {
-          capturedLines.add(cleaned);
-          if (bodyLineHeight <= 0f) {
-            bodyLineHeight = Math.max(0.006f, columnLineHeight(line, minX, maxX));
-          }
-        } else {
-          break;
-        }
-      }
-      prevBottom = line.bottom;
-      if (capturedLines.size() >= 7) break;
+    out.customerCompany = analysis.companyName;
+    if (analysis.shippingAddress != null && !analysis.shippingAddress.isEmpty()) {
+      out.shippingAddress = analysis.shippingAddress;
     }
-
-    return assignCapturedShippingLines(capturedLines, out);
+    return true;
   }
 
-  private static String normalizeOcrLookalikesForAnchor(String s) {
+  static String normalizeOcrLookalikesForAnchor(String s) {
     return s.replace('0', 'o')
         .replace('1', 'i')
         .replace('5', 's')

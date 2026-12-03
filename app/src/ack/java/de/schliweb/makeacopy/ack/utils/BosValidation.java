@@ -34,6 +34,10 @@ public final class BosValidation {
     return passcode != null && PASSCODE_PATTERN.matcher(passcode.trim()).matches();
   }
 
+  public static boolean isCustomPasscode(@Nullable String passcode) {
+    return isValidPasscode(passcode) && !"0000".equals(passcode.trim());
+  }
+
   public static boolean isValidFourLetterPrefix(@Nullable String prefix) {
     return prefix != null && PREFIX_PATTERN.matcher(prefix.trim()).matches();
   }

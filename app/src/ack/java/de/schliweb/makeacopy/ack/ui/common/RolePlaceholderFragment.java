@@ -46,6 +46,7 @@ public class RolePlaceholderFragment extends Fragment {
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
+    BosUiUtils.applySystemBarInsets(view, binding.topAppBar, view, null);
     binding.buttonLogout.setOnClickListener(v -> BosNavigator.logout(this, sessionManager));
 
     String phone = sessionManager.getLoggedInPhone();
