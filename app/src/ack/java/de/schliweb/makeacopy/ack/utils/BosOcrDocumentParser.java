@@ -64,6 +64,35 @@ public final class BosOcrDocumentParser {
 
   private BosOcrDocumentParser() {}
 
+  /** Framework-free bounding box wrapper so spatial line/column parsing is unit-testable on JVM. */
+  public static final class WordBox {
+    public final String text;
+    public final float left;
+    public final float top;
+    public final float right;
+    public final float bottom;
+
+    public WordBox(String text, float left, float top, float right, float bottom) {
+      this.text = text;
+      this.left = left;
+      this.top = top;
+      this.right = right;
+      this.bottom = bottom;
+    }
+
+    float centerX() {
+      return (left + right) * 0.5f;
+    }
+
+    float centerY() {
+      return (top + bottom) * 0.5f;
+    }
+
+    float height() {
+      return Math.max(0.01f, bottom - top);
+    }
+  }
+
   public static final class ParsedOcrDocument {
     public String docType;
     @Nullable public String documentNumber;
@@ -86,19 +115,52 @@ public final class BosOcrDocumentParser {
       @Nullable List<RecognizedWord> words,
       @NonNull List<BosSegment> segments,
       @Nullable String expectedDocType) {
+    List<WordBox> boxes = toWordBoxes(words);
+    return parseWithBoxes(ocrText, boxes, segments, expectedDocType);
+  }
+
+  @NonNull
+  static ParsedOcrDocument parseWithBoxes(
+      @Nullable String ocrText,
+      @Nullable List<WordBox> boxes,
+      @NonNull List<BosSegment> segments,
+      @Nullable String expectedDocType) {
     ParsedOcrDocument result = new ParsedOcrDocument();
     result.docType = expectedDocType != null ? expectedDocType : DOC_TYPE_INV;
     result.rawText = ocrText;
 
     String normalizedText = ocrText != null ? ocrText : "";
-    if (normalizedText.trim().isEmpty() && words != null && !words.isEmpty()) {
-      normalizedText = buildTextFromWords(words);
+    if (normalizedText.trim().isEmpty() && boxes != null && !boxes.isEmpty()) {
+      normalizedText = buildTextFromBoxes(boxes);
       result.rawText = normalizedText;
     }
 
     extractDocumentReference(normalizedText, segments, expectedDocType, result);
-    extractShippingDetails(normalizedText, words, result);
+    if (boxes == null
+        || !hasNonZeroGeometry(boxes)
+        || !extractShippingFromSpatialBoxes(boxes, result)) {
+      extractShippingFromLines(normalizedText, result);
+    }
     return result;
+  }
+
+  private static List<WordBox> toWordBoxes(@Nullable List<RecognizedWord> words) {
+    if (words == null || words.isEmpty()) return Collections.emptyList();
+    List<WordBox> boxes = new ArrayList<>(words.size());
+    for (RecognizedWord w : words) {
+      if (w == null || w.getText() == null) continue;
+      RectF r = w.getBoundingBox();
+      if (r == null) continue;
+      boxes.add(new WordBox(w.getText(), r.left, r.top, r.right, r.bottom));
+    }
+    return boxes;
+  }
+
+  private static boolean hasNonZeroGeometry(List<WordBox> boxes) {
+    for (WordBox b : boxes) {
+      if (b.right > b.left || b.bottom > b.top) return true;
+    }
+    return false;
   }
 
   private static void extractDocumentReference(
@@ -201,22 +263,14 @@ public final class BosOcrDocumentParser {
     return s.replace('0', 'O').replace('1', 'I').replace('5', 'S').replace('8', 'B');
   }
 
-  private static void extractShippingDetails(
-      String text, @Nullable List<RecognizedWord> words, ParsedOcrDocument out) {
-    if (words != null && !words.isEmpty() && extractShippingFromSpatialWords(words, out)) {
-      return;
-    }
-    extractShippingFromLines(text, out);
-  }
-
   private static final class VisualLine {
     final float top;
     final float bottom;
     final float left;
     final String text;
-    final List<RecognizedWord> words;
+    final List<WordBox> words;
 
-    VisualLine(float top, float bottom, float left, String text, List<RecognizedWord> words) {
+    VisualLine(float top, float bottom, float left, String text, List<WordBox> words) {
       this.top = top;
       this.bottom = bottom;
       this.left = left;
@@ -225,9 +279,9 @@ public final class BosOcrDocumentParser {
     }
   }
 
-  private static boolean extractShippingFromSpatialWords(
-      List<RecognizedWord> words, ParsedOcrDocument out) {
-    List<VisualLine> lines = groupWordsIntoLines(words);
+  private static boolean extractShippingFromSpatialBoxes(
+      List<WordBox> boxes, ParsedOcrDocument out) {
+    List<VisualLine> lines = groupBoxesIntoLines(boxes);
     if (lines.isEmpty()) return false;
 
     int anchorIdx = -1;
@@ -238,8 +292,7 @@ public final class BosOcrDocumentParser {
     for (int i = 0; i < lines.size(); i++) {
       VisualLine line = lines.get(i);
       String lower = line.text.toLowerCase(Locale.ROOT);
-      int pos = indexOfShippingAnchor(lower);
-      if (pos >= 0) {
+      if (indexOfShippingAnchor(lower) >= 0) {
         anchorIdx = i;
         anchorBottom = line.bottom;
         anchorHeight = Math.max(0.01f, line.bottom - line.top);
@@ -249,10 +302,8 @@ public final class BosOcrDocumentParser {
     }
     if (anchorIdx < 0) return false;
 
-    // Detect if there is another column header on the same vertical band (e.g., Billing Details
-    // vs Shipping Details side-by-side) so we stay inside the Shipping Details column.
     float minX = anchorLeft > 0.25f ? Math.max(0f, anchorLeft - 0.06f) : 0f;
-    float maxX = 1.0f;
+    float maxX = Float.MAX_VALUE;
     if (anchorLeft <= 0.25f) {
       for (VisualLine candidate : lines) {
         if (Math.abs(candidate.top - lines.get(anchorIdx).top) <= anchorHeight * 1.5f
@@ -272,7 +323,7 @@ public final class BosOcrDocumentParser {
       String colText = sliceLineByColumn(line, minX, maxX);
       if (colText.isEmpty()) continue;
 
-      if (capturedLines.size() >= 1 && (line.top - prevBottom) > anchorHeight * 3.5f) {
+      if (!capturedLines.isEmpty() && (line.top - prevBottom) > anchorHeight * 3.5f) {
         break;
       }
       if (isStopLine(colText)) {
@@ -288,11 +339,10 @@ public final class BosOcrDocumentParser {
   }
 
   private static float findWordLeftForAnchor(VisualLine line, float fallback) {
-    for (RecognizedWord w : line.words) {
-      if (w.getText() == null) continue;
-      String lw = w.getText().toLowerCase(Locale.ROOT);
-      if (lw.contains("ship")) {
-        return w.getBoundingBox().left;
+    for (WordBox w : line.words) {
+      if (w.text == null) continue;
+      if (w.text.toLowerCase(Locale.ROOT).contains("ship")) {
+        return w.left;
       }
     }
     return fallback;
@@ -300,13 +350,12 @@ public final class BosOcrDocumentParser {
 
   private static String sliceLineByColumn(VisualLine line, float minX, float maxX) {
     StringBuilder sb = new StringBuilder();
-    for (RecognizedWord w : line.words) {
-      if (w.getText() == null) continue;
-      RectF box = w.getBoundingBox();
-      float cx = (box.left + box.right) * 0.5f;
+    for (WordBox w : line.words) {
+      if (w.text == null) continue;
+      float cx = w.centerX();
       if (cx >= minX && cx <= maxX) {
         if (sb.length() > 0) sb.append(' ');
-        sb.append(w.getText().trim());
+        sb.append(w.text.trim());
       }
     }
     return sb.toString().trim();
@@ -376,8 +425,8 @@ public final class BosOcrDocumentParser {
     return s.replaceAll("^[:\\-\\s]+", "").trim();
   }
 
-  private static String buildTextFromWords(List<RecognizedWord> words) {
-    List<VisualLine> lines = groupWordsIntoLines(words);
+  private static String buildTextFromBoxes(List<WordBox> boxes) {
+    List<VisualLine> lines = groupBoxesIntoLines(boxes);
     StringBuilder sb = new StringBuilder();
     for (VisualLine line : lines) {
       if (sb.length() > 0) sb.append('\n');
@@ -386,32 +435,27 @@ public final class BosOcrDocumentParser {
     return sb.toString();
   }
 
-  private static List<VisualLine> groupWordsIntoLines(List<RecognizedWord> input) {
-    List<RecognizedWord> valid = new ArrayList<>();
-    for (RecognizedWord w : input) {
-      if (w != null && w.getText() != null && !w.getText().trim().isEmpty()) {
+  private static List<VisualLine> groupBoxesIntoLines(List<WordBox> input) {
+    List<WordBox> valid = new ArrayList<>();
+    for (WordBox w : input) {
+      if (w != null && w.text != null && !w.text.trim().isEmpty()) {
         valid.add(w);
       }
     }
     if (valid.isEmpty()) return Collections.emptyList();
 
-    valid.sort(
-        Comparator.comparingDouble((RecognizedWord w) -> centerY(w.getBoundingBox()))
-            .thenComparingDouble(w -> w.getBoundingBox().left));
+    valid.sort(Comparator.comparingDouble(WordBox::centerY).thenComparingDouble(w -> w.left));
 
-    List<List<RecognizedWord>> groups = new ArrayList<>();
-    for (RecognizedWord w : valid) {
-      RectF box = w.getBoundingBox();
-      float cy = centerY(box);
-      float h = Math.max(0.01f, box.bottom - box.top);
+    List<List<WordBox>> groups = new ArrayList<>();
+    for (WordBox w : valid) {
+      float cy = w.centerY();
+      float h = w.height();
 
-      List<RecognizedWord> matchedGroup = null;
+      List<WordBox> matchedGroup = null;
       for (int i = groups.size() - 1; i >= 0; i--) {
-        List<RecognizedWord> g = groups.get(i);
-        RectF ref = g.get(0).getBoundingBox();
-        float refCy = centerY(ref);
-        float refH = Math.max(0.01f, ref.bottom - ref.top);
-        if (Math.abs(cy - refCy) <= Math.max(h, refH) * 0.65f) {
+        List<WordBox> g = groups.get(i);
+        WordBox ref = g.get(0);
+        if (Math.abs(cy - ref.centerY()) <= Math.max(h, ref.height()) * 0.65f) {
           matchedGroup = g;
           break;
         }
@@ -424,27 +468,22 @@ public final class BosOcrDocumentParser {
     }
 
     List<VisualLine> result = new ArrayList<>(groups.size());
-    for (List<RecognizedWord> g : groups) {
-      g.sort(Comparator.comparingDouble(w -> w.getBoundingBox().left));
+    for (List<WordBox> g : groups) {
+      g.sort(Comparator.comparingDouble(w -> w.left));
       float minTop = Float.MAX_VALUE;
       float maxBottom = -Float.MAX_VALUE;
       float minLeft = Float.MAX_VALUE;
       StringBuilder sb = new StringBuilder();
-      for (RecognizedWord w : g) {
-        RectF b = w.getBoundingBox();
-        minTop = Math.min(minTop, b.top);
-        maxBottom = Math.max(maxBottom, b.bottom);
-        minLeft = Math.min(minLeft, b.left);
+      for (WordBox w : g) {
+        minTop = Math.min(minTop, w.top);
+        maxBottom = Math.max(maxBottom, w.bottom);
+        minLeft = Math.min(minLeft, w.left);
         if (sb.length() > 0) sb.append(' ');
-        sb.append(w.getText().trim());
+        sb.append(w.text.trim());
       }
       result.add(new VisualLine(minTop, maxBottom, minLeft, sb.toString().trim(), g));
     }
     result.sort(Comparator.comparingDouble(l -> l.top));
     return result;
-  }
-
-  private static float centerY(RectF r) {
-    return (r.top + r.bottom) * 0.5f;
   }
 }

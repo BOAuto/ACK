@@ -12,10 +12,8 @@ package de.schliweb.makeacopy.ack.utils;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
-import android.graphics.RectF;
 import de.schliweb.makeacopy.ack.data.BosSegment;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
-import de.schliweb.makeacopy.utils.ocr.RecognizedWord;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Test;
@@ -66,7 +64,6 @@ public class BosOcrDocumentParserTest {
     assertEquals("Sahyadri Traders LLP", parsed.customerCompany);
     assertEquals("Hinjewadi Phase 2, Pune 411057", parsed.shippingAddress);
 
-    // Also test O->0 OCR lookalike on B0SI/00999/26-27
     BosOcrDocumentParser.ParsedOcrDocument noisy =
         BosOcrDocumentParser.parse(
             "Doc: B0SI/00999/26-27", null, segments, BosOcrDocumentParser.DOC_TYPE_INV);
@@ -75,27 +72,27 @@ public class BosOcrDocumentParserTest {
   }
 
   @Test
-  public void parsesTwoColumnShippingDetailsUsingWordBoundingBoxes() {
-    List<RecognizedWord> words =
+  public void parsesTwoColumnShippingDetailsUsingWordBoxes() {
+    List<BosOcrDocumentParser.WordBox> boxes =
         Arrays.asList(
-            word("Billing", 0.05f, 0.20f, 0.15f, 0.22f),
-            word("Details", 0.16f, 0.20f, 0.25f, 0.22f),
-            word("Shipping", 0.55f, 0.20f, 0.65f, 0.22f),
-            word("Details", 0.66f, 0.20f, 0.76f, 0.22f),
-            word("BillCo", 0.05f, 0.24f, 0.18f, 0.26f),
-            word("Ltd", 0.19f, 0.24f, 0.25f, 0.26f),
-            word("ShipTarget", 0.55f, 0.24f, 0.72f, 0.26f),
-            word("Industries", 0.73f, 0.24f, 0.88f, 0.26f),
-            word("10", 0.05f, 0.28f, 0.08f, 0.30f),
-            word("Old", 0.09f, 0.28f, 0.14f, 0.30f),
-            word("Rd", 0.15f, 0.28f, 0.19f, 0.30f),
-            word("88", 0.55f, 0.28f, 0.59f, 0.30f),
-            word("MIDC", 0.60f, 0.28f, 0.68f, 0.30f),
-            word("Pune", 0.69f, 0.28f, 0.78f, 0.30f));
+            box("Billing", 0.05f, 0.20f, 0.15f, 0.22f),
+            box("Details", 0.16f, 0.20f, 0.25f, 0.22f),
+            box("Shipping", 0.55f, 0.20f, 0.65f, 0.22f),
+            box("Details", 0.66f, 0.20f, 0.76f, 0.22f),
+            box("BillCo", 0.05f, 0.24f, 0.18f, 0.26f),
+            box("Ltd", 0.19f, 0.24f, 0.25f, 0.26f),
+            box("ShipTarget", 0.55f, 0.24f, 0.72f, 0.26f),
+            box("Industries", 0.73f, 0.24f, 0.88f, 0.26f),
+            box("10", 0.05f, 0.28f, 0.08f, 0.30f),
+            box("Old", 0.09f, 0.28f, 0.14f, 0.30f),
+            box("Rd", 0.15f, 0.28f, 0.19f, 0.30f),
+            box("88", 0.55f, 0.28f, 0.59f, 0.30f),
+            box("MIDC", 0.60f, 0.28f, 0.68f, 0.30f),
+            box("Pune", 0.69f, 0.28f, 0.78f, 0.30f));
 
     BosOcrDocumentParser.ParsedOcrDocument parsed =
-        BosOcrDocumentParser.parse(
-            "Invoice PUSI/00012/26-27", words, segments, BosOcrDocumentParser.DOC_TYPE_INV);
+        BosOcrDocumentParser.parseWithBoxes(
+            "Invoice PUSI/00012/26-27", boxes, segments, BosOcrDocumentParser.DOC_TYPE_INV);
 
     assertNotNull(parsed);
     assertEquals("PUSI/00012/26-27", parsed.documentNumber);
@@ -104,7 +101,7 @@ public class BosOcrDocumentParserTest {
     assertEquals("88 MIDC Pune", parsed.shippingAddress);
   }
 
-  private static RecognizedWord word(String text, float l, float t, float r, float b) {
-    return new RecognizedWord(text, new RectF(l, t, r, b), 95f);
+  private static BosOcrDocumentParser.WordBox box(String text, float l, float t, float r, float b) {
+    return new BosOcrDocumentParser.WordBox(text, l, t, r, b);
   }
 }
