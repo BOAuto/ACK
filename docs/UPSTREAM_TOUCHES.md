@@ -10,6 +10,8 @@ Every intentional modification to **Zone 1 (Upstream-Owned)** files (`app/src/ma
 | :--- | :--- | :--- | :--- | :--- |
 | `app/src/main/java/de/schliweb/makeacopy/utils/export/ExportCompletionHook.java` | Added minimal SPI interface `ExportCompletionHook` | Allows `ack` flavor to attach exported PDF/image + OCR text to a pending delivery task without altering export business logic | Yes | BOS v1 |
 | `app/src/main/java/de/schliweb/makeacopy/ui/export/ExportFragment.java` | Injected `@Inject ExportCompletionHook` and invoked `onExportCompleted(...)` inside `indexScanLibraryAsync(...)` | Single-line hook on PDF/JPEG export completion for Driver Document Upload flow | Yes | BOS v1 |
+| `app/src/main/java/de/schliweb/makeacopy/utils/ocr/OcrCompletionHook.java` | Added minimal SPI interface `OcrCompletionHook` | Allows `ack` flavor to intercept OCR text/words for Warehouse form auto-fill without opening Export or saving a file | Yes | BOS v2 |
+| `app/src/main/java/de/schliweb/makeacopy/ui/ocr/OCRFragment.java` | Injected `@Inject OcrCompletionHook` and checked `onOcrCompleted(...)` inside `navigateToExport()` | Intercepts OCR completion during Warehouse Scan Inv / Scan DC flow | Yes | BOS v2 |
 | `app/src/test/java/de/schliweb/makeacopy/settings/SettingsCatalogTest.java` | Excluded `ack` sourceSet from upstream `SettingsCatalog` key scan | Keeps Ack's `ack_prefs` separate from upstream `SettingsCatalog` per `AGENTS.md` | No | BOS v1 |
 
 ## Shared Boundary Notes (Zone 2: `app/build.gradle`, `gradle/libs.versions.toml`)

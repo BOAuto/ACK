@@ -27,6 +27,8 @@ public class DeliveryTask {
   public String warehouseSegment;
   @Nullable public String challanNumber;
   @Nullable public String invoiceNumber;
+  @Nullable public String customerCompany;
+  @Nullable public String shippingAddress;
   public String fulfillmentType;
   @Nullable public String driverPhone;
   @Nullable public String driverName;
@@ -51,6 +53,8 @@ public class DeliveryTask {
     t.warehouseSegment = warehouseSegment;
     t.challanNumber = challanNumber;
     t.invoiceNumber = invoiceNumber;
+    t.customerCompany = customerCompany;
+    t.shippingAddress = shippingAddress;
     t.fulfillmentType = fulfillmentType;
     t.driverPhone = driverPhone;
     t.driverName = driverName;

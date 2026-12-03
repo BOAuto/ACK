@@ -53,6 +53,9 @@ public interface BosStoreRepository {
   DeliveryTask assignDeliveryTask(@NonNull DeliveryTask task);
 
   @NonNull
+  List<DeliveryTask> assignDeliveryTasksBatch(@NonNull List<DeliveryTask> tasks);
+
+  @NonNull
   List<DeliveryTask> getTasksForDriver(@NonNull String driverPhone);
 
   @NonNull

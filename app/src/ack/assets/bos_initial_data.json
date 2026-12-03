@@ -12,7 +12,7 @@
   "segments": [
     { "name": "BLR", "invoicePrefix": "BOSI", "challanPrefix": "BODC" },
     { "name": "MUM", "invoicePrefix": "MUSI", "challanPrefix": "MUDC" },
-    { "name": "PUN", "invoicePrefix": "MUSI", "challanPrefix": "MUDC" },
+    { "name": "PUN", "invoicePrefix": "PUSI", "challanPrefix": "PUDC" },
     { "name": "DEL", "invoicePrefix": "DESI", "challanPrefix": "DEDC" },
     { "name": "KOL", "invoicePrefix": "KOSI", "challanPrefix": "KODC" },
     { "name": "HYD", "invoicePrefix": "HYSI", "challanPrefix": "HYDC" },

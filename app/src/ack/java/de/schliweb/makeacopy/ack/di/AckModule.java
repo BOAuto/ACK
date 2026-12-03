@@ -12,19 +12,23 @@ package de.schliweb.makeacopy.ack.di;
 import android.content.Context;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
+import com.google.gson.Gson;
 import dagger.Module;
 import dagger.Provides;
 import dagger.hilt.InstallIn;
 import dagger.hilt.android.qualifiers.ApplicationContext;
 import dagger.hilt.components.SingletonComponent;
 import de.schliweb.makeacopy.R;
+import de.schliweb.makeacopy.ack.data.BosStore;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
+import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.utils.export.ExportCompletionHook;
+import de.schliweb.makeacopy.utils.ocr.OcrCompletionHook;
 import javax.inject.Singleton;
 
-/** Hilt DI module wiring BOS repositories, session persistence, and MakeACopy export hooks. */
+/** Hilt DI module wiring BOS repositories, session persistence, and MakeACopy OCR/export hooks. */
 @Module
 @InstallIn(SingletonComponent.class)
 public class AckModule {
@@ -66,6 +70,34 @@ public class AckModule {
                   }
                 });
       }
+    };
+  }
+
+  @Provides
+  @Singleton
+  OcrCompletionHook provideOcrCompletionHook(
+      BosStoreRepository storeRepository, AckSessionManager sessionManager) {
+    final Gson gson = new Gson();
+    return (fragment, ocrText, words) -> {
+      String scanType = sessionManager.getPendingWarehouseScanType();
+      if (scanType == null || scanType.isEmpty()) {
+        return false;
+      }
+      BosStore snapshot = storeRepository.getSnapshot();
+      BosOcrDocumentParser.ParsedOcrDocument parsed =
+          BosOcrDocumentParser.parse(ocrText, words, snapshot.segments, scanType);
+      sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));
+      sessionManager.setPendingWarehouseScanType(null);
+
+      if (fragment.isAdded()) {
+        try {
+          NavController navController = NavHostFragment.findNavController(fragment);
+          navController.popBackStack(R.id.ack_warehouse, false);
+        } catch (IllegalStateException ignored) {
+          // Ignore if ack_warehouse is not on backstack
+        }
+      }
+      return true;
     };
   }
 }

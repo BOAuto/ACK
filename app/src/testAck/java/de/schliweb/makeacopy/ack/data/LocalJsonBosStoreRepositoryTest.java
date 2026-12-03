@@ -12,6 +12,7 @@ package de.schliweb.makeacopy.ack.data;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -31,8 +32,7 @@ public class LocalJsonBosStoreRepositoryTest {
   }
 
   @Test
-  public void seedContainsSujitKumarEightSegmentsWithCanonicalPrefixesAndFiveRoles()
-      throws Exception {
+  public void seedContainsSujitKumarEightSegmentsWithUniquePrefixesAndFiveRoles() throws Exception {
     LocalJsonBosStoreRepository repo = newRepo();
     BosUser superUser = repo.authenticate("8792879325", "0000");
     assertNotNull(superUser);
@@ -46,12 +46,20 @@ public class LocalJsonBosStoreRepositoryTest {
 
     assertSegmentPrefixes(snapshot, "BLR", "BOSI", "BODC", true);
     assertSegmentPrefixes(snapshot, "MUM", "MUSI", "MUDC", true);
-    assertSegmentPrefixes(snapshot, "PUN", "MUSI", "MUDC", true);
+    assertSegmentPrefixes(snapshot, "PUN", "PUSI", "PUDC", true);
     assertSegmentPrefixes(snapshot, "CHE", "CHSI", "CHDC", true);
     assertSegmentPrefixes(snapshot, "HYD", "HYSI", "HYDC", true);
     assertSegmentPrefixes(snapshot, "KOL", "KOSI", "KODC", true);
     assertSegmentPrefixes(snapshot, "DEL", "DESI", "DEDC", true);
     assertSegmentPrefixes(snapshot, "PanIndia", "", "", false);
+  }
+
+  @Test
+  public void duplicatePrefixAcrossSegmentsIsRejected() throws Exception {
+    LocalJsonBosStoreRepository repo = newRepo();
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> repo.upsertSegment(new BosSegment("GOA", "BOSI", "GOAD"), null));
   }
 
   private static void assertSegmentPrefixes(
@@ -92,7 +100,7 @@ public class LocalJsonBosStoreRepositoryTest {
   }
 
   @Test
-  public void warehouseDriverAssignmentReorderAndStatuses() throws Exception {
+  public void warehouseDriverBatchAssignmentReorderAndStatuses() throws Exception {
     LocalJsonBosStoreRepository repo = newRepo();
     repo.upsertUser(new BosUser("9222222222", "Ravi", "MUM", "Driver", "4321"), null);
     repo.upsertUser(new BosUser("9333333333", "Kiran", "BLR", "Driver", "1111"), null);
@@ -110,28 +118,36 @@ public class LocalJsonBosStoreRepositoryTest {
     DeliveryTask t1 = new DeliveryTask();
     t1.targetSegment = "BLR";
     t1.warehouseSegment = "MUM";
-    t1.challanNumber = "BODC-101";
-    t1.invoiceNumber = "BOSI-201";
+    t1.challanNumber = "BODC/00101/26-27";
+    t1.invoiceNumber = "BOSI/00201/26-27";
+    t1.customerCompany = "Acme Corp";
+    t1.shippingAddress = "Peenya, Bengaluru";
     t1.fulfillmentType = DeliveryTask.FULFILLMENT_DRIVER;
     t1.driverPhone = "9222222222";
     t1.driverName = "Ravi";
     t1.createdByPhone = "8792879325";
-    DeliveryTask saved1 = repo.assignDeliveryTask(t1);
 
     DeliveryTask t2 = new DeliveryTask();
-    t2.targetSegment = "MUM";
+    t2.targetSegment = "PUN";
     t2.warehouseSegment = "MUM";
-    t2.invoiceNumber = "MUSI-202";
+    t2.invoiceNumber = "PUSI/00202/26-27";
+    t2.customerCompany = "Sahyadri LLP";
+    t2.shippingAddress = "Hinjewadi, Pune";
     t2.fulfillmentType = DeliveryTask.FULFILLMENT_DRIVER;
     t2.driverPhone = "9222222222";
     t2.driverName = "Ravi";
     t2.createdByPhone = "8792879325";
-    DeliveryTask saved2 = repo.assignDeliveryTask(t2);
+
+    List<DeliveryTask> batch = repo.assignDeliveryTasksBatch(Arrays.asList(t1, t2));
+    assertEquals(2, batch.size());
+    DeliveryTask saved1 = batch.get(0);
+    DeliveryTask saved2 = batch.get(1);
 
     repo.reorderDriverTasks("9222222222", Arrays.asList(saved2.id, saved1.id));
     List<DeliveryTask> driverTasks = repo.getTasksForDriver("9222222222");
     assertEquals(saved2.id, driverTasks.get(0).id);
     assertEquals(saved1.id, driverTasks.get(1).id);
+    assertEquals("Acme Corp", driverTasks.get(1).customerCompany);
 
     repo.markTaskDeliveredWithAck(saved1.id, "content://pdf/1", "ack1.pdf", "signed");
     repo.markTaskDeliveredWithoutAck(saved2.id, "customer accepted");

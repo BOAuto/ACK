@@ -229,6 +229,17 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         }
         if (candidate.name.equalsIgnoreCase(matchName)) {
           existingIdx = i;
+        } else if (!isPanIndia && candidate.hasSeries()) {
+          if (inv.equalsIgnoreCase(candidate.invoicePrefix)
+              || inv.equalsIgnoreCase(candidate.challanPrefix)) {
+            throw new IllegalArgumentException(
+                "Invoice prefix " + inv + " is already used by segment " + candidate.name + ".");
+          }
+          if (chal.equalsIgnoreCase(candidate.invoicePrefix)
+              || chal.equalsIgnoreCase(candidate.challanPrefix)) {
+            throw new IllegalArgumentException(
+                "Challan prefix " + chal + " is already used by segment " + candidate.name + ".");
+          }
         }
       }
       BosSegment saved = new BosSegment(name, inv, chal);
@@ -343,31 +354,51 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   @Override
   public DeliveryTask assignDeliveryTask(@NonNull DeliveryTask task) {
     synchronized (lock) {
-      DeliveryTask saved = task.copy();
-      if (saved.id == null || saved.id.trim().isEmpty()) {
-        saved.id = UUID.randomUUID().toString();
-      }
-      long now = System.currentTimeMillis();
-      saved.createdAtEpochMs = now;
-      saved.updatedAtEpochMs = now;
-      if (saved.status == null || saved.status.isEmpty()) {
-        saved.status = DeliveryTask.STATUS_ASSIGNED;
-      }
-
-      int nextOrder = 0;
-      if (DeliveryTask.FULFILLMENT_DRIVER.equals(saved.fulfillmentType)
-          && saved.driverPhone != null) {
-        for (DeliveryTask existing : store.tasks) {
-          if (saved.driverPhone.equals(existing.driverPhone)) {
-            nextOrder = Math.max(nextOrder, existing.orderIndex + 1);
-          }
-        }
-      }
-      saved.orderIndex = nextOrder;
+      DeliveryTask saved = prepareTaskLocked(task, System.currentTimeMillis());
       store.tasks.add(saved);
       persistAndNotifyLocked();
       return saved.copy();
     }
+  }
+
+  @NonNull
+  @Override
+  public List<DeliveryTask> assignDeliveryTasksBatch(@NonNull List<DeliveryTask> tasks) {
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      List<DeliveryTask> savedList = new ArrayList<>(tasks.size());
+      for (DeliveryTask t : tasks) {
+        DeliveryTask saved = prepareTaskLocked(t, now);
+        store.tasks.add(saved);
+        savedList.add(saved.copy());
+      }
+      persistAndNotifyLocked();
+      return savedList;
+    }
+  }
+
+  private DeliveryTask prepareTaskLocked(DeliveryTask task, long now) {
+    DeliveryTask saved = task.copy();
+    if (saved.id == null || saved.id.trim().isEmpty()) {
+      saved.id = UUID.randomUUID().toString();
+    }
+    saved.createdAtEpochMs = now;
+    saved.updatedAtEpochMs = now;
+    if (saved.status == null || saved.status.isEmpty()) {
+      saved.status = DeliveryTask.STATUS_ASSIGNED;
+    }
+
+    int nextOrder = 0;
+    if (DeliveryTask.FULFILLMENT_DRIVER.equals(saved.fulfillmentType)
+        && saved.driverPhone != null) {
+      for (DeliveryTask existing : store.tasks) {
+        if (saved.driverPhone.equals(existing.driverPhone)) {
+          nextOrder = Math.max(nextOrder, existing.orderIndex + 1);
+        }
+      }
+    }
+    saved.orderIndex = nextOrder;
+    return saved;
   }
 
   @NonNull
@@ -508,6 +539,15 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
 
     if (target.segments.isEmpty()) {
       target.segments.addAll(defaultSegments());
+    } else {
+      for (BosSegment s : target.segments) {
+        if ("PUN".equalsIgnoreCase(s.name)
+            && "MUSI".equalsIgnoreCase(s.invoicePrefix)
+            && "MUDC".equalsIgnoreCase(s.challanPrefix)) {
+          s.invoicePrefix = "PUSI";
+          s.challanPrefix = "PUDC";
+        }
+      }
     }
     if (target.roles.isEmpty()) {
       target.roles.addAll(defaultRoles());
@@ -549,7 +589,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     return Arrays.asList(
         new BosSegment("BLR", "BOSI", "BODC"),
         new BosSegment("MUM", "MUSI", "MUDC"),
-        new BosSegment("PUN", "MUSI", "MUDC"),
+        new BosSegment("PUN", "PUSI", "PUDC"),
         new BosSegment("DEL", "DESI", "DEDC"),
         new BosSegment("KOL", "KOSI", "KODC"),
         new BosSegment("HYD", "HYSI", "HYDC"),

@@ -14,9 +14,13 @@ import dagger.Provides;
 import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
 import de.schliweb.makeacopy.utils.export.ExportCompletionHook;
+import de.schliweb.makeacopy.utils.ocr.OcrCompletionHook;
 import javax.inject.Singleton;
 
-/** Default no-op {@link ExportCompletionHook} binding for the {@code upstream} product flavor. */
+/**
+ * Default no-op {@link ExportCompletionHook} and {@link OcrCompletionHook} bindings for the {@code
+ * upstream} product flavor.
+ */
 @Module
 @InstallIn(SingletonComponent.class)
 public class UpstreamExportHookModule {
@@ -25,5 +29,11 @@ public class UpstreamExportHookModule {
   @Singleton
   ExportCompletionHook provideExportCompletionHook() {
     return (fragment, title, pageCount, exportUri, ocrText) -> {};
+  }
+
+  @Provides
+  @Singleton
+  OcrCompletionHook provideOcrCompletionHook() {
+    return (fragment, ocrText, words) -> false;
   }
 }

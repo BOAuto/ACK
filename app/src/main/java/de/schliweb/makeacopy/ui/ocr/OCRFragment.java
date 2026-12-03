@@ -88,6 +88,7 @@ public class OCRFragment extends Fragment {
   private OCRHelper langHelper;
 
   @Inject Provider<OCRHelper> ocrHelperProvider;
+  @Inject OcrCompletionHook ocrCompletionHook;
 
   // Concurrency: serialize OCR jobs, 1 job ↔ 1 OCRHelper
   private final ExecutorService ocrExecutor = Executors.newSingleThreadExecutor();
@@ -499,6 +500,14 @@ public class OCRFragment extends Fragment {
 
   /** Navigates to Export without retaining intermediate scan workflow fragments. */
   private void navigateToExport() {
+    OCRViewModel.OcrUiState state = ocrViewModel.getState().getValue();
+    if (ocrCompletionHook != null
+        && ocrCompletionHook.onOcrCompleted(
+            this,
+            state != null ? state.getEffectiveText() : null,
+            state != null ? state.getEffectiveWords() : null)) {
+      return;
+    }
     NavOptions navOptions =
         new NavOptions.Builder()
             .setLaunchSingleTop(true)

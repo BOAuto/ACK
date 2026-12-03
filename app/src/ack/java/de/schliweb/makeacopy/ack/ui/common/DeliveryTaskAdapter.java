@@ -142,6 +142,12 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
           .append(t.awbNumber != null ? t.awbNumber : "")
           .append(")");
     }
+    if (t.customerCompany != null && !t.customerCompany.isEmpty()) {
+      sb.append("\nCompany: ").append(t.customerCompany);
+    }
+    if (t.shippingAddress != null && !t.shippingAddress.isEmpty()) {
+      sb.append("\nShip To: ").append(t.shippingAddress);
+    }
     if (t.attachedDocumentTitle != null && !t.attachedDocumentTitle.isEmpty()) {
       sb.append("\nDoc: ").append(t.attachedDocumentTitle);
     } else if (t.note != null && !t.note.isEmpty()) {
