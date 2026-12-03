@@ -34,9 +34,11 @@ public final class BosShippingStrokeAnalyzer {
   private static final float MAX_VALID_FOREGROUND_FRACTION = 0.72f;
   private static final float MIN_VALID_FOREGROUND_FRACTION = 0.004f;
   private static final int MIN_LUMA_CONTRAST = 16;
-  private static final float BOLD_RATIO_THRESHOLD = 1.16f;
-  private static final float STRONG_STROKE_RATIO = 1.18f;
-  private static final float STRONG_HEIGHT_RATIO = 1.22f;
+  private static final float BOLD_RATIO_THRESHOLD = 1.12f;
+  private static final float STRONG_STROKE_RATIO = 1.15f;
+  private static final float DUAL_STROKE_RATIO = 1.08f;
+  private static final float DUAL_DENSITY_RATIO = 1.07f;
+  private static final float STRONG_HEIGHT_RATIO = 1.18f;
 
   private BosShippingStrokeAnalyzer() {}
 
@@ -355,7 +357,14 @@ public final class BosShippingStrokeAnalyzer {
     List<LinePixelMetrics> metricsList = new ArrayList<>(lines.size());
     int validCount = 0;
     for (int i = 0; i < lines.size(); i++) {
-      LinePixelMetrics m = measureLinePixels(rois.get(i), threshold);
+      GrayRoi roi = rois.get(i);
+      int localThreshold =
+          roi != null ? computeSharedOtsuThreshold(Collections.singletonList(roi)) : -1;
+      int lineThreshold =
+          localThreshold >= 0
+              ? clampInt((localThreshold + threshold) / 2, threshold - 24, threshold + 24)
+              : threshold;
+      LinePixelMetrics m = measureLinePixels(roi, lineThreshold);
       metricsList.add(m);
       if (m.valid) validCount++;
     }
@@ -403,12 +412,13 @@ public final class BosShippingStrokeAnalyzer {
       float strokeRatio = m.strokeThicknessPx / baseStroke;
       float densityRatio = m.activeInkDensity / baseDensity;
       float heightRatio = m.tightHeightPx / baseHeight;
-      float combined = 0.62f * strokeRatio + 0.38f * densityRatio;
+      float combined = 0.60f * strokeRatio + 0.40f * densityRatio;
       boldnessRatios[i] = combined;
       isBold[i] =
-          combined >= BOLD_RATIO_THRESHOLD
-              || (strokeRatio >= STRONG_STROKE_RATIO && densityRatio >= 1.04f)
-              || (heightRatio >= STRONG_HEIGHT_RATIO && densityRatio >= 1.06f);
+          (strokeRatio >= DUAL_STROKE_RATIO && densityRatio >= DUAL_DENSITY_RATIO)
+              || combined >= BOLD_RATIO_THRESHOLD
+              || (strokeRatio >= STRONG_STROKE_RATIO && densityRatio >= 1.03f)
+              || (heightRatio >= STRONG_HEIGHT_RATIO && densityRatio >= 1.04f);
     }
 
     int startIdx = 0;
@@ -422,10 +432,12 @@ public final class BosShippingStrokeAnalyzer {
 
     if (isBold[companyStart]) {
       usedBitmapBoldness = true;
-      // Allow up to 2 consecutive bold lines for wrapped company names while leaving >= 1 address
-      // line.
-      if (companyStart + 1 < n - 1 && isBold[companyStart + 1]) {
-        companyEndInclusive = companyStart + 1;
+      // Group consecutive leading bold lines (up to 3) for wrapped company names while leaving >= 1
+      // address line.
+      while (companyEndInclusive + 1 < n - 1
+          && (companyEndInclusive - companyStart) < 2
+          && isBold[companyEndInclusive + 1]) {
+        companyEndInclusive++;
       }
     }
 
@@ -494,12 +506,18 @@ public final class BosShippingStrokeAnalyzer {
     String t = BosOcrDocumentParser.cleanLeadingPunctuation(text).toLowerCase(Locale.ROOT);
     if (t.isEmpty()) return true;
     if (BosOcrDocumentParser.isIgnorablePrefixToken(t)) return true;
-    return t.length() <= 14
+    return t.length() <= 16
         && (t.equals("m/s")
+            || t.equals("m/s.")
             || t.equals("ms")
-            || t.equals("customer")
+            || t.equals("to")
+            || t.equals("to,")
+            || t.equals("to:")
+            || t.startsWith("customer")
             || t.equals("consignee")
             || t.equals("receiver")
+            || t.startsWith("buyer")
+            || t.equals("client")
             || t.startsWith("attn"));
   }
 

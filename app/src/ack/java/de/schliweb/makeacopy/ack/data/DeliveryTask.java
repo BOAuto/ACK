@@ -28,6 +28,7 @@ public class DeliveryTask {
   public static final String STATUS_COURIER_ACK_RECEIVED = "COURIER_ACK_RECEIVED";
 
   public static final String HANDOVER_PENDING_VERIFY = "PENDING_VERIFY";
+  public static final String HANDOVER_RECEIVED = "HANDOVER_RECEIVED";
 
   public String id;
   public String targetSegment;
@@ -47,6 +48,8 @@ public class DeliveryTask {
   public int orderIndex;
   public String status;
   @Nullable public String handoverStage;
+  @Nullable public String handoverVerifierPhone;
+  @Nullable public String handoverVerifierName;
   @Nullable public String attachedDocumentUri;
   @Nullable public String attachedDocumentTitle;
   @Nullable public String attachedOcrText;
@@ -77,6 +80,8 @@ public class DeliveryTask {
     t.orderIndex = orderIndex;
     t.status = status;
     t.handoverStage = handoverStage;
+    t.handoverVerifierPhone = handoverVerifierPhone;
+    t.handoverVerifierName = handoverVerifierName;
     t.attachedDocumentUri = attachedDocumentUri;
     t.attachedDocumentTitle = attachedDocumentTitle;
     t.attachedOcrText = attachedOcrText;

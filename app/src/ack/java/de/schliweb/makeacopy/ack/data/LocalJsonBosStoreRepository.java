@@ -51,6 +51,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   public static final String ROLE_DRIVER = "Driver";
   public static final String ROLE_COURIER = "courier";
   public static final String ROLE_INVOICE = "invoice";
+  public static final String ROLE_VERIFY = "verify";
   public static final String DEFAULT_RESET_PASSCODE = "0000";
 
   private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -337,6 +338,29 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     }
   }
 
+  @NonNull
+  @Override
+  public List<BosUser> getVerifiersForSegment(@NonNull String segment) {
+    String cleanSeg = BosValidation.trimOrEmpty(segment);
+    synchronized (lock) {
+      List<BosUser> scoped = new ArrayList<>();
+      List<BosUser> allVerifiers = new ArrayList<>();
+      for (BosUser u : store.users) {
+        if (ROLE_VERIFY.equalsIgnoreCase(u.role)) {
+          allVerifiers.add(u.copy());
+          if (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
+              || SEGMENT_PAN_INDIA.equalsIgnoreCase(u.segment)
+              || cleanSeg.equalsIgnoreCase(u.segment)) {
+            scoped.add(u.copy());
+          }
+        }
+      }
+      List<BosUser> result = !scoped.isEmpty() ? scoped : allVerifiers;
+      result.sort(Comparator.comparing(u -> u.name.toLowerCase(Locale.ROOT)));
+      return result;
+    }
+  }
+
   @Override
   public void resetDriverPasscode(@NonNull String driverPhone) {
     String cleanPhone = BosValidation.trimOrEmpty(driverPhone);
@@ -414,7 +438,8 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       List<DeliveryTask> result = new ArrayList<>();
       for (DeliveryTask t : store.tasks) {
         if (DeliveryTask.FULFILLMENT_DRIVER.equals(t.fulfillmentType)
-            && cleanPhone.equals(t.driverPhone)) {
+            && cleanPhone.equals(t.driverPhone)
+            && !DeliveryTask.HANDOVER_RECEIVED.equals(t.handoverStage)) {
           result.add(t.copy());
         }
       }
@@ -465,6 +490,33 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     }
   }
 
+  @NonNull
+  @Override
+  public List<DeliveryTask> getTasksPendingVerifyForVerifier(
+      @NonNull String verifierPhone, @NonNull String verifierSegment) {
+    String cleanPhone = BosValidation.trimOrEmpty(verifierPhone);
+    String cleanSeg = BosValidation.trimOrEmpty(verifierSegment);
+    synchronized (lock) {
+      List<DeliveryTask> result = new ArrayList<>();
+      for (DeliveryTask t : store.tasks) {
+        if (!DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage)) {
+          continue;
+        }
+        if (t.handoverVerifierPhone != null && !t.handoverVerifierPhone.trim().isEmpty()) {
+          if (cleanPhone.equals(t.handoverVerifierPhone.trim())) {
+            result.add(t.copy());
+          }
+        } else if (SEGMENT_PAN_INDIA.equalsIgnoreCase(cleanSeg)
+            || cleanSeg.equalsIgnoreCase(t.warehouseSegment)
+            || cleanSeg.equalsIgnoreCase(t.targetSegment)) {
+          result.add(t.copy());
+        }
+      }
+      result.sort((a, b) -> Long.compare(b.updatedAtEpochMs, a.updatedAtEpochMs));
+      return result;
+    }
+  }
+
   @Nullable
   @Override
   public DeliveryTask findTaskById(@NonNull String taskId) {
@@ -509,6 +561,8 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         if (taskId.equals(t.id)) {
           t.status = DeliveryTask.STATUS_DELIVERED_WITH_ACK;
           t.handoverStage = null;
+          t.handoverVerifierPhone = null;
+          t.handoverVerifierName = null;
           t.attachedDocumentUri = documentUri;
           t.attachedDocumentTitle = documentTitle;
           t.attachedOcrText = ocrText;
@@ -522,31 +576,74 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
 
   @Override
   public void markTaskDeliveredWithoutAck(@NonNull String taskId, @Nullable String note) {
-    updateTaskStatus(taskId, DeliveryTask.STATUS_DELIVERED_WITHOUT_ACK, note);
+    updateDriverNonAckStatus(taskId, DeliveryTask.STATUS_DELIVERED_WITHOUT_ACK, note);
   }
 
   @Override
   public void markTaskUndelivered(@NonNull String taskId, @Nullable String note) {
-    updateTaskStatus(taskId, DeliveryTask.STATUS_UNDELIVERED, note);
+    updateDriverNonAckStatus(taskId, DeliveryTask.STATUS_UNDELIVERED, note);
+  }
+
+  private void updateDriverNonAckStatus(
+      @NonNull String taskId, @NonNull String status, @Nullable String note) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          t.status = status;
+          t.note = note;
+          t.handoverStage = null;
+          t.handoverVerifierPhone = null;
+          t.handoverVerifierName = null;
+          t.attachedDocumentUri = null;
+          t.attachedDocumentTitle = null;
+          t.attachedOcrText = null;
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
+      }
+    }
   }
 
   @Override
-  public void submitDriverHandover(@NonNull List<String> taskIds) {
-    if (taskIds.isEmpty()) return;
+  public void submitDriverHandover(
+      @NonNull List<String> taskIds, @NonNull String verifierPhone, @Nullable String verifierName) {
+    String cleanVerifierPhone = BosValidation.trimOrEmpty(verifierPhone);
+    if (taskIds.isEmpty() || cleanVerifierPhone.isEmpty()) return;
     synchronized (lock) {
       long now = System.currentTimeMillis();
       boolean changed = false;
       for (DeliveryTask t : store.tasks) {
+        boolean hasUploadedDoc =
+            DeliveryTask.STATUS_DELIVERED_WITH_ACK.equals(t.status)
+                && t.attachedDocumentUri != null
+                && !t.attachedDocumentUri.trim().isEmpty();
         if (DeliveryTask.FULFILLMENT_DRIVER.equals(t.fulfillmentType)
             && taskIds.contains(t.id)
-            && !DeliveryTask.STATUS_ASSIGNED.equals(t.status)) {
+            && hasUploadedDoc) {
           t.handoverStage = DeliveryTask.HANDOVER_PENDING_VERIFY;
+          t.handoverVerifierPhone = cleanVerifierPhone;
+          t.handoverVerifierName = verifierName;
           t.updatedAtEpochMs = now;
           changed = true;
         }
       }
       if (changed) {
         persistAndNotifyLocked();
+      }
+    }
+  }
+
+  @Override
+  public void markVerifierHandoverReceived(@NonNull String taskId) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          t.handoverStage = DeliveryTask.HANDOVER_RECEIVED;
+          t.updatedAtEpochMs = System.currentTimeMillis();
+          persistAndNotifyLocked();
+          return;
+        }
       }
     }
   }

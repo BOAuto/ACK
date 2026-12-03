@@ -12,13 +12,22 @@
         android:orientation="vertical"
         android:padding="12dp">
 
-        <!-- Header Row: Company Name + Call Icon (if contact exists) + Expand/Collapse Button -->
+        <!-- Header Row: Optional Handover CheckBox + Company Name + Call Icon + Expand/Collapse -->
         <LinearLayout
             android:id="@+id/header_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/checkbox_handover"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/text_task_company"

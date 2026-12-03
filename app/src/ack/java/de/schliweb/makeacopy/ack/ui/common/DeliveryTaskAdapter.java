@@ -20,13 +20,15 @@ import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.databinding.ItemDeliveryTaskBinding;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Shared RecyclerView adapter for {@link DeliveryTask} cards used by Warehouse/Courier/Invoice
- * (always expanded with segment/party details) and Driver (collapsible cards without segment/driver
- * clutter, featuring direct Call icon and clickable Inv/DC actions).
+ * Shared RecyclerView adapter for {@link DeliveryTask} cards used by Warehouse/Courier/Invoice/
+ * Verify (always expanded with party details) and Driver (collapsible cards without segment/driver
+ * clutter, direct Call icon, clickable Inv/DC actions, and handover selection checkboxes on
+ * uploaded documents).
  */
 public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapter.TaskHolder> {
 
@@ -38,12 +40,16 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     }
 
     default void onCallReceiverClick(@NonNull DeliveryTask task) {}
+
+    default void onHandoverSelectionChanged(int selectedCount, int eligibleCount) {}
   }
 
   private final List<DeliveryTask> tasks = new ArrayList<>();
   private final Set<String> expandedIds = new HashSet<>();
+  private final Set<String> selectedHandoverIds = new LinkedHashSet<>();
   private final boolean driverCollapsibleMode;
   private boolean readOnlyActions;
+  private boolean handoverSelectionEnabled;
   @Nullable private final DriverInteractionListener listener;
 
   public DeliveryTaskAdapter(
@@ -52,15 +58,80 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     this.listener = listener;
   }
 
+  public static boolean hasUploadedDocument(@Nullable DeliveryTask t) {
+    return t != null
+        && DeliveryTask.STATUS_DELIVERED_WITH_ACK.equals(t.status)
+        && t.attachedDocumentUri != null
+        && !t.attachedDocumentUri.trim().isEmpty();
+  }
+
   public void setReadOnlyActions(boolean readOnlyActions) {
     this.readOnlyActions = readOnlyActions;
     notifyDataSetChanged();
   }
 
+  public void setHandoverSelectionEnabled(boolean enabled) {
+    this.handoverSelectionEnabled = enabled;
+    if (!enabled) {
+      selectedHandoverIds.clear();
+    }
+    notifyDataSetChanged();
+  }
+
+  public void setAllEligibleSelected(boolean selectAll) {
+    selectedHandoverIds.clear();
+    if (selectAll && handoverSelectionEnabled) {
+      for (DeliveryTask t : tasks) {
+        if (hasUploadedDocument(t)) {
+          selectedHandoverIds.add(t.id);
+        }
+      }
+    }
+    notifyDataSetChanged();
+    notifySelectionChanged();
+  }
+
+  @NonNull
+  public List<String> getSelectedHandoverIds() {
+    List<String> valid = new ArrayList<>();
+    for (DeliveryTask t : tasks) {
+      if (hasUploadedDocument(t) && selectedHandoverIds.contains(t.id)) {
+        valid.add(t.id);
+      }
+    }
+    return valid;
+  }
+
+  public int getEligibleHandoverCount() {
+    int count = 0;
+    for (DeliveryTask t : tasks) {
+      if (hasUploadedDocument(t)) count++;
+    }
+    return count;
+  }
+
+  private void notifySelectionChanged() {
+    if (listener != null) {
+      listener.onHandoverSelectionChanged(
+          getSelectedHandoverIds().size(), getEligibleHandoverCount());
+    }
+  }
+
   public void submitList(@NonNull List<DeliveryTask> newTasks) {
     tasks.clear();
     tasks.addAll(newTasks);
+    // Prune selections that are no longer in the visible eligible list
+    Set<String> validIds = new HashSet<>();
+    for (DeliveryTask t : tasks) {
+      if (hasUploadedDocument(t)) {
+        validIds.add(t.id);
+      }
+    }
+    selectedHandoverIds.retainAll(validIds);
     notifyDataSetChanged();
+    if (handoverSelectionEnabled) {
+      notifySelectionChanged();
+    }
   }
 
   @NonNull
@@ -74,6 +145,25 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
   @Override
   public void onBindViewHolder(@NonNull TaskHolder holder, int position) {
     DeliveryTask t = tasks.get(position);
+
+    boolean showCheckBox = handoverSelectionEnabled && hasUploadedDocument(t);
+    holder.binding.checkboxHandover.setOnCheckedChangeListener(null);
+    if (showCheckBox) {
+      holder.binding.checkboxHandover.setVisibility(View.VISIBLE);
+      holder.binding.checkboxHandover.setChecked(selectedHandoverIds.contains(t.id));
+      holder.binding.checkboxHandover.setOnCheckedChangeListener(
+          (btn, checked) -> {
+            if (checked) {
+              selectedHandoverIds.add(t.id);
+            } else {
+              selectedHandoverIds.remove(t.id);
+            }
+            notifySelectionChanged();
+          });
+    } else {
+      holder.binding.checkboxHandover.setVisibility(View.GONE);
+      holder.binding.checkboxHandover.setChecked(false);
+    }
 
     String companyTitle =
         (t.customerCompany != null && !t.customerCompany.trim().isEmpty())
@@ -253,8 +343,15 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     } else {
       base = "Assigned";
     }
+    if (DeliveryTask.HANDOVER_RECEIVED.equals(t.handoverStage)) {
+      return t.handoverVerifierName != null && !t.handoverVerifierName.trim().isEmpty()
+          ? "Handover Received • By: " + t.handoverVerifierName.trim()
+          : "Handover Received";
+    }
     if (t.handoverStage != null && !t.handoverStage.isEmpty()) {
-      return base + " • Handover Submitted";
+      return t.handoverVerifierName != null && !t.handoverVerifierName.trim().isEmpty()
+          ? base + " • Handover To: " + t.handoverVerifierName.trim()
+          : base + " • Pending Handover";
     }
     return base;
   }

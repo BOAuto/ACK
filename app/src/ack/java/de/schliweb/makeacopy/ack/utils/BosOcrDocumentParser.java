@@ -57,8 +57,17 @@ public final class BosOcrDocumentParser {
           "s.no",
           "item",
           "gstin",
+          "gst no",
           "pan no",
           "pan:",
+          "ph:",
+          "phone",
+          "mob:",
+          "mobile",
+          "tel:",
+          "email",
+          "e-mail",
+          "contact:",
           "state code",
           "place of supply",
           "invoice no",
@@ -509,7 +518,7 @@ public final class BosOcrDocumentParser {
       }
       return new AddressLineDecision(before, true, false);
     }
-    if (isStopLine(cleaned)) {
+    if (allowPincodeStop && isStopLine(cleaned)) {
       return new AddressLineDecision("", false, true);
     }
     return new AddressLineDecision(cleaned, false, false);

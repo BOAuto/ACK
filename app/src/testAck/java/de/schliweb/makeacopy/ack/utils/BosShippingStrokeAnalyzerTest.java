@@ -164,6 +164,30 @@ public class BosShippingStrokeAnalyzerTest {
     assertEquals("Chakan MIDC Phase II", gstRes.shippingAddress);
   }
 
+  @Test
+  public void handlesCompanyWithTableWordAndStringBasedStopWhenNoPincode() {
+    SyntheticPage page = new SyntheticPage(1000, 1400);
+    List<BosOcrDocumentParser.WordBox> boxes = new ArrayList<>();
+    // Shaded light-gray header region around the bold company line
+    page.fillRect(90, 235, 650, 275, 195);
+    page.drawLineWithBoxes(boxes, "Shipping Details", 120, 195, 26, 2, false);
+    page.drawLineWithBoxes(boxes, "Total Packaging Systems", 120, 240, 26, 4, false);
+    page.drawLineWithBoxes(boxes, "Plot 9, Bommasandra Phase I", 120, 282, 26, 2, false);
+    page.drawLineWithBoxes(boxes, "Ph: 080-99887766", 120, 322, 26, 2, false);
+
+    BosOcrDocumentParser.ParsedOcrDocument res =
+        BosOcrDocumentParser.parseWithBoxes(
+            "BOSI/00912/26-27",
+            boxes,
+            segments,
+            BosOcrDocumentParser.DOC_TYPE_INV,
+            page.width,
+            page.height,
+            page.sampler());
+    assertEquals("Total Packaging Systems", res.customerCompany);
+    assertEquals("Plot 9, Bommasandra Phase I", res.shippingAddress);
+  }
+
   /**
    * Minimal grayscale document rasterizer generating synthetic printed stems, crossbars, loops,
    * paper shadows, and optional underline borders inside OCR word bounds.

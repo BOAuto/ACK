@@ -41,7 +41,7 @@
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/bos_driver_tab_submitted" />
+            android:text="@string/bos_driver_tab_handover" />
     </com.google.android.material.tabs.TabLayout>
 
     <TextView
@@ -55,6 +55,27 @@
         android:text="@string/bos_driver_hint"
         android:textAppearance="?attr/textAppearanceBodySmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <LinearLayout
+        android:id="@+id/container_select_all"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainerLowest"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="2dp"
+        android:visibility="gone">
+
+        <CheckBox
+            android:id="@+id/checkbox_select_all"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="36dp"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"

@@ -42,6 +42,9 @@ public final class BosNavigator {
     if (LocalJsonBosStoreRepository.ROLE_INVOICE.equalsIgnoreCase(role)) {
       return R.id.ack_invoice;
     }
+    if (LocalJsonBosStoreRepository.ROLE_VERIFY.equalsIgnoreCase(role)) {
+      return R.id.ack_verify;
+    }
     return R.id.ack_role_placeholder;
   }
 

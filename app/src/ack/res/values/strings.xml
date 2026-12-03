@@ -110,22 +110,36 @@
     <string name="bos_driver_title">Driver Deliveries</string>
     <string name="bos_driver_tab_tasks">Tasks</string>
     <string name="bos_driver_tab_completed">Completed</string>
-    <string name="bos_driver_tab_submitted">Submitted</string>
+    <string name="bos_driver_tab_handover">Handover</string>
     <string name="bos_driver_hint">Expand card for address &amp; clickable Inv/DC actions</string>
     <string name="bos_driver_empty">No deliveries assigned to you yet</string>
-    <string name="bos_driver_empty_completed">No completed tasks awaiting handover</string>
-    <string name="bos_driver_empty_submitted">No tasks submitted for handover yet</string>
+    <string name="bos_driver_empty_completed">No completed tasks yet</string>
+    <string name="bos_driver_empty_handover">No pending handovers yet</string>
+    <string name="bos_driver_select_all_uploaded">Select All Uploaded (%1$d)</string>
+    <string name="bos_driver_no_uploaded_selected">Select at least one uploaded document to hand over</string>
+    <string name="bos_driver_no_verifier_found">No user with verify role found. Ask SuperUser to create one.</string>
+    <string name="bos_driver_pick_verifier_title">Select Accepting Verifier</string>
     <string name="bos_driver_initiate_handover">Initiate Handover (%1$d)</string>
     <string name="bos_driver_action_handover_one">Initiate Handover</string>
-    <string name="bos_driver_handover_confirm_title">Initiate Handover</string>
-    <string name="bos_driver_handover_confirm_msg">Submit %1$d completed task(s) for handover?</string>
-    <string name="bos_driver_handover_done">%1$d task(s) submitted for handover</string>
+    <string name="bos_driver_handover_confirm_title">Confirm Handover</string>
+    <string name="bos_driver_handover_confirm_msg">Hand over %1$d uploaded document(s) to %2$s?</string>
+    <string name="bos_driver_handover_done">%1$d document(s) moved to Handover (%2$s)</string>
     <string name="bos_action_upload_document">Upload Document</string>
     <string name="bos_action_delivered_without_ack">Delivered w/o Ack</string>
     <string name="bos_delivered_wo_ack_title">Select Reason (Delivered w/o Ack)</string>
     <string name="bos_action_undelivered">Undelivered</string>
     <string name="bos_task_note_hint">Optional note / reason</string>
     <string name="bos_upload_attached">Document attached to delivery task</string>
+
+    <!-- Verifier -->
+    <string name="bos_verify_title">Verify &amp; Receive Handover</string>
+    <string name="bos_verify_hint">Tap a pending handover task to view document or mark received</string>
+    <string name="bos_verify_empty">No pending handovers for you</string>
+    <string name="bos_verify_action_received">Mark Received</string>
+    <string name="bos_verify_action_view_doc">View Uploaded Document</string>
+    <string name="bos_verify_confirm_title">Confirm Handover Receipt</string>
+    <string name="bos_verify_confirm_msg">Mark document for %1$s (%2$s) as received? Handover will be completed and removed from the driver\'s phone.</string>
+    <string name="bos_verify_received_done">Handover marked received</string>
 
     <!-- Courier / Invoice -->
     <string name="bos_courier_title">Courier Dispatches</string>

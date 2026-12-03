@@ -47,6 +47,9 @@ public interface BosStoreRepository {
   @NonNull
   List<BosUser> getDriversForSegment(@NonNull String segment);
 
+  @NonNull
+  List<BosUser> getVerifiersForSegment(@NonNull String segment);
+
   void resetDriverPasscode(@NonNull String driverPhone);
 
   @NonNull
@@ -64,6 +67,10 @@ public interface BosStoreRepository {
   @NonNull
   List<DeliveryTask> getCourierTasksForSegmentScope(@NonNull String segment);
 
+  @NonNull
+  List<DeliveryTask> getTasksPendingVerifyForVerifier(
+      @NonNull String verifierPhone, @NonNull String verifierSegment);
+
   @Nullable
   DeliveryTask findTaskById(@NonNull String taskId);
 
@@ -79,7 +86,10 @@ public interface BosStoreRepository {
 
   void markTaskUndelivered(@NonNull String taskId, @Nullable String note);
 
-  void submitDriverHandover(@NonNull List<String> taskIds);
+  void submitDriverHandover(
+      @NonNull List<String> taskIds, @NonNull String verifierPhone, @Nullable String verifierName);
+
+  void markVerifierHandoverReceived(@NonNull String taskId);
 
   void updateCourierTaskStatus(@NonNull String taskId, @NonNull String status);
 

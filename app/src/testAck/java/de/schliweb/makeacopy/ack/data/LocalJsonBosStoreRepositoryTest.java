@@ -156,6 +156,11 @@ public class LocalJsonBosStoreRepositoryTest {
     repo.markTaskDeliveredWithAck(saved1.id, "content://pdf/1", "ack1.pdf", "signed");
     repo.markTaskDeliveredWithoutAck(saved2.id, "customer accepted");
 
+    repo.upsertUser(new BosUser("9444444444", "Vikram", "BLR", "verify", "1234"), null);
+    List<BosUser> verifiers = repo.getVerifiersForSegment("BLR");
+    assertEquals(1, verifiers.size());
+    assertEquals("9444444444", verifiers.get(0).phone);
+
     List<DeliveryTask> updated = repo.getTasksForDriver("9222222222");
     assertEquals(DeliveryTask.STATUS_DELIVERED_WITHOUT_ACK, updated.get(0).status);
     assertNull(updated.get(0).handoverStage);
@@ -163,10 +168,26 @@ public class LocalJsonBosStoreRepositoryTest {
     assertNull(updated.get(1).handoverStage);
     assertTrue("content://pdf/1".equals(updated.get(1).attachedDocumentUri));
 
-    repo.submitDriverHandover(Arrays.asList(saved1.id, saved2.id));
-    List<DeliveryTask> submitted = repo.getTasksForDriver("9222222222");
-    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, submitted.get(0).handoverStage);
-    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, submitted.get(1).handoverStage);
+    // Only uploaded-doc task (saved1) enters Handover; saved2 (Delivered w/o Ack) must stay out
+    repo.submitDriverHandover(Arrays.asList(saved1.id, saved2.id), "9444444444", "Vikram");
+    DeliveryTask afterHandover1 = repo.findTaskById(saved1.id);
+    DeliveryTask afterHandover2 = repo.findTaskById(saved2.id);
+    assertEquals(DeliveryTask.HANDOVER_PENDING_VERIFY, afterHandover1.handoverStage);
+    assertEquals("9444444444", afterHandover1.handoverVerifierPhone);
+    assertEquals("Vikram", afterHandover1.handoverVerifierName);
+    assertNull(afterHandover2.handoverStage);
+
+    List<DeliveryTask> verifierQueue = repo.getTasksPendingVerifyForVerifier("9444444444", "BLR");
+    assertEquals(1, verifierQueue.size());
+    assertEquals(saved1.id, verifierQueue.get(0).id);
+
+    // Once Verifier marks it received, task disappears from Driver's phone and Verifier queue
+    repo.markVerifierHandoverReceived(saved1.id);
+    assertEquals(DeliveryTask.HANDOVER_RECEIVED, repo.findTaskById(saved1.id).handoverStage);
+    assertEquals(0, repo.getTasksPendingVerifyForVerifier("9444444444", "BLR").size());
+    List<DeliveryTask> remainingDriverTasks = repo.getTasksForDriver("9222222222");
+    assertEquals(1, remainingDriverTasks.size());
+    assertEquals(saved2.id, remainingDriverTasks.get(0).id);
   }
 
   @Test

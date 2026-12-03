@@ -41,9 +41,9 @@ import java.util.List;
 import javax.inject.Inject;
 
 /**
- * Driver dashboard with 3 tabs (Tasks, Completed, Submitted) and collapsible delivery cards
- * supporting direct Call, clickable Inv/DC delivery actions, status modification, and handover
- * initiation.
+ * Driver dashboard with 3 tabs (Tasks, Completed, Handover) and collapsible delivery cards.
+ * Completed tasks with uploaded documents can be selectively checked (with Select All) and handed
+ * over to a Verifier user after confirmation.
  */
 @AndroidEntryPoint
 public class DriverFragment extends Fragment
@@ -51,7 +51,7 @@ public class DriverFragment extends Fragment
 
   static final int TAB_TASKS = 0;
   static final int TAB_COMPLETED = 1;
-  static final int TAB_SUBMITTED = 2;
+  static final int TAB_HANDOVER = 2;
 
   private static final String[] DELIVERED_WO_ACK_REASONS =
       new String[] {
@@ -116,14 +116,20 @@ public class DriverFragment extends Fragment
           public void onTabReselected(TabLayout.Tab tab) {}
         });
 
+    binding.checkboxSelectAll.setOnCheckedChangeListener(
+        (btn, isChecked) -> adapter.setAllEligibleSelected(isChecked));
+
     binding.buttonInitiateHandover.setOnClickListener(
         v -> {
-          if (currentTab != TAB_COMPLETED || visibleTabTasks.isEmpty()) return;
-          List<String> ids = new ArrayList<>(visibleTabTasks.size());
-          for (DeliveryTask t : visibleTabTasks) {
-            ids.add(t.id);
+          if (currentTab != TAB_COMPLETED) return;
+          List<String> selectedIds = adapter.getSelectedHandoverIds();
+          if (selectedIds.isEmpty()) {
+            Toast.makeText(
+                    requireContext(), R.string.bos_driver_no_uploaded_selected, Toast.LENGTH_SHORT)
+                .show();
+            return;
           }
-          confirmAndInitiateHandover(ids);
+          startVerifierSelectionAndHandover(selectedIds);
         });
 
     storeRepository
@@ -140,15 +146,16 @@ public class DriverFragment extends Fragment
   private void renderTabTasks() {
     if (binding == null) return;
     visibleTabTasks = filterTasksForTab(allDriverTasks, currentTab);
-    adapter.setReadOnlyActions(currentTab == TAB_SUBMITTED);
+    adapter.setReadOnlyActions(currentTab == TAB_HANDOVER);
+    adapter.setHandoverSelectionEnabled(currentTab == TAB_COMPLETED);
     adapter.submitList(visibleTabTasks);
 
     if (visibleTabTasks.isEmpty()) {
       binding.textEmptyDriver.setVisibility(View.VISIBLE);
       if (currentTab == TAB_COMPLETED) {
         binding.textEmptyDriver.setText(R.string.bos_driver_empty_completed);
-      } else if (currentTab == TAB_SUBMITTED) {
-        binding.textEmptyDriver.setText(R.string.bos_driver_empty_submitted);
+      } else if (currentTab == TAB_HANDOVER) {
+        binding.textEmptyDriver.setText(R.string.bos_driver_empty_handover);
       } else {
         binding.textEmptyDriver.setText(R.string.bos_driver_empty);
       }
@@ -156,12 +163,26 @@ public class DriverFragment extends Fragment
       binding.textEmptyDriver.setVisibility(View.GONE);
     }
 
-    if (currentTab == TAB_COMPLETED && !visibleTabTasks.isEmpty()) {
-      binding.buttonInitiateHandover.setVisibility(View.VISIBLE);
+    onHandoverSelectionChanged(
+        adapter.getSelectedHandoverIds().size(), adapter.getEligibleHandoverCount());
+  }
+
+  @Override
+  public void onHandoverSelectionChanged(int selectedCount, int eligibleCount) {
+    if (binding == null) return;
+    boolean showControls = currentTab == TAB_COMPLETED && eligibleCount > 0;
+    binding.containerSelectAll.setVisibility(showControls ? View.VISIBLE : View.GONE);
+    binding.buttonInitiateHandover.setVisibility(showControls ? View.VISIBLE : View.GONE);
+    if (showControls) {
+      binding.checkboxSelectAll.setText(
+          getString(R.string.bos_driver_select_all_uploaded, eligibleCount));
+      binding.checkboxSelectAll.setOnCheckedChangeListener(null);
+      binding.checkboxSelectAll.setChecked(selectedCount > 0 && selectedCount == eligibleCount);
+      binding.checkboxSelectAll.setOnCheckedChangeListener(
+          (btn, isChecked) -> adapter.setAllEligibleSelected(isChecked));
+
       binding.buttonInitiateHandover.setText(
-          getString(R.string.bos_driver_initiate_handover, visibleTabTasks.size()));
-    } else {
-      binding.buttonInitiateHandover.setVisibility(View.GONE);
+          getString(R.string.bos_driver_initiate_handover, selectedCount));
     }
   }
 
@@ -169,14 +190,19 @@ public class DriverFragment extends Fragment
   static List<DeliveryTask> filterTasksForTab(@NonNull List<DeliveryTask> tasks, int tabIndex) {
     List<DeliveryTask> filtered = new ArrayList<>();
     for (DeliveryTask t : tasks) {
-      boolean isSubmitted = t.handoverStage != null && !t.handoverStage.trim().isEmpty();
+      if (DeliveryTask.HANDOVER_RECEIVED.equals(t.handoverStage)) {
+        continue;
+      }
+      boolean isHandoverPending =
+          DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage)
+              || (t.handoverStage != null && !t.handoverStage.trim().isEmpty());
       boolean isPending = t.status == null || DeliveryTask.STATUS_ASSIGNED.equals(t.status);
-      if (tabIndex == TAB_SUBMITTED) {
-        if (isSubmitted) filtered.add(t);
+      if (tabIndex == TAB_HANDOVER) {
+        if (isHandoverPending) filtered.add(t);
       } else if (tabIndex == TAB_COMPLETED) {
-        if (!isPending && !isSubmitted) filtered.add(t);
+        if (!isPending && !isHandoverPending) filtered.add(t);
       } else {
-        if (isPending && !isSubmitted) filtered.add(t);
+        if (isPending && !isHandoverPending) filtered.add(t);
       }
     }
     return filtered;
@@ -184,7 +210,7 @@ public class DriverFragment extends Fragment
 
   @Override
   public void onTaskClick(@NonNull DeliveryTask task) {
-    if (currentTab == TAB_SUBMITTED) return;
+    if (currentTab == TAB_HANDOVER) return;
     String title =
         (task.customerCompany != null && !task.customerCompany.isEmpty())
             ? task.customerCompany
@@ -196,7 +222,7 @@ public class DriverFragment extends Fragment
 
   @Override
   public void onDocumentClick(@NonNull DeliveryTask task, @NonNull String docRef) {
-    if (currentTab == TAB_SUBMITTED) return;
+    if (currentTab == TAB_HANDOVER) return;
     String title =
         (task.customerCompany != null && !task.customerCompany.isEmpty())
             ? docRef + " • " + task.customerCompany
@@ -233,9 +259,9 @@ public class DriverFragment extends Fragment
     options.add(getString(R.string.bos_action_undelivered));
     actions.add(() -> promptUndeliveredNote(task));
 
-    if (currentTab == TAB_COMPLETED) {
+    if (currentTab == TAB_COMPLETED && DeliveryTaskAdapter.hasUploadedDocument(task)) {
       options.add(getString(R.string.bos_driver_action_handover_one));
-      actions.add(() -> confirmAndInitiateHandover(Collections.singletonList(task.id)));
+      actions.add(() -> startVerifierSelectionAndHandover(Collections.singletonList(task.id)));
     }
 
     boolean hasReceiverPhone = task.receiverPhone != null && !task.receiverPhone.trim().isEmpty();
@@ -267,20 +293,56 @@ public class DriverFragment extends Fragment
         .show();
   }
 
-  private void confirmAndInitiateHandover(@NonNull List<String> taskIds) {
+  private void startVerifierSelectionAndHandover(@NonNull List<String> taskIds) {
+    if (taskIds.isEmpty() || driverUser == null) return;
+    String seg = driverUser.segment != null ? driverUser.segment : "BLR";
+    List<BosUser> verifiers = storeRepository.getVerifiersForSegment(seg);
+    if (verifiers.isEmpty()) {
+      Toast.makeText(requireContext(), R.string.bos_driver_no_verifier_found, Toast.LENGTH_LONG)
+          .show();
+      return;
+    }
+    if (verifiers.size() == 1) {
+      confirmAndInitiateHandover(taskIds, verifiers.get(0));
+      return;
+    }
+
+    String[] labels = new String[verifiers.size()];
+    for (int i = 0; i < verifiers.size(); i++) {
+      BosUser v = verifiers.get(i);
+      labels[i] = v.name + " (" + v.phone + ")";
+    }
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_driver_pick_verifier_title)
+        .setCancelable(false)
+        .setItems(
+            labels,
+            (dialog, which) -> {
+              if (which >= 0 && which < verifiers.size()) {
+                confirmAndInitiateHandover(taskIds, verifiers.get(which));
+              }
+            })
+        .setNegativeButton(R.string.bos_cancel, null)
+        .show();
+  }
+
+  private void confirmAndInitiateHandover(
+      @NonNull List<String> taskIds, @NonNull BosUser verifier) {
     if (taskIds.isEmpty()) return;
+    String verifierLabel = verifier.name + " (" + verifier.phone + ")";
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.bos_driver_handover_confirm_title)
-        .setMessage(getString(R.string.bos_driver_handover_confirm_msg, taskIds.size()))
+        .setMessage(
+            getString(R.string.bos_driver_handover_confirm_msg, taskIds.size(), verifierLabel))
         .setCancelable(false)
         .setNegativeButton(R.string.bos_cancel, null)
         .setPositiveButton(
             R.string.bos_confirm,
             (d, w) -> {
-              storeRepository.submitDriverHandover(taskIds);
+              storeRepository.submitDriverHandover(taskIds, verifier.phone, verifier.name);
               Toast.makeText(
                       requireContext(),
-                      getString(R.string.bos_driver_handover_done, taskIds.size()),
+                      getString(R.string.bos_driver_handover_done, taskIds.size(), verifier.name),
                       Toast.LENGTH_SHORT)
                   .show();
             })
