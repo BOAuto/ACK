@@ -184,7 +184,7 @@ public class WarehouseAssignTabFragment extends Fragment {
   private void launchContactPicker() {
     saveDraft();
     Intent intent =
-        new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE);
+        new Intent(Intent.ACTION_PICK).setType(ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE);
     try {
       pickContactLauncher.launch(intent);
     } catch (ActivityNotFoundException ex) {
@@ -214,7 +214,7 @@ public class WarehouseAssignTabFragment extends Fragment {
         }
         saveDraft();
       }
-    } catch (SecurityException | RuntimeException ex) {
+    } catch (RuntimeException ex) {
       Toast.makeText(requireContext(), R.string.bos_no_contacts_app, Toast.LENGTH_SHORT).show();
     }
   }
