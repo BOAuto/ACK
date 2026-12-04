@@ -214,7 +214,30 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
       boolean isDocket,
       @NonNull Consumer<Uri> onSuccess,
       @NonNull Consumer<String> onError) {
-    String fileId = isDocket ? task.docketDriveFileId : task.ackDriveFileId;
+    fetchDocumentToLocalCacheAsync(
+        task,
+        isDocket
+            ? DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET
+            : DriveSyncModels.PendingSyncOp.DOC_ROLE_ACK,
+        onSuccess,
+        onError);
+  }
+
+  public void fetchDocumentToLocalCacheAsync(
+      @NonNull DeliveryTask task,
+      @NonNull String docRole,
+      @NonNull Consumer<Uri> onSuccess,
+      @NonNull Consumer<String> onError) {
+    String fileId;
+    if (DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET.equals(docRole)) {
+      fileId = task.docketDriveFileId;
+    } else if (DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_INV.equals(docRole)) {
+      fileId = task.scannedInvDriveFileId;
+    } else if (DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_DC.equals(docRole)) {
+      fileId = task.scannedDcDriveFileId;
+    } else {
+      fileId = task.ackDriveFileId;
+    }
     if (fileId == null || fileId.trim().isEmpty()) {
       onError.accept("No Drive file linked to this task.");
       return;
@@ -241,7 +264,7 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
             String safeName =
                 DriveSyncModels.resolveDriveFileName(
                     task,
-                    isDocket,
+                    docRole,
                     dl.mimeType != null && dl.mimeType.contains("image") ? "jpg" : "pdf");
             File outFile = new File(cacheDir, safeName);
             try (FileOutputStream fos = new FileOutputStream(outFile)) {
@@ -251,7 +274,7 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
             Uri providerUri =
                 FileProvider.getUriForFile(
                     appContext, appContext.getPackageName() + ".fileprovider", outFile);
-            localDelegate.setLocalDocumentUri(task.id, isDocket, providerUri.toString());
+            localDelegate.setLocalDocumentUri(task.id, docRole, providerUri.toString());
             onSuccess.accept(providerUri);
           } catch (IOException | RuntimeException ex) {
             onError.accept(ex.getMessage() != null ? ex.getMessage() : "Download failed.");
@@ -260,7 +283,18 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
   }
 
   private void enqueueFileAndPush(@NonNull String taskId, boolean isDocket, @Nullable String uri) {
+    enqueueFileAndPush(
+        taskId,
+        isDocket
+            ? DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET
+            : DriveSyncModels.PendingSyncOp.DOC_ROLE_ACK,
+        uri);
+  }
+
+  private void enqueueFileAndPush(
+      @NonNull String taskId, @NonNull String docRole, @Nullable String uri) {
     if (!syncConfig.isConfigured()) return;
+    boolean isDocket = DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET.equals(docRole);
     synchronized (queueLock) {
       List<DriveSyncModels.PendingSyncOp> ops = readQueueLocked();
       long now = System.currentTimeMillis();
@@ -271,6 +305,7 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
                 DriveSyncModels.PendingSyncOp.OP_UPLOAD_FILE,
                 taskId,
                 isDocket,
+                docRole,
                 uri.trim(),
                 now));
       }
@@ -365,9 +400,10 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
       return;
     }
 
+    String docRole = op.effectiveDocRole();
     String lowerUri = op.localUri.toLowerCase(Locale.ROOT);
     boolean isImage =
-        op.isDocket
+        DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET.equals(docRole)
             || lowerUri.endsWith(".jpg")
             || lowerUri.endsWith(".jpeg")
             || lowerUri.endsWith(".png");
@@ -375,8 +411,8 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
     String ext = isImage ? "jpg" : "pdf";
     String segment = DriveSyncModels.resolveDriveSegment(task);
     String fy = DriveSyncModels.resolveDriveFinancialYear(task);
-    String folderKind = DriveSyncModels.resolveDriveFolderKind(task, op.isDocket);
-    String fileName = DriveSyncModels.resolveDriveFileName(task, op.isDocket, ext);
+    String folderKind = DriveSyncModels.resolveDriveFolderKind(task, docRole);
+    String fileName = DriveSyncModels.resolveDriveFileName(task, docRole, ext);
 
     DriveSyncModels.UploadFileResponse resp =
         client.uploadFile(
@@ -385,6 +421,7 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
             segment,
             fy,
             folderKind,
+            docRole,
             fileName,
             mime,
             bytes);
@@ -393,7 +430,7 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
     }
     localDelegate.attachDriveFileMetadata(
         task.id,
-        op.isDocket,
+        docRole,
         resp.fileId,
         resp.drivePath != null ? resp.drivePath : (segment + "/" + fy + "/" + folderKind));
   }
@@ -561,11 +598,7 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
   @Override
   public DeliveryTask assignDeliveryTask(@NonNull DeliveryTask task) {
     DeliveryTask saved = localDelegate.assignDeliveryTask(task);
-    if (saved.docketCopyUri != null && !saved.docketCopyUri.trim().isEmpty()) {
-      enqueueFileAndPush(saved.id, true, saved.docketCopyUri);
-    } else {
-      enqueueStorePush();
-    }
+    enqueueOriginDocumentsForTasks(java.util.Collections.singletonList(saved));
     return saved;
   }
 
@@ -573,17 +606,32 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
   @Override
   public List<DeliveryTask> assignDeliveryTasksBatch(@NonNull List<DeliveryTask> tasks) {
     List<DeliveryTask> savedList = localDelegate.assignDeliveryTasksBatch(tasks);
+    enqueueOriginDocumentsForTasks(savedList);
+    return savedList;
+  }
+
+  private void enqueueOriginDocumentsForTasks(@NonNull List<DeliveryTask> savedList) {
     boolean enqueuedAnyFile = false;
     for (DeliveryTask saved : savedList) {
       if (saved.docketCopyUri != null && !saved.docketCopyUri.trim().isEmpty()) {
-        enqueueFileAndPush(saved.id, true, saved.docketCopyUri);
+        enqueueFileAndPush(
+            saved.id, DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET, saved.docketCopyUri);
+        enqueuedAnyFile = true;
+      }
+      if (saved.scannedInvImageUri != null && !saved.scannedInvImageUri.trim().isEmpty()) {
+        enqueueFileAndPush(
+            saved.id, DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_INV, saved.scannedInvImageUri);
+        enqueuedAnyFile = true;
+      }
+      if (saved.scannedDcImageUri != null && !saved.scannedDcImageUri.trim().isEmpty()) {
+        enqueueFileAndPush(
+            saved.id, DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_DC, saved.scannedDcImageUri);
         enqueuedAnyFile = true;
       }
     }
     if (!enqueuedAnyFile) {
       enqueueStorePush();
     }
-    return savedList;
   }
 
   @NonNull
@@ -857,9 +905,24 @@ public class SyncedBosStoreRepository implements BosStoreRepository {
   }
 
   @Override
+  public void attachDriveFileMetadata(
+      @NonNull String taskId,
+      @NonNull String docRole,
+      @NonNull String driveFileId,
+      @NonNull String drivePath) {
+    localDelegate.attachDriveFileMetadata(taskId, docRole, driveFileId, drivePath);
+  }
+
+  @Override
   public void setLocalDocumentUri(
       @NonNull String taskId, boolean isDocket, @NonNull String localUri) {
     localDelegate.setLocalDocumentUri(taskId, isDocket, localUri);
+  }
+
+  @Override
+  public void setLocalDocumentUri(
+      @NonNull String taskId, @NonNull String docRole, @NonNull String localUri) {
+    localDelegate.setLocalDocumentUri(taskId, docRole, localUri);
   }
 
   @Override

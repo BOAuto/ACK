@@ -185,18 +185,54 @@ public final class BosUiUtils {
       @NonNull de.schliweb.makeacopy.ack.data.BosStoreRepository storeRepository,
       @NonNull de.schliweb.makeacopy.ack.data.DeliveryTask task,
       boolean isDocket) {
-    android.content.Context ctx = fragment.requireContext();
-    String title =
+    openOrDownloadDocumentByRole(
+        fragment,
+        storeRepository,
+        task,
         isDocket
-            ? ctx.getString(de.schliweb.makeacopy.R.string.bos_view_docket_scan_title)
-            : ctx.getString(de.schliweb.makeacopy.R.string.bos_view_final_ack_title);
-    String localUri = isDocket ? task.docketCopyUri : task.attachedDocumentUri;
+            ? de.schliweb.makeacopy.ack.sync.DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET
+            : de.schliweb.makeacopy.ack.sync.DriveSyncModels.PendingSyncOp.DOC_ROLE_ACK);
+  }
+
+  /**
+   * Opens any task-linked document role ({@code ACK}, {@code DOCKET}, {@code ORIGIN_INV}, or {@code
+   * ORIGIN_DC}) locally or fetches it on demand from Google Drive.
+   */
+  public static void openOrDownloadDocumentByRole(
+      @NonNull androidx.fragment.app.Fragment fragment,
+      @NonNull de.schliweb.makeacopy.ack.data.BosStoreRepository storeRepository,
+      @NonNull de.schliweb.makeacopy.ack.data.DeliveryTask task,
+      @NonNull String docRole) {
+    android.content.Context ctx = fragment.requireContext();
+    String title;
+    String localUri;
+    String driveId;
+    if (de.schliweb.makeacopy.ack.sync.DriveSyncModels.PendingSyncOp.DOC_ROLE_DOCKET.equals(
+        docRole)) {
+      title = ctx.getString(de.schliweb.makeacopy.R.string.bos_view_docket_scan_title);
+      localUri = task.docketCopyUri;
+      driveId = task.docketDriveFileId;
+    } else if (de.schliweb.makeacopy.ack.sync.DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_INV
+        .equals(docRole)) {
+      title = ctx.getString(de.schliweb.makeacopy.R.string.bos_view_inv_scan_title);
+      localUri = task.scannedInvImageUri;
+      driveId = task.scannedInvDriveFileId;
+    } else if (de.schliweb.makeacopy.ack.sync.DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_DC
+        .equals(docRole)) {
+      title = ctx.getString(de.schliweb.makeacopy.R.string.bos_view_dc_scan_title);
+      localUri = task.scannedDcImageUri;
+      driveId = task.scannedDcDriveFileId;
+    } else {
+      title = ctx.getString(de.schliweb.makeacopy.R.string.bos_view_final_ack_title);
+      localUri = task.attachedDocumentUri;
+      driveId = task.ackDriveFileId;
+    }
+
     if (localUri != null && !localUri.trim().isEmpty() && isUriLocallyReadable(ctx, localUri)) {
       showProcessedDocumentDialog(ctx, localUri, title);
       return;
     }
 
-    String driveId = isDocket ? task.docketDriveFileId : task.ackDriveFileId;
     if (driveId != null
         && !driveId.trim().isEmpty()
         && storeRepository
@@ -206,7 +242,7 @@ public final class BosUiUtils {
           .show();
       synced.fetchDocumentToLocalCacheAsync(
           task,
-          isDocket,
+          docRole,
           uri -> {
             if (!fragment.isAdded()) return;
             fragment
@@ -337,9 +373,46 @@ public final class BosUiUtils {
   }
 
   /**
-   * Appends View Final Scan actions for any locally retained cropped Invoice or Challan images on a
-   * {@link de.schliweb.makeacopy.ack.data.DeliveryTask}.
+   * Appends View Final Scan actions for any locally retained or Drive-backed cropped Invoice or
+   * Challan documents on a {@link de.schliweb.makeacopy.ack.data.DeliveryTask}.
    */
+  public static void appendScannedOriginDocActions(
+      @NonNull androidx.fragment.app.Fragment fragment,
+      @NonNull de.schliweb.makeacopy.ack.data.BosStoreRepository storeRepository,
+      @NonNull de.schliweb.makeacopy.ack.data.DeliveryTask task,
+      @NonNull java.util.List<String> options,
+      @NonNull java.util.List<Runnable> actions) {
+    android.content.Context context = fragment.requireContext();
+    boolean hasInv =
+        isUriLocallyReadable(context, task.scannedInvImageUri)
+            || (task.scannedInvDriveFileId != null && !task.scannedInvDriveFileId.trim().isEmpty());
+    if (hasInv) {
+      options.add(context.getString(de.schliweb.makeacopy.R.string.bos_view_scanned_inv_action));
+      actions.add(
+          () ->
+              openOrDownloadDocumentByRole(
+                  fragment,
+                  storeRepository,
+                  task,
+                  de.schliweb.makeacopy.ack.sync.DriveSyncModels.PendingSyncOp
+                      .DOC_ROLE_ORIGIN_INV));
+    }
+    boolean hasDc =
+        isUriLocallyReadable(context, task.scannedDcImageUri)
+            || (task.scannedDcDriveFileId != null && !task.scannedDcDriveFileId.trim().isEmpty());
+    if (hasDc) {
+      options.add(context.getString(de.schliweb.makeacopy.R.string.bos_view_scanned_dc_action));
+      actions.add(
+          () ->
+              openOrDownloadDocumentByRole(
+                  fragment,
+                  storeRepository,
+                  task,
+                  de.schliweb.makeacopy.ack.sync.DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_DC));
+    }
+  }
+
+  /** Local-only overload retained for callers without repository context. */
   public static void appendScannedOriginDocActions(
       @NonNull android.content.Context context,
       @NonNull de.schliweb.makeacopy.ack.data.DeliveryTask task,

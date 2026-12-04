@@ -339,9 +339,10 @@ public class WarehouseAssignTabFragment extends Fragment {
     } else {
       mode = BosScanJobProcessor.MODE_WAREHOUSE_DC;
     }
+    boolean multiPage = !BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(docType);
     Bundle args = new Bundle();
     args.putString(BosQuickCaptureFragment.ARG_MODE, mode);
-    args.putBoolean(BosQuickCaptureFragment.ARG_MULTI_PAGE, false);
+    args.putBoolean(BosQuickCaptureFragment.ARG_MULTI_PAGE, multiPage);
     NavHostFragment.findNavController(this).navigate(R.id.ack_quick_capture, args);
   }
 
@@ -417,7 +418,8 @@ public class WarehouseAssignTabFragment extends Fragment {
       binding.editShippingAddress.setText(parsed.shippingAddress.trim());
     }
 
-    String docLabel = isInv ? "Invoice" : "DC";
+    String pageTag = parsed.pageCount > 1 ? (" • " + parsed.pageCount + "p") : "";
+    String docLabel = (isInv ? "Invoice" : "DC") + pageTag;
     String docNum =
         parsed.documentNumber != null && !parsed.documentNumber.isEmpty()
             ? parsed.documentNumber
@@ -1041,6 +1043,9 @@ public class WarehouseAssignTabFragment extends Fragment {
   }
 
   private void performFinalAssignment(List<DeliveryTask> toAssign, boolean isCourier) {
+    for (DeliveryTask task : toAssign) {
+      finalizeTaskDocumentFileNames(task);
+    }
     storeRepository.assignDeliveryTasksBatch(toAssign);
     clearDocumentFields();
     if (isCourier) {
@@ -1065,6 +1070,29 @@ public class WarehouseAssignTabFragment extends Fragment {
             ? getString(R.string.bos_assign_success)
             : getString(R.string.bos_assign_batch_success, toAssign.size());
     Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+  }
+
+  private void finalizeTaskDocumentFileNames(@NonNull DeliveryTask task) {
+    android.content.Context ctx = requireContext();
+    if (task.scannedInvImageUri != null && task.invoiceNumber != null) {
+      task.scannedInvImageUri =
+          BosScanJobProcessor.renameProcessedFileToDocRef(
+              ctx, task.scannedInvImageUri, task.invoiceNumber, null);
+    }
+    if (task.scannedDcImageUri != null && task.challanNumber != null) {
+      task.scannedDcImageUri =
+          BosScanJobProcessor.renameProcessedFileToDocRef(
+              ctx, task.scannedDcImageUri, task.challanNumber, null);
+    }
+    String primaryRef =
+        (task.invoiceNumber != null && !task.invoiceNumber.trim().isEmpty())
+            ? task.invoiceNumber
+            : task.challanNumber;
+    if (task.docketCopyUri != null && primaryRef != null) {
+      task.docketCopyUri =
+          BosScanJobProcessor.renameProcessedFileToDocRef(
+              ctx, task.docketCopyUri, primaryRef, "_docket");
+    }
   }
 
   private void clearDocumentFields() {

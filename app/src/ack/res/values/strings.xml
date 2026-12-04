@@ -249,14 +249,21 @@
 
     <!-- 1-Tap Quick Auto Capture -->
     <string name="bos_quick_capture_title">Quick Auto Capture</string>
-    <string name="bos_quick_capture_hint">Point at white sheet (top fold &amp; bottom edges handled automatically). Tap shutter for each page.</string>
-    <string name="bos_quick_capture_shutter">Capture Page</string>
-    <string name="bos_quick_capture_done">Process (%1$d)</string>
-    <string name="bos_quick_capture_undo">Undo</string>
+    <string name="bos_quick_capture_title_inv">Scan Invoice (Multi-Page)</string>
+    <string name="bos_quick_capture_title_dc">Scan Challan / DC (Multi-Page)</string>
+    <string name="bos_quick_capture_title_docket">Scan Courier Docket</string>
+    <string name="bos_quick_capture_title_ack">Scan ACK Document</string>
+    <string name="bos_quick_capture_hint">Capture pages in order (Page 1, Page 2, ...). Auto-crops white sheets cleanly.</string>
+    <string name="bos_quick_capture_shutter">Capture Page 1</string>
+    <string name="bos_quick_capture_add_page">Add Page %1$d</string>
+    <string name="bos_quick_capture_done">Submit (%1$d)</string>
+    <string name="bos_quick_capture_undo">Remove Last</string>
     <string name="bos_quick_capture_flash">Flash</string>
     <string name="bos_quick_capture_count">%1$d page(s)</string>
+    <string name="bos_quick_capture_order_ready">Ready for Page 1</string>
+    <string name="bos_quick_capture_order_prefix">Ordered: %1$s</string>
     <string name="bos_quick_capture_manual">Manual Crop Scan</string>
-    <string name="bos_quick_capture_queued">Queued %1$d page(s) for background processing</string>
+    <string name="bos_quick_capture_queued">Submitted %1$d ordered page(s) for background processing</string>
 
     <!-- Final Processed Scan Viewer -->
     <string name="bos_view_processed_scan">View Final Scan</string>

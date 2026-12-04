@@ -26,11 +26,13 @@ import com.google.gson.reflect.TypeToken;
 import de.schliweb.makeacopy.ack.data.BosStore;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
+import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.scanner.BosScanImagePolisher;
 import de.schliweb.makeacopy.ack.scanner.BosWhitePaperQuadSolver;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosShippingStrokeAnalyzer;
+import de.schliweb.makeacopy.ack.utils.BosValidation;
 import de.schliweb.makeacopy.ml.docquad.DocQuadRunner;
 import de.schliweb.makeacopy.utils.export.PageFormat;
 import de.schliweb.makeacopy.utils.export.PdfCreator;
@@ -312,7 +314,45 @@ public class BosScanJobProcessor {
     if (job.taskId == null || job.taskId.trim().isEmpty()) {
       throw new IOException("Missing taskId for ACK job");
     }
-    File pdfFile = new File(outDir, "ack_" + job.jobId + ".pdf");
+    DeliveryTask task = storeRepository.findTaskById(job.taskId);
+    String docRef = resolveTaskDocRef(task);
+    String baseName =
+        docRef != null
+            ? BosValidation.toSafeFileBaseName(docRef, "ack_" + job.jobId) + "_ack"
+            : "ack_" + job.jobId;
+    File pdfFile = new File(outDir, baseName + ".pdf");
+    writeOrderedPdf(pdfFile, pageFiles, null);
+
+    Uri providerUri =
+        FileProvider.getUriForFile(
+            appContext, appContext.getPackageName() + ".fileprovider", pdfFile);
+    String title = pdfFile.getName() + " (" + pageFiles.size() + "p)";
+    if (MODE_COURIER_ACK.equals(job.mode)) {
+      String actorPhone = job.actorPhone;
+      String actorName = job.actorName;
+      if (actorPhone == null) {
+        actorPhone = sessionManager.getLoggedInPhone();
+      }
+      if (actorName == null && actorPhone != null) {
+        BosUser u = storeRepository.findUserByPhone(actorPhone);
+        if (u != null) actorName = u.name;
+      }
+      storeRepository.markCourierAckReceived(
+          job.taskId, providerUri.toString(), title, null, actorPhone, actorName);
+    } else {
+      storeRepository.markTaskDeliveredWithAck(job.taskId, providerUri.toString(), title, null);
+    }
+  }
+
+  private void writeOrderedPdf(
+      @NonNull File pdfFile,
+      @NonNull List<File> pageFiles,
+      @Nullable List<List<RecognizedWord>> wordsPerPage)
+      throws IOException {
+    if (pdfFile.exists() && !pdfFile.delete()) {
+      // Fall back cleanly by overwriting or creating timestamped sibling
+      pdfFile = new File(pdfFile.getParentFile(), "tmp_" + pdfFile.getName());
+    }
     PdfCreator.PageSource source =
         new PdfCreator.PageSource() {
           @Override
@@ -327,6 +367,10 @@ public class BosScanJobProcessor {
 
           @Override
           public List<RecognizedWord> loadWords(int index) {
+            if (wordsPerPage != null && index >= 0 && index < wordsPerPage.size()) {
+              List<RecognizedWord> list = wordsPerPage.get(index);
+              return list != null ? list : Collections.emptyList();
+            }
             return Collections.emptyList();
           }
 
@@ -353,26 +397,18 @@ public class BosScanJobProcessor {
     if (written == null || !pdfFile.isFile() || pdfFile.length() == 0) {
       throw new IOException("Failed building A4 PDF");
     }
+  }
 
-    Uri providerUri =
-        FileProvider.getUriForFile(
-            appContext, appContext.getPackageName() + ".fileprovider", pdfFile);
-    String title = "ack_" + job.jobId + ".pdf (" + pageFiles.size() + "p)";
-    if (MODE_COURIER_ACK.equals(job.mode)) {
-      String actorPhone = job.actorPhone;
-      String actorName = job.actorName;
-      if (actorPhone == null) {
-        actorPhone = sessionManager.getLoggedInPhone();
-      }
-      if (actorName == null && actorPhone != null) {
-        BosUser u = storeRepository.findUserByPhone(actorPhone);
-        if (u != null) actorName = u.name;
-      }
-      storeRepository.markCourierAckReceived(
-          job.taskId, providerUri.toString(), title, null, actorPhone, actorName);
-    } else {
-      storeRepository.markTaskDeliveredWithAck(job.taskId, providerUri.toString(), title, null);
+  @Nullable
+  private static String resolveTaskDocRef(@Nullable DeliveryTask task) {
+    if (task == null) return null;
+    if (task.invoiceNumber != null && !task.invoiceNumber.trim().isEmpty()) {
+      return task.invoiceNumber.trim();
     }
+    if (task.challanNumber != null && !task.challanNumber.trim().isEmpty()) {
+      return task.challanNumber.trim();
+    }
+    return null;
   }
 
   private void finalizeDocketJob(
@@ -390,6 +426,7 @@ public class BosScanJobProcessor {
     parsed.docType = BosOcrDocumentParser.DOC_TYPE_DOCKET;
     parsed.docketCopyUri = providerUri.toString();
     parsed.processedImageUri = providerUri.toString();
+    parsed.pageCount = 1;
     sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));
     sessionManager.setPendingWarehouseScanType(null);
     long prev =
@@ -400,50 +437,118 @@ public class BosScanJobProcessor {
   private void finalizeWarehouseOcrJob(
       @NonNull ScanJob job, @NonNull File outDir, @NonNull List<File> pageFiles)
       throws IOException {
-    File srcPage = pageFiles.get(0);
-    File previewOut = new File(outDir, "ocr_" + job.jobId + ".jpg");
-    if (!srcPage.renameTo(previewOut)) {
-      copyFile(srcPage, previewOut);
-    }
-    pruneOldPreviews(outDir, "ocr_", 24);
-    Uri previewUri =
-        FileProvider.getUriForFile(
-            appContext, appContext.getPackageName() + ".fileprovider", previewOut);
+    String scanType =
+        MODE_WAREHOUSE_INV.equals(job.mode)
+            ? BosOcrDocumentParser.DOC_TYPE_INV
+            : BosOcrDocumentParser.DOC_TYPE_DC;
+    BosStore snapshot = storeRepository.getSnapshot();
 
-    Bitmap page1 = BitmapFactory.decodeFile(previewOut.getAbsolutePath());
-    if (page1 == null) {
-      throw new IOException("Failed loading polished invoice/challan page");
-    }
+    List<BosOcrDocumentParser.ParsedOcrDocument> perPageParsed = new ArrayList<>();
+    List<List<RecognizedWord>> wordsPerPage = new ArrayList<>();
+
     try (OCRHelper ocr = new OCRHelper(appContext)) {
       ocr.setLanguage("latin");
       ocr.setPaddleHighQualityDetectionEnabled(true);
-      OCRHelper.OcrResultWords result = ocr.runOcrWithWords(page1);
-      BosShippingStrokeAnalyzer.LineRoiSampler sampler =
-          BosShippingStrokeAnalyzer.createBitmapSampler(page1, 0);
-      String scanType =
-          MODE_WAREHOUSE_INV.equals(job.mode)
-              ? BosOcrDocumentParser.DOC_TYPE_INV
-              : BosOcrDocumentParser.DOC_TYPE_DC;
-      BosStore snapshot = storeRepository.getSnapshot();
-      BosOcrDocumentParser.ParsedOcrDocument parsed =
-          BosOcrDocumentParser.parse(
-              result.text,
-              result.words,
-              snapshot.segments,
-              scanType,
-              page1.getWidth(),
-              page1.getHeight(),
-              sampler);
-      parsed.processedImageUri = previewUri.toString();
-      sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));
-      sessionManager.setPendingWarehouseScanType(null);
-      long prev =
-          warehouseScanResultTick.getValue() != null ? warehouseScanResultTick.getValue() : 0L;
-      warehouseScanResultTick.postValue(prev + 1L);
-    } finally {
-      if (!page1.isRecycled()) {
-        page1.recycle();
+      for (int i = 0; i < pageFiles.size(); i++) {
+        Bitmap pageBmp = BitmapFactory.decodeFile(pageFiles.get(i).getAbsolutePath());
+        if (pageBmp == null) {
+          throw new IOException("Failed loading polished page " + (i + 1));
+        }
+        try {
+          OCRHelper.OcrResultWords result = ocr.runOcrWithWords(pageBmp);
+          wordsPerPage.add(result.words != null ? result.words : Collections.emptyList());
+          BosShippingStrokeAnalyzer.LineRoiSampler sampler =
+              BosShippingStrokeAnalyzer.createBitmapSampler(pageBmp, 0);
+          BosOcrDocumentParser.ParsedOcrDocument parsedPage =
+              BosOcrDocumentParser.parse(
+                  result.text,
+                  result.words,
+                  snapshot.segments,
+                  scanType,
+                  pageBmp.getWidth(),
+                  pageBmp.getHeight(),
+                  sampler);
+          perPageParsed.add(parsedPage);
+        } finally {
+          if (!pageBmp.isRecycled()) {
+            pageBmp.recycle();
+          }
+        }
       }
+    }
+
+    BosOcrDocumentParser.ParsedOcrDocument merged =
+        BosOcrDocumentParser.mergeMultiPageResults(perPageParsed, scanType);
+
+    String fallbackPrefix =
+        (BosOcrDocumentParser.DOC_TYPE_INV.equals(scanType) ? "inv_" : "dc_") + job.jobId;
+    String baseName = BosValidation.toSafeFileBaseName(merged.documentNumber, fallbackPrefix);
+    File pdfOut = new File(outDir, baseName + ".pdf");
+    writeOrderedPdf(pdfOut, pageFiles, wordsPerPage);
+    pruneOldPreviews(outDir, "inv_", 24);
+    pruneOldPreviews(outDir, "dc_", 24);
+
+    Uri pdfUri =
+        FileProvider.getUriForFile(
+            appContext, appContext.getPackageName() + ".fileprovider", pdfOut);
+    merged.processedImageUri = pdfUri.toString();
+    sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(merged));
+    sessionManager.setPendingWarehouseScanType(null);
+    long prev =
+        warehouseScanResultTick.getValue() != null ? warehouseScanResultTick.getValue() : 0L;
+    warehouseScanResultTick.postValue(prev + 1L);
+  }
+
+  /**
+   * Ensures a local processed scan file is saved under the confirmed Document Reference Number
+   * (e.g. {@code BOSI_00123_26-27_1.pdf} or {@code BOSI_00123_26-27_docket.jpg}) and returns its
+   * shareable {@link FileProvider} URI string.
+   */
+  @Nullable
+  public static String renameProcessedFileToDocRef(
+      @NonNull Context context,
+      @Nullable String uriStr,
+      @Nullable String docRef,
+      @Nullable String suffix) {
+    if (uriStr == null || uriStr.trim().isEmpty()) return uriStr;
+    if (docRef == null || docRef.trim().isEmpty()) return uriStr;
+    String safeBase = BosValidation.toSafeFileBaseName(docRef, "");
+    if (safeBase.isEmpty()) return uriStr;
+
+    String lower = uriStr.toLowerCase(java.util.Locale.ROOT);
+    String ext = lower.endsWith(".pdf") ? ".pdf" : ".jpg";
+    String tail = (suffix != null && !suffix.isEmpty()) ? suffix : "";
+    String targetName = safeBase + tail + ext;
+
+    File outDir = new File(context.getFilesDir(), PROCESSED_SUBDIR);
+    if (!outDir.isDirectory() && !outDir.mkdirs()) return uriStr;
+    File dst = new File(outDir, targetName);
+    if (uriStr.endsWith("/" + targetName)) {
+      return uriStr;
+    }
+
+    try {
+      Uri srcUri = Uri.parse(uriStr);
+      try (java.io.InputStream is =
+          "file".equalsIgnoreCase(srcUri.getScheme()) && srcUri.getPath() != null
+              ? new FileInputStream(srcUri.getPath())
+              : context.getContentResolver().openInputStream(srcUri)) {
+        if (is == null) return uriStr;
+        if (dst.exists()) dst.delete();
+        try (FileOutputStream fos = new FileOutputStream(dst)) {
+          byte[] buf = new byte[8192];
+          int n;
+          while ((n = is.read(buf)) != -1) {
+            fos.write(buf, 0, n);
+          }
+          fos.flush();
+        }
+      }
+      Uri contentUri =
+          FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", dst);
+      return contentUri.toString();
+    } catch (IOException | SecurityException | IllegalArgumentException ex) {
+      return uriStr;
     }
   }
 

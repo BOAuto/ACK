@@ -100,7 +100,9 @@ public class AckModule {
   @Provides
   @Singleton
   ExportCompletionHook provideExportCompletionHook(
-      BosStoreRepository storeRepository, AckSessionManager sessionManager) {
+      @ApplicationContext Context context,
+      BosStoreRepository storeRepository,
+      AckSessionManager sessionManager) {
     return (fragment, title, pageCount, exportUri, ocrText) -> {
       String pendingTaskId = sessionManager.getPendingUploadTaskId();
       if (pendingTaskId == null || pendingTaskId.isEmpty()) {
@@ -110,13 +112,38 @@ public class AckModule {
       boolean isCourier =
           task != null && DeliveryTask.FULFILLMENT_COURIER.equals(task.fulfillmentType);
       String uriStr = exportUri != null ? exportUri.toString() : null;
+      String effectiveTitle = title;
+      if (task != null) {
+        String docRef =
+            (task.invoiceNumber != null && !task.invoiceNumber.trim().isEmpty())
+                ? task.invoiceNumber.trim()
+                : task.challanNumber;
+        if (docRef != null && !docRef.trim().isEmpty()) {
+          String renamed =
+              BosScanJobProcessor.renameProcessedFileToDocRef(context, uriStr, docRef, "_ack");
+          if (renamed != null) {
+            uriStr = renamed;
+          }
+          effectiveTitle =
+              de.schliweb.makeacopy.ack.sync.DriveSyncModels.resolveDriveFileName(
+                      task, false, "pdf")
+                  + " ("
+                  + Math.max(1, pageCount)
+                  + "p)";
+        }
+      }
       if (isCourier) {
         String actorPhone = sessionManager.getLoggedInPhone();
         BosUser actor = actorPhone != null ? storeRepository.findUserByPhone(actorPhone) : null;
         storeRepository.markCourierAckReceived(
-            pendingTaskId, uriStr, title, ocrText, actorPhone, actor != null ? actor.name : null);
+            pendingTaskId,
+            uriStr,
+            effectiveTitle,
+            ocrText,
+            actorPhone,
+            actor != null ? actor.name : null);
       } else {
-        storeRepository.markTaskDeliveredWithAck(pendingTaskId, uriStr, title, ocrText);
+        storeRepository.markTaskDeliveredWithAck(pendingTaskId, uriStr, effectiveTitle, ocrText);
       }
       sessionManager.setPendingUploadTaskId(null);
 
@@ -196,12 +223,20 @@ public class AckModule {
               ocrText, words, snapshot.segments, scanType, pageW, pageH, roiSampler);
 
       if (fragment.isAdded()) {
-        String prefix =
+        String fallbackPrefix =
             isDocket
-                ? "docket"
-                : (BosOcrDocumentParser.DOC_TYPE_INV.equals(scanType) ? "inv" : "dc");
-        String processedUri = saveFinalProcessedBitmap(context, fragment, prefix, resolvedTotalRot);
+                ? "docket_" + UUID.randomUUID()
+                : (BosOcrDocumentParser.DOC_TYPE_INV.equals(scanType) ? "inv_" : "dc_")
+                    + UUID.randomUUID();
+        String nameBase =
+            !isDocket && parsed.documentNumber != null && !parsed.documentNumber.isEmpty()
+                ? de.schliweb.makeacopy.ack.utils.BosValidation.toSafeFileBaseName(
+                    parsed.documentNumber, fallbackPrefix)
+                : fallbackPrefix;
+        String processedUri =
+            saveFinalProcessedBitmap(context, fragment, nameBase, resolvedTotalRot);
         parsed.processedImageUri = processedUri;
+        parsed.pageCount = 1;
         if (isDocket) {
           parsed.docketCopyUri = processedUri;
         }
@@ -245,7 +280,7 @@ public class AckModule {
         if (toSave != bmp && !toSave.isRecycled()) toSave.recycle();
         return null;
       }
-      File out = new File(dir, prefix + "_" + UUID.randomUUID() + ".jpg");
+      File out = new File(dir, prefix + ".jpg");
       try (FileOutputStream fos = new FileOutputStream(out)) {
         toSave.compress(Bitmap.CompressFormat.JPEG, 88, fos);
         fos.flush();

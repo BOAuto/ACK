@@ -125,6 +125,7 @@ public final class BosOcrDocumentParser {
     @Nullable public String docketCopyUri;
     @Nullable public String processedImageUri;
     @Nullable public String rawText;
+    public int pageCount = 1;
 
     public boolean hasExtractedDetails() {
       return (documentNumber != null && !documentNumber.isEmpty())
@@ -133,6 +134,56 @@ public final class BosOcrDocumentParser {
           || (docketCopyUri != null && !docketCopyUri.isEmpty())
           || (processedImageUri != null && !processedImageUri.isEmpty());
     }
+  }
+
+  /**
+   * Merges per-page parsed OCR results in exact capture order ({@code Page 1, Page 2, ...}). Uses
+   * Page 1 as the primary source and fills any missing reference, segment, company, or shipping
+   * address from subsequent pages while preserving ordered page text.
+   */
+  @NonNull
+  public static ParsedOcrDocument mergeMultiPageResults(
+      @NonNull List<ParsedOcrDocument> pages, @Nullable String expectedDocType) {
+    ParsedOcrDocument merged = new ParsedOcrDocument();
+    merged.docType = expectedDocType;
+    merged.pageCount = Math.max(1, pages.size());
+    StringBuilder rawBuilder = new StringBuilder();
+    for (int i = 0; i < pages.size(); i++) {
+      ParsedOcrDocument p = pages.get(i);
+      if (p == null) continue;
+      if (merged.docType == null && p.docType != null) {
+        merged.docType = p.docType;
+      }
+      if ((merged.documentNumber == null || merged.documentNumber.isEmpty())
+          && p.documentNumber != null
+          && !p.documentNumber.isEmpty()) {
+        merged.documentNumber = p.documentNumber;
+        merged.matchedPrefix = p.matchedPrefix;
+      }
+      if ((merged.derivedSegment == null || merged.derivedSegment.isEmpty())
+          && p.derivedSegment != null
+          && !p.derivedSegment.isEmpty()) {
+        merged.derivedSegment = p.derivedSegment;
+      }
+      if ((merged.customerCompany == null || merged.customerCompany.isEmpty())
+          && p.customerCompany != null
+          && !p.customerCompany.isEmpty()) {
+        merged.customerCompany = p.customerCompany;
+      }
+      if ((merged.shippingAddress == null || merged.shippingAddress.isEmpty())
+          && p.shippingAddress != null
+          && !p.shippingAddress.isEmpty()) {
+        merged.shippingAddress = p.shippingAddress;
+      }
+      if (p.rawText != null && !p.rawText.trim().isEmpty()) {
+        if (rawBuilder.length() > 0) rawBuilder.append("\n\n");
+        rawBuilder.append("--- Page ").append(i + 1).append(" ---\n").append(p.rawText.trim());
+      }
+    }
+    if (rawBuilder.length() > 0) {
+      merged.rawText = rawBuilder.toString();
+    }
+    return merged;
   }
 
   @NonNull

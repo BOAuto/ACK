@@ -1464,12 +1464,27 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       boolean isDocket,
       @NonNull String driveFileId,
       @NonNull String drivePath) {
+    attachDriveFileMetadata(taskId, isDocket ? "DOCKET" : "ACK", driveFileId, drivePath);
+  }
+
+  @Override
+  public void attachDriveFileMetadata(
+      @NonNull String taskId,
+      @NonNull String docRole,
+      @NonNull String driveFileId,
+      @NonNull String drivePath) {
     synchronized (lock) {
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
-          if (isDocket) {
+          if ("DOCKET".equals(docRole)) {
             t.docketDriveFileId = driveFileId;
             t.docketDrivePath = drivePath;
+          } else if ("ORIGIN_INV".equals(docRole)) {
+            t.scannedInvDriveFileId = driveFileId;
+            t.scannedInvDrivePath = drivePath;
+          } else if ("ORIGIN_DC".equals(docRole)) {
+            t.scannedDcDriveFileId = driveFileId;
+            t.scannedDcDrivePath = drivePath;
           } else {
             t.ackDriveFileId = driveFileId;
             t.ackDrivePath = drivePath;
@@ -1485,11 +1500,21 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   @Override
   public void setLocalDocumentUri(
       @NonNull String taskId, boolean isDocket, @NonNull String localUri) {
+    setLocalDocumentUri(taskId, isDocket ? "DOCKET" : "ACK", localUri);
+  }
+
+  @Override
+  public void setLocalDocumentUri(
+      @NonNull String taskId, @NonNull String docRole, @NonNull String localUri) {
     synchronized (lock) {
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
-          if (isDocket) {
+          if ("DOCKET".equals(docRole)) {
             t.docketCopyUri = localUri;
+          } else if ("ORIGIN_INV".equals(docRole)) {
+            t.scannedInvImageUri = localUri;
+          } else if ("ORIGIN_DC".equals(docRole)) {
+            t.scannedDcImageUri = localUri;
           } else {
             t.attachedDocumentUri = localUri;
             t.ackPresent = hasAckContent(t);

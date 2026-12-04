@@ -215,6 +215,37 @@ public class BosOcrDocumentParserTest {
     assertEquals("Hinjewadi Phase 2, Pune, Maharashtra", gstParsed.shippingAddress);
   }
 
+  @Test
+  public void mergesMultiPageOcrInPageOrder() {
+    BosOcrDocumentParser.ParsedOcrDocument p1 =
+        BosOcrDocumentParser.parse(
+            "TAX INVOICE\nInvoice No: BOSI/00777/26-27\nItem 1\n",
+            null,
+            segments,
+            BosOcrDocumentParser.DOC_TYPE_INV);
+    BosOcrDocumentParser.ParsedOcrDocument p2 =
+        BosOcrDocumentParser.parse(
+            "Shipping Details\n"
+                + "Orbit Logistics Ltd\n"
+                + "Electronic City Phase 1\n"
+                + "Bengaluru 560100\n"
+                + "Total Rs 12000",
+            null,
+            segments,
+            BosOcrDocumentParser.DOC_TYPE_INV);
+
+    BosOcrDocumentParser.ParsedOcrDocument merged =
+        BosOcrDocumentParser.mergeMultiPageResults(
+            Arrays.asList(p1, p2), BosOcrDocumentParser.DOC_TYPE_INV);
+    assertEquals(2, merged.pageCount);
+    assertEquals("BOSI/00777/26-27", merged.documentNumber);
+    assertEquals("BLR", merged.derivedSegment);
+    assertEquals("Orbit Logistics Ltd", merged.customerCompany);
+    assertEquals("Electronic City Phase 1, Bengaluru 560100", merged.shippingAddress);
+    assertNotNull(merged.rawText);
+    assertTrue(merged.rawText.indexOf("--- Page 1 ---") < merged.rawText.indexOf("--- Page 2 ---"));
+  }
+
   private static BosOcrDocumentParser.WordBox box(String text, float l, float t, float r, float b) {
     return new BosOcrDocumentParser.WordBox(text, l, t, r, b);
   }

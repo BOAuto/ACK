@@ -108,6 +108,22 @@ public class DriveAppsScriptClient {
       @NonNull String mimeType,
       @NonNull byte[] bytes)
       throws IOException {
+    return uploadFile(
+        actorPhone, taskId, segment, financialYear, folderKind, null, fileName, mimeType, bytes);
+  }
+
+  @NonNull
+  public DriveSyncModels.UploadFileResponse uploadFile(
+      @Nullable String actorPhone,
+      @NonNull String taskId,
+      @NonNull String segment,
+      @NonNull String financialYear,
+      @NonNull String folderKind,
+      @Nullable String docRole,
+      @NonNull String fileName,
+      @NonNull String mimeType,
+      @NonNull byte[] bytes)
+      throws IOException {
     String base64 = Base64.getEncoder().encodeToString(bytes);
     Map<String, Object> body = new LinkedHashMap<>();
     requireSessionToken(body);
@@ -115,6 +131,9 @@ public class DriveAppsScriptClient {
     body.put("segment", segment);
     body.put("financialYear", financialYear);
     body.put("folderKind", folderKind);
+    if (docRole != null && !docRole.trim().isEmpty()) {
+      body.put("docRole", docRole.trim());
+    }
     body.put("fileName", fileName);
     body.put("mimeType", mimeType);
     body.put("base64Data", base64);

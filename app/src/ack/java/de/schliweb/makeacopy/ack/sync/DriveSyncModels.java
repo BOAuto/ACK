@@ -73,11 +73,16 @@ public final class DriveSyncModels {
   public static class PendingSyncOp {
     public static final String OP_PUSH_STORE = "PUSH_STORE";
     public static final String OP_UPLOAD_FILE = "UPLOAD_FILE";
+    public static final String DOC_ROLE_ACK = "ACK";
+    public static final String DOC_ROLE_DOCKET = "DOCKET";
+    public static final String DOC_ROLE_ORIGIN_INV = "ORIGIN_INV";
+    public static final String DOC_ROLE_ORIGIN_DC = "ORIGIN_DC";
 
     public String id;
     public String opType;
     @Nullable public String taskId;
     public boolean isDocket;
+    @Nullable public String docRole;
     @Nullable public String localUri;
     public long createdAtEpochMs;
 
@@ -90,20 +95,61 @@ public final class DriveSyncModels {
         boolean isDocket,
         @Nullable String localUri,
         long createdAtEpochMs) {
+      this(
+          id,
+          opType,
+          taskId,
+          isDocket,
+          isDocket ? DOC_ROLE_DOCKET : DOC_ROLE_ACK,
+          localUri,
+          createdAtEpochMs);
+    }
+
+    public PendingSyncOp(
+        @NonNull String id,
+        @NonNull String opType,
+        @Nullable String taskId,
+        boolean isDocket,
+        @Nullable String docRole,
+        @Nullable String localUri,
+        long createdAtEpochMs) {
       this.id = id;
       this.opType = opType;
       this.taskId = taskId;
       this.isDocket = isDocket;
+      this.docRole = docRole;
       this.localUri = localUri;
       this.createdAtEpochMs = createdAtEpochMs;
+    }
+
+    @NonNull
+    public String effectiveDocRole() {
+      if (docRole != null && !docRole.trim().isEmpty()) {
+        return docRole.trim();
+      }
+      return isDocket ? DOC_ROLE_DOCKET : DOC_ROLE_ACK;
     }
   }
 
   /** Resolves target Drive subfolder: {@code INV}, {@code DC}, or {@code DOCKETS}. */
   @NonNull
   public static String resolveDriveFolderKind(@NonNull DeliveryTask task, boolean isDocket) {
-    if (isDocket) {
+    return resolveDriveFolderKind(
+        task, isDocket ? PendingSyncOp.DOC_ROLE_DOCKET : PendingSyncOp.DOC_ROLE_ACK);
+  }
+
+  /** Resolves target Drive subfolder for any document role. */
+  @NonNull
+  public static String resolveDriveFolderKind(
+      @NonNull DeliveryTask task, @Nullable String docRole) {
+    if (PendingSyncOp.DOC_ROLE_DOCKET.equals(docRole)) {
       return "DOCKETS";
+    }
+    if (PendingSyncOp.DOC_ROLE_ORIGIN_INV.equals(docRole)) {
+      return "INV";
+    }
+    if (PendingSyncOp.DOC_ROLE_ORIGIN_DC.equals(docRole)) {
+      return "DC";
     }
     if ((task.invoiceNumber != null && !task.invoiceNumber.trim().isEmpty())
         || "INV".equalsIgnoreCase(task.primaryDocType)) {
@@ -152,19 +198,55 @@ public final class DriveSyncModels {
   @NonNull
   public static String resolveDriveFileName(
       @NonNull DeliveryTask task, boolean isDocket, @Nullable String extension) {
-    String docRef =
-        (task.invoiceNumber != null && !task.invoiceNumber.trim().isEmpty())
-            ? task.invoiceNumber.trim()
-            : (task.challanNumber != null && !task.challanNumber.trim().isEmpty()
-                ? task.challanNumber.trim()
-                : (task.id != null ? task.id : "task"));
-    String safeRef = docRef.replace('/', '_').replaceAll("[^a-zA-Z0-9._-]", "_");
+    return resolveDriveFileName(
+        task, isDocket ? PendingSyncOp.DOC_ROLE_DOCKET : PendingSyncOp.DOC_ROLE_ACK, extension);
+  }
+
+  /**
+   * Resolves the upload filename named with the scanned Document Reference Number: {@code
+   * BOSI_00123_26-27.pdf} for Warehouse-scanned INV/DC, {@code BOSI_00123_26-27_docket.jpg} for
+   * Docket, or {@code BOSI_00123_26-27_ack.pdf} for signed ACK.
+   */
+  @NonNull
+  public static String resolveDriveFileName(
+      @NonNull DeliveryTask task, @Nullable String docRole, @Nullable String extension) {
+    String docRef;
+    if (PendingSyncOp.DOC_ROLE_ORIGIN_INV.equals(docRole)) {
+      docRef =
+          !isBlank(task.invoiceNumber)
+              ? task.invoiceNumber.trim()
+              : (!isBlank(task.challanNumber)
+                  ? task.challanNumber.trim()
+                  : (task.id != null ? task.id : "inv"));
+    } else if (PendingSyncOp.DOC_ROLE_ORIGIN_DC.equals(docRole)) {
+      docRef =
+          !isBlank(task.challanNumber)
+              ? task.challanNumber.trim()
+              : (!isBlank(task.invoiceNumber)
+                  ? task.invoiceNumber.trim()
+                  : (task.id != null ? task.id : "dc"));
+    } else {
+      docRef =
+          !isBlank(task.invoiceNumber)
+              ? task.invoiceNumber.trim()
+              : (!isBlank(task.challanNumber)
+                  ? task.challanNumber.trim()
+                  : (task.id != null ? task.id : "task"));
+    }
+    String safeRef = BosValidation.toSafeFileBaseName(docRef, "task");
     String ext =
         extension != null && !extension.trim().isEmpty()
             ? extension.trim().toLowerCase(Locale.ROOT)
-            : (isDocket ? "jpg" : "pdf");
+            : (PendingSyncOp.DOC_ROLE_DOCKET.equals(docRole) ? "jpg" : "pdf");
     if (ext.startsWith(".")) ext = ext.substring(1);
-    return safeRef + (isDocket ? "_docket." : "_ack.") + ext;
+    if (PendingSyncOp.DOC_ROLE_ORIGIN_INV.equals(docRole)
+        || PendingSyncOp.DOC_ROLE_ORIGIN_DC.equals(docRole)) {
+      return safeRef + "." + ext;
+    }
+    if (PendingSyncOp.DOC_ROLE_DOCKET.equals(docRole)) {
+      return safeRef + "_docket." + ext;
+    }
+    return safeRef + "_ack." + ext;
   }
 
   @NonNull
@@ -277,11 +359,25 @@ public final class DriveSyncModels {
             winner.docketDriveFileId = loser.docketDriveFileId;
             winner.docketDrivePath = loser.docketDrivePath;
           }
+          if (isBlank(winner.scannedInvDriveFileId) && !isBlank(loser.scannedInvDriveFileId)) {
+            winner.scannedInvDriveFileId = loser.scannedInvDriveFileId;
+            winner.scannedInvDrivePath = loser.scannedInvDrivePath;
+          }
+          if (isBlank(winner.scannedDcDriveFileId) && !isBlank(loser.scannedDcDriveFileId)) {
+            winner.scannedDcDriveFileId = loser.scannedDcDriveFileId;
+            winner.scannedDcDrivePath = loser.scannedDcDrivePath;
+          }
           if (isBlank(winner.attachedDocumentUri) && !isBlank(loser.attachedDocumentUri)) {
             winner.attachedDocumentUri = loser.attachedDocumentUri;
           }
           if (isBlank(winner.docketCopyUri) && !isBlank(loser.docketCopyUri)) {
             winner.docketCopyUri = loser.docketCopyUri;
+          }
+          if (isBlank(winner.scannedInvImageUri) && !isBlank(loser.scannedInvImageUri)) {
+            winner.scannedInvImageUri = loser.scannedInvImageUri;
+          }
+          if (isBlank(winner.scannedDcImageUri) && !isBlank(loser.scannedDcImageUri)) {
+            winner.scannedDcImageUri = loser.scannedDcImageUri;
           }
           winner.ackPresent =
               winner.ackPresent

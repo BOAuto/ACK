@@ -214,6 +214,7 @@ function handleUploadFile_(req, tokenUser) {
   const segment = sanitizeFolderPart_(req.segment || 'GEN');
   const financialYear = sanitizeFolderPart_(req.financialYear || currentIndianFy_());
   const folderKind = sanitizeFolderPart_(req.folderKind || 'INV').toUpperCase();
+  const docRole = String(req.docRole || (folderKind === 'DOCKETS' ? 'DOCKET' : 'ACK')).trim().toUpperCase();
   const allowedKinds = ['INV', 'DC', 'DOCKETS'];
   const effectiveKind = allowedKinds.indexOf(folderKind) >= 0 ? folderKind : 'INV';
   const fileName = sanitizeFileName_(req.fileName || ('ack_' + Date.now() + '.pdf'));
@@ -243,7 +244,7 @@ function handleUploadFile_(req, tokenUser) {
     }
 
     const created = leafDir.createFile(blob);
-    created.setDescription('Ack BOS taskId=' + taskId + ' uploadedBy=' + tokenUser.phone);
+    created.setDescription('Ack BOS taskId=' + taskId + ' role=' + docRole + ' uploadedBy=' + tokenUser.phone);
     // Explicitly keep private to Drive owner only
     try {
       created.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
@@ -253,9 +254,15 @@ function handleUploadFile_(req, tokenUser) {
       const store = readOrInitMasterStoreLocked_();
       const targetTask = (store.tasks || []).find((t) => String(t.id || '') === taskId);
       if (targetTask) {
-        if (effectiveKind === 'DOCKETS') {
+        if (docRole === 'DOCKET' || effectiveKind === 'DOCKETS') {
           targetTask.docketDriveFileId = created.getId();
           targetTask.docketDrivePath = drivePath;
+        } else if (docRole === 'ORIGIN_INV') {
+          targetTask.scannedInvDriveFileId = created.getId();
+          targetTask.scannedInvDrivePath = drivePath;
+        } else if (docRole === 'ORIGIN_DC') {
+          targetTask.scannedDcDriveFileId = created.getId();
+          targetTask.scannedDcDrivePath = drivePath;
         } else {
           targetTask.ackDriveFileId = created.getId();
           targetTask.ackDrivePath = drivePath;
@@ -286,7 +293,11 @@ function handleDownloadFile_(req, tokenUser) {
   }
   const store = readOrInitMasterStoreLocked_();
   const knownFile = (store.tasks || []).some(
-    (t) => t.ackDriveFileId === fileId || t.docketDriveFileId === fileId
+    (t) =>
+      t.ackDriveFileId === fileId ||
+      t.docketDriveFileId === fileId ||
+      t.scannedInvDriveFileId === fileId ||
+      t.scannedDcDriveFileId === fileId
   );
   if (!knownFile) {
     return jsonOut({ ok: false, error: 'Access denied: file not linked to a BOS task' });
@@ -444,13 +455,21 @@ function mergeStores_(existing, incoming) {
     } else {
       const winner = Number(t.updatedAtEpochMs || 0) >= Number(prev.updatedAtEpochMs || 0) ? Object.assign({}, t) : Object.assign({}, prev);
       const loser = winner === t ? prev : t;
-      if (!winner.ackDriveFileId && prev.ackDriveFileId) {
-        winner.ackDriveFileId = prev.ackDriveFileId;
-        winner.ackDrivePath = prev.ackDrivePath;
+      if (!winner.ackDriveFileId && loser.ackDriveFileId) {
+        winner.ackDriveFileId = loser.ackDriveFileId;
+        winner.ackDrivePath = loser.ackDrivePath;
       }
-      if (!winner.docketDriveFileId && prev.docketDriveFileId) {
-        winner.docketDriveFileId = prev.docketDriveFileId;
-        winner.docketDrivePath = prev.docketDrivePath;
+      if (!winner.docketDriveFileId && loser.docketDriveFileId) {
+        winner.docketDriveFileId = loser.docketDriveFileId;
+        winner.docketDrivePath = loser.docketDrivePath;
+      }
+      if (!winner.scannedInvDriveFileId && loser.scannedInvDriveFileId) {
+        winner.scannedInvDriveFileId = loser.scannedInvDriveFileId;
+        winner.scannedInvDrivePath = loser.scannedInvDrivePath;
+      }
+      if (!winner.scannedDcDriveFileId && loser.scannedDcDriveFileId) {
+        winner.scannedDcDriveFileId = loser.scannedDcDriveFileId;
+        winner.scannedDcDrivePath = loser.scannedDcDrivePath;
       }
       if (!winner.ackPresent && (winner.ackDriveFileId || winner.attachedDocumentUri)) {
         winner.ackPresent = true;

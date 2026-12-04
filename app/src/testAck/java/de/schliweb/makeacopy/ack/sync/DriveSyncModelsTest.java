@@ -36,6 +36,22 @@ public class DriveSyncModelsTest {
     assertEquals("DOCKETS", DriveSyncModels.resolveDriveFolderKind(invTask, true));
     assertEquals(
         "BOSI_00123_25-26_1_ack.pdf", DriveSyncModels.resolveDriveFileName(invTask, false, "pdf"));
+    assertEquals(
+        "INV",
+        DriveSyncModels.resolveDriveFolderKind(
+            invTask, DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_INV));
+    assertEquals(
+        "DC",
+        DriveSyncModels.resolveDriveFolderKind(
+            invTask, DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_DC));
+    assertEquals(
+        "BOSI_00123_25-26_1.pdf",
+        DriveSyncModels.resolveDriveFileName(
+            invTask, DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_INV, "pdf"));
+    assertEquals(
+        "BODC_00123_25-26.pdf",
+        DriveSyncModels.resolveDriveFileName(
+            invTask, DriveSyncModels.PendingSyncOp.DOC_ROLE_ORIGIN_DC, "pdf"));
 
     DeliveryTask dcOnly = new DeliveryTask();
     dcOnly.id = "t2";
@@ -69,6 +85,8 @@ public class DriveSyncModelsTest {
     localTask.updatedAtEpochMs = 1000L;
     localTask.ackDriveFileId = "drive-file-123";
     localTask.ackDrivePath = "Ack/BLR/25-26/INV/BOSI_00100_25-26_ack.pdf";
+    localTask.scannedInvDriveFileId = "inv-file-123";
+    localTask.scannedInvDrivePath = "Ack/BLR/25-26/INV/BOSI_00100_25-26.pdf";
     local.tasks.add(localTask);
 
     DeliveryTask remoteTask = localTask.copy();
@@ -76,6 +94,8 @@ public class DriveSyncModelsTest {
     remoteTask.handoverStage = DeliveryTask.HANDOVER_VERIFIER_ACCEPTED;
     remoteTask.ackDriveFileId = null;
     remoteTask.ackDrivePath = null;
+    remoteTask.scannedInvDriveFileId = null;
+    remoteTask.scannedInvDrivePath = null;
     remote.tasks.add(remoteTask);
 
     BosStore merged = DriveSyncModels.mergeStores(local, remote);
@@ -84,6 +104,7 @@ public class DriveSyncModelsTest {
     DeliveryTask winner = merged.tasks.get(0);
     assertEquals(DeliveryTask.HANDOVER_VERIFIER_ACCEPTED, winner.handoverStage);
     assertEquals("drive-file-123", winner.ackDriveFileId);
+    assertEquals("inv-file-123", winner.scannedInvDriveFileId);
     assertTrue(winner.ackPresent);
   }
 

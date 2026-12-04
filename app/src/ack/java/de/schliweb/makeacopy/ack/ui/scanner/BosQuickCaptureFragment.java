@@ -116,6 +116,9 @@ public class BosQuickCaptureFragment extends Fragment {
     super.onViewCreated(view, savedInstanceState);
     BosUiUtils.applySystemBarInsets(view, binding.topAppBar, binding.bottomBar, null);
 
+    binding.topAppBar.setTitle(resolveModeTitle());
+    binding.textPageOrder.setVisibility(allowMultiPage ? View.VISIBLE : View.GONE);
+
     binding.buttonClose.setOnClickListener(
         v -> NavHostFragment.findNavController(this).popBackStack());
     binding.buttonFlash.setOnClickListener(v -> toggleFlash());
@@ -236,12 +239,55 @@ public class BosQuickCaptureFragment extends Fragment {
     if (binding == null) return;
     int count = capturedPaths.size();
     binding.textPageCount.setText(getString(R.string.bos_quick_capture_count, count));
+    if (allowMultiPage) {
+      if (count == 0) {
+        binding.buttonCapture.setText(R.string.bos_quick_capture_shutter);
+        binding.textPageOrder.setText(R.string.bos_quick_capture_order_ready);
+      } else {
+        binding.buttonCapture.setText(getString(R.string.bos_quick_capture_add_page, count + 1));
+        binding.textPageOrder.setText(
+            getString(
+                R.string.bos_quick_capture_order_prefix, buildOrderedPageSequenceText(count)));
+      }
+    } else {
+      binding.buttonCapture.setText(R.string.bos_quick_capture_shutter);
+    }
     binding.buttonUndo.setVisibility(count > 0 && allowMultiPage ? View.VISIBLE : View.GONE);
     binding.buttonDone.setVisibility(count > 0 && allowMultiPage ? View.VISIBLE : View.GONE);
     binding.buttonDone.setEnabled(count > 0);
     if (count > 0) {
       binding.buttonDone.setText(getString(R.string.bos_quick_capture_done, count));
     }
+  }
+
+  private int resolveModeTitle() {
+    if (BosScanJobProcessor.MODE_WAREHOUSE_INV.equals(mode)) {
+      return R.string.bos_quick_capture_title_inv;
+    }
+    if (BosScanJobProcessor.MODE_WAREHOUSE_DC.equals(mode)) {
+      return R.string.bos_quick_capture_title_dc;
+    }
+    if (BosScanJobProcessor.MODE_COURIER_DOCKET.equals(mode)) {
+      return R.string.bos_quick_capture_title_docket;
+    }
+    if (BosScanJobProcessor.MODE_DRIVER_ACK.equals(mode)
+        || BosScanJobProcessor.MODE_COURIER_ACK.equals(mode)) {
+      return R.string.bos_quick_capture_title_ack;
+    }
+    return R.string.bos_quick_capture_title;
+  }
+
+  private static String buildOrderedPageSequenceText(int count) {
+    if (count <= 0) return "";
+    if (count <= 5) {
+      StringBuilder sb = new StringBuilder();
+      for (int i = 1; i <= count; i++) {
+        if (i > 1) sb.append(" -> ");
+        sb.append("Page ").append(i);
+      }
+      return sb.toString();
+    }
+    return "Page 1 -> Page 2 -> ... -> Page " + (count - 1) + " -> Page " + count;
   }
 
   private void enqueueAndReturn() {

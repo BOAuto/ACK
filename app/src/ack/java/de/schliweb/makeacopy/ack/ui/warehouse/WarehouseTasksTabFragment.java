@@ -214,7 +214,7 @@ public class WarehouseTasksTabFragment extends Fragment {
       options.add(getString(R.string.bos_courier_view_docket));
       actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, true));
     }
-    BosUiUtils.appendScannedOriginDocActions(requireContext(), task, options, actions);
+    BosUiUtils.appendScannedOriginDocActions(this, storeRepository, task, options, actions);
 
     if (options.isEmpty()) {
       Toast.makeText(requireContext(), "No processed document attached yet", Toast.LENGTH_SHORT)

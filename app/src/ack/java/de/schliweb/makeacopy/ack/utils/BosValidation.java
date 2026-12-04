@@ -211,4 +211,20 @@ public final class BosValidation {
     }
     return false;
   }
+
+  /**
+   * Converts a scanned document reference number (e.g. {@code BOSI/00123/26-27_1}) into a
+   * filesystem-safe base name ({@code BOSI_00123_26-27_1}), returning {@code fallback} if blank.
+   */
+  @NonNull
+  public static String toSafeFileBaseName(@Nullable String docRef, @NonNull String fallback) {
+    if (docRef == null || docRef.trim().isEmpty()) {
+      return fallback;
+    }
+    String safe = docRef.trim().replace('/', '_').replaceAll("[^a-zA-Z0-9._-]", "_");
+    while (safe.contains("__")) {
+      safe = safe.replace("__", "_");
+    }
+    return safe.isEmpty() ? fallback : safe;
+  }
 }

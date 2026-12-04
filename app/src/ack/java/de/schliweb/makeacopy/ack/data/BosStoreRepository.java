@@ -269,7 +269,20 @@ public interface BosStoreRepository {
       @NonNull String driveFileId,
       @NonNull String drivePath);
 
+  default void attachDriveFileMetadata(
+      @NonNull String taskId,
+      @NonNull String docRole,
+      @NonNull String driveFileId,
+      @NonNull String drivePath) {
+    attachDriveFileMetadata(taskId, "DOCKET".equals(docRole), driveFileId, drivePath);
+  }
+
   void setLocalDocumentUri(@NonNull String taskId, boolean isDocket, @NonNull String localUri);
+
+  default void setLocalDocumentUri(
+      @NonNull String taskId, @NonNull String docRole, @NonNull String localUri) {
+    setLocalDocumentUri(taskId, "DOCKET".equals(docRole), localUri);
+  }
 
   void applySyncedStoreSnapshot(@NonNull BosStore remoteStore);
 

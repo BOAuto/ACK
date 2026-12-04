@@ -287,7 +287,7 @@ public class DriverFragment extends Fragment
       options.add(getString(R.string.bos_view_uploaded_ack_action));
       actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, false));
     }
-    BosUiUtils.appendScannedOriginDocActions(requireContext(), task, options, actions);
+    BosUiUtils.appendScannedOriginDocActions(this, storeRepository, task, options, actions);
 
     if (currentTab == TAB_COMPLETED && DeliveryTaskAdapter.hasUploadedDocument(task)) {
       options.add(getString(R.string.bos_driver_action_handover_one));
