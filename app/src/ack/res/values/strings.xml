@@ -247,6 +247,17 @@
     <string name="bos_invoice_ack_obtained">Status: Ack obtained</string>
     <string name="bos_invoice_ack_not_needed">Status: Ack not needed</string>
 
+    <!-- 1-Tap Quick Auto Capture -->
+    <string name="bos_quick_capture_title">Quick Auto Capture</string>
+    <string name="bos_quick_capture_hint">Point at white sheet (top fold &amp; bottom edges handled automatically). Tap shutter for each page.</string>
+    <string name="bos_quick_capture_shutter">Capture Page</string>
+    <string name="bos_quick_capture_done">Process (%1$d)</string>
+    <string name="bos_quick_capture_undo">Undo</string>
+    <string name="bos_quick_capture_flash">Flash</string>
+    <string name="bos_quick_capture_count">%1$d page(s)</string>
+    <string name="bos_quick_capture_manual">Manual Crop Scan</string>
+    <string name="bos_quick_capture_queued">Queued %1$d page(s) for background processing</string>
+
     <!-- Role Placeholder -->
     <string name="bos_role_placeholder_msg">Dashboard for role "%1$s" (%2$s) is ready for the next module milestone.</string>
 </resources>

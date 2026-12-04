@@ -60,6 +60,12 @@
         tools:layout="@layout/fragment_courier_tracker" />
 
     <fragment
+        android:id="@+id/ack_quick_capture"
+        android:name="de.schliweb.makeacopy.ack.ui.scanner.BosQuickCaptureFragment"
+        android:label="@string/bos_quick_capture_title"
+        tools:layout="@layout/fragment_bos_quick_capture" />
+
+    <fragment
         android:id="@+id/ack_role_placeholder"
         android:name="de.schliweb.makeacopy.ack.ui.common.RolePlaceholderFragment"
         android:label="@string/app_name"

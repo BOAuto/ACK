@@ -27,11 +27,13 @@ import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
+import de.schliweb.makeacopy.ack.jobs.BosScanJobProcessor;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.sync.DriveSyncConfig;
 import de.schliweb.makeacopy.ack.sync.SyncedBosStoreRepository;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosShippingStrokeAnalyzer;
+import de.schliweb.makeacopy.ml.docquad.DocQuadRunner;
 import de.schliweb.makeacopy.ui.crop.CropViewModel;
 import de.schliweb.makeacopy.ui.ocr.OCRViewModel;
 import de.schliweb.makeacopy.utils.export.ExportCompletionHook;
@@ -75,6 +77,16 @@ public class AckModule {
   @Singleton
   BosStoreRepository provideBosStoreRepository(SyncedBosStoreRepository syncedRepository) {
     return syncedRepository;
+  }
+
+  @Provides
+  @Singleton
+  BosScanJobProcessor provideBosScanJobProcessor(
+      @ApplicationContext Context context,
+      BosStoreRepository storeRepository,
+      AckSessionManager sessionManager,
+      DocQuadRunner docQuadRunner) {
+    return new BosScanJobProcessor(context, storeRepository, sessionManager, docQuadRunner);
   }
 
   @Provides

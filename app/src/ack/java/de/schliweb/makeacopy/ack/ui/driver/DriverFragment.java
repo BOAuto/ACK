@@ -30,10 +30,12 @@ import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
+import de.schliweb.makeacopy.ack.jobs.BosScanJobProcessor;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosNavigator;
 import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
+import de.schliweb.makeacopy.ack.ui.scanner.BosQuickCaptureFragment;
 import de.schliweb.makeacopy.databinding.FragmentDriverBinding;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,6 +66,7 @@ public class DriverFragment extends Fragment
 
   @Inject BosStoreRepository storeRepository;
   @Inject AckSessionManager sessionManager;
+  @Inject BosScanJobProcessor scanJobProcessor;
 
   private FragmentDriverBinding binding;
   private DeliveryTaskAdapter adapter;
@@ -71,6 +74,7 @@ public class DriverFragment extends Fragment
   private int currentTab = TAB_TASKS;
   private List<DeliveryTask> allDriverTasks = new ArrayList<>();
   private List<DeliveryTask> visibleTabTasks = new ArrayList<>();
+  private boolean sawBackgroundProcessing;
 
   @Nullable
   @Override
@@ -140,6 +144,23 @@ public class DriverFragment extends Fragment
               if (store == null || binding == null || driverUser == null) return;
               allDriverTasks = storeRepository.getTasksForDriver(driverUser.phone);
               renderTabTasks();
+            });
+
+    scanJobProcessor
+        .observeStatus()
+        .observe(
+            getViewLifecycleOwner(),
+            status -> {
+              if (status == null || binding == null) return;
+              if (BosScanJobProcessor.ScanJobStatus.STATE_PROCESSING.equals(status.state)) {
+                sawBackgroundProcessing = true;
+              } else if (sawBackgroundProcessing
+                  && (BosScanJobProcessor.ScanJobStatus.STATE_COMPLETED.equals(status.state)
+                      || BosScanJobProcessor.ScanJobStatus.STATE_FAILED_NEEDS_MANUAL.equals(
+                          status.state))) {
+                sawBackgroundProcessing = false;
+                Toast.makeText(requireContext(), status.message, Toast.LENGTH_LONG).show();
+              }
             });
   }
 
@@ -251,6 +272,9 @@ public class DriverFragment extends Fragment
     List<Runnable> actions = new ArrayList<>();
 
     options.add(getString(R.string.bos_action_upload_document));
+    actions.add(() -> startQuickAutoUpload(task));
+
+    options.add(getString(R.string.bos_quick_capture_manual));
     actions.add(() -> startMakeACopyUpload(task));
 
     options.add(getString(R.string.bos_action_delivered_without_ack));
@@ -347,6 +371,14 @@ public class DriverFragment extends Fragment
                   .show();
             })
         .show();
+  }
+
+  private void startQuickAutoUpload(@NonNull DeliveryTask task) {
+    Bundle args = new Bundle();
+    args.putString(BosQuickCaptureFragment.ARG_MODE, BosScanJobProcessor.MODE_DRIVER_ACK);
+    args.putString(BosQuickCaptureFragment.ARG_TASK_ID, task.id);
+    args.putBoolean(BosQuickCaptureFragment.ARG_MULTI_PAGE, true);
+    NavHostFragment.findNavController(this).navigate(R.id.ack_quick_capture, args);
   }
 
   private void startMakeACopyUpload(@NonNull DeliveryTask task) {

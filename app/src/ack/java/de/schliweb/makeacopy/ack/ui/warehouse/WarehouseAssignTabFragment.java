@@ -40,8 +40,10 @@ import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.CourierPartner;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
+import de.schliweb.makeacopy.ack.jobs.BosScanJobProcessor;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
+import de.schliweb.makeacopy.ack.ui.scanner.BosQuickCaptureFragment;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosValidation;
 import de.schliweb.makeacopy.databinding.FragmentWarehouseAssignTabBinding;
@@ -61,6 +63,7 @@ public class WarehouseAssignTabFragment extends Fragment {
 
   @Inject BosStoreRepository storeRepository;
   @Inject AckSessionManager sessionManager;
+  @Inject BosScanJobProcessor scanJobProcessor;
 
   private final Gson gson = new Gson();
   private FragmentWarehouseAssignTabBinding binding;
@@ -81,6 +84,7 @@ public class WarehouseAssignTabFragment extends Fragment {
   private boolean manualEntryAllowed;
   private boolean manualEntryExpanded;
   private boolean showSegmentSelector;
+  private boolean sawBackgroundProcessing;
 
   private final ActivityResultLauncher<Intent> pickContactLauncher =
       registerForActivityResult(
@@ -165,10 +169,25 @@ public class WarehouseAssignTabFragment extends Fragment {
 
     binding.buttonScanInv.setOnClickListener(
         v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_INV));
+    binding.buttonScanInv.setOnLongClickListener(
+        v -> {
+          launchManualWarehouseScan(BosOcrDocumentParser.DOC_TYPE_INV);
+          return true;
+        });
     binding.buttonScanDc.setOnClickListener(
         v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DC));
+    binding.buttonScanDc.setOnLongClickListener(
+        v -> {
+          launchManualWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DC);
+          return true;
+        });
     binding.buttonScanDocket.setOnClickListener(
         v -> launchWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DOCKET));
+    binding.buttonScanDocket.setOnLongClickListener(
+        v -> {
+          launchManualWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DOCKET);
+          return true;
+        });
     binding.buttonEnterManually.setOnClickListener(
         v -> {
           if (manualEntryAllowed) {
@@ -224,6 +243,33 @@ public class WarehouseAssignTabFragment extends Fragment {
                 refreshCourierPartnerDropdown(store);
               }
             });
+
+    scanJobProcessor
+        .observeWarehouseScanReadyTick()
+        .observe(
+            getViewLifecycleOwner(),
+            tick -> {
+              if (tick != null && tick > 0L) {
+                consumePendingOcrResultIfPresent();
+              }
+            });
+
+    scanJobProcessor
+        .observeStatus()
+        .observe(
+            getViewLifecycleOwner(),
+            status -> {
+              if (status == null || binding == null) return;
+              if (BosScanJobProcessor.ScanJobStatus.STATE_PROCESSING.equals(status.state)) {
+                sawBackgroundProcessing = true;
+              } else if (sawBackgroundProcessing
+                  && (BosScanJobProcessor.ScanJobStatus.STATE_COMPLETED.equals(status.state)
+                      || BosScanJobProcessor.ScanJobStatus.STATE_FAILED_NEEDS_MANUAL.equals(
+                          status.state))) {
+                sawBackgroundProcessing = false;
+                Toast.makeText(requireContext(), status.message, Toast.LENGTH_LONG).show();
+              }
+            });
   }
 
   private void launchContactPicker() {
@@ -274,6 +320,23 @@ public class WarehouseAssignTabFragment extends Fragment {
   }
 
   private void launchWarehouseScan(String docType) {
+    saveDraft();
+    sessionManager.setPendingWarehouseOcrResultJson(null);
+    String mode;
+    if (BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(docType)) {
+      mode = BosScanJobProcessor.MODE_COURIER_DOCKET;
+    } else if (BosOcrDocumentParser.DOC_TYPE_INV.equals(docType)) {
+      mode = BosScanJobProcessor.MODE_WAREHOUSE_INV;
+    } else {
+      mode = BosScanJobProcessor.MODE_WAREHOUSE_DC;
+    }
+    Bundle args = new Bundle();
+    args.putString(BosQuickCaptureFragment.ARG_MODE, mode);
+    args.putBoolean(BosQuickCaptureFragment.ARG_MULTI_PAGE, false);
+    NavHostFragment.findNavController(this).navigate(R.id.ack_quick_capture, args);
+  }
+
+  private void launchManualWarehouseScan(String docType) {
     saveDraft();
     sessionManager.prepareWarehouseOcrScanPrefs();
     sessionManager.setPendingWarehouseOcrResultJson(null);
