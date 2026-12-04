@@ -87,6 +87,8 @@ public class WarehouseAssignTabFragment extends Fragment {
   private boolean manualEntryExpanded;
   private boolean showSegmentSelector;
   private boolean sawBackgroundProcessing;
+  private boolean reviewForceShowDocFields;
+  private List<BosScanJobProcessor.PendingReviewAssignment> pendingReviews = new ArrayList<>();
 
   private final ActivityResultLauncher<Intent> pickContactLauncher =
       registerForActivityResult(
@@ -193,6 +195,8 @@ public class WarehouseAssignTabFragment extends Fragment {
           return true;
         });
     binding.buttonViewProcessedScan.setOnClickListener(v -> showProcessedScanPreview());
+    binding.buttonQuickAssignPhotos.setOnClickListener(v -> promptQuickAssignWithPhotos());
+    binding.textNeedsReviewBanner.setOnClickListener(v -> loadLatestPendingReviewAssignment());
     binding.buttonViewDocketScan.setOnClickListener(
         v ->
             BosUiUtils.showProcessedDocumentDialog(
@@ -279,6 +283,38 @@ public class WarehouseAssignTabFragment extends Fragment {
                 Toast.makeText(requireContext(), status.message, Toast.LENGTH_LONG).show();
               }
             });
+
+    scanJobProcessor
+        .observePendingAutoAssignJobs()
+        .observe(
+            getViewLifecycleOwner(),
+            jobs -> {
+              if (binding == null) return;
+              int count = jobs != null ? jobs.size() : 0;
+              if (count > 0) {
+                binding.textBgAssignStatus.setText(
+                    getString(R.string.bos_bg_assign_running_banner, count));
+                binding.textBgAssignStatus.setVisibility(View.VISIBLE);
+              } else {
+                binding.textBgAssignStatus.setVisibility(View.GONE);
+              }
+            });
+
+    scanJobProcessor
+        .observePendingReviewAssignments()
+        .observe(
+            getViewLifecycleOwner(),
+            reviews -> {
+              pendingReviews = reviews != null ? new ArrayList<>(reviews) : new ArrayList<>();
+              if (binding == null) return;
+              if (!pendingReviews.isEmpty()) {
+                binding.textNeedsReviewBanner.setText(
+                    getString(R.string.bos_bg_assign_review_banner, pendingReviews.size()));
+                binding.textNeedsReviewBanner.setVisibility(View.VISIBLE);
+              } else {
+                binding.textNeedsReviewBanner.setVisibility(View.GONE);
+              }
+            });
   }
 
   private void launchContactPicker() {
@@ -343,7 +379,183 @@ public class WarehouseAssignTabFragment extends Fragment {
     Bundle args = new Bundle();
     args.putString(BosQuickCaptureFragment.ARG_MODE, mode);
     args.putBoolean(BosQuickCaptureFragment.ARG_MULTI_PAGE, multiPage);
+    if (!BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(docType)) {
+      BosScanJobProcessor.AutoAssignMetadata meta = buildCurrentAutoAssignMetadata(false);
+      if (meta != null) {
+        args.putString(BosQuickCaptureFragment.ARG_AUTO_ASSIGN_JSON, gson.toJson(meta));
+      }
+    }
     NavHostFragment.findNavController(this).navigate(R.id.ack_quick_capture, args);
+  }
+
+  private void promptQuickAssignWithPhotos() {
+    BosScanJobProcessor.AutoAssignMetadata meta = buildCurrentAutoAssignMetadata(true);
+    if (meta == null) return;
+    String[] choices =
+        new String[] {
+          getString(R.string.bos_quick_assign_opt_inv),
+          getString(R.string.bos_quick_assign_opt_dc),
+          getString(R.string.bos_quick_assign_opt_both)
+        };
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_quick_assign_dialog_title)
+        .setItems(
+            choices,
+            (d, which) -> {
+              if (which == 0) {
+                launchDirectPhotoAssign(BosScanJobProcessor.MODE_WAREHOUSE_INV, false, meta);
+              } else if (which == 1) {
+                launchDirectPhotoAssign(BosScanJobProcessor.MODE_WAREHOUSE_DC, false, meta);
+              } else if (which == 2) {
+                launchDirectPhotoAssign(BosScanJobProcessor.MODE_WAREHOUSE_INV, true, meta);
+              }
+            })
+        .setNegativeButton(R.string.bos_cancel, null)
+        .show();
+  }
+
+  private void launchDirectPhotoAssign(
+      @NonNull String mode,
+      boolean pairedDcFollowup,
+      @NonNull BosScanJobProcessor.AutoAssignMetadata meta) {
+    saveDraft();
+    sessionManager.setPendingWarehouseOcrResultJson(null);
+    Bundle args = new Bundle();
+    args.putString(BosQuickCaptureFragment.ARG_MODE, mode);
+    args.putBoolean(BosQuickCaptureFragment.ARG_MULTI_PAGE, true);
+    args.putBoolean(BosQuickCaptureFragment.ARG_DIRECT_AUTO_ASSIGN, true);
+    args.putBoolean(BosQuickCaptureFragment.ARG_PAIRED_DC_FOLLOWUP, pairedDcFollowup);
+    args.putString(BosQuickCaptureFragment.ARG_AUTO_ASSIGN_JSON, gson.toJson(meta));
+    NavHostFragment.findNavController(this).navigate(R.id.ack_quick_capture, args);
+  }
+
+  @Nullable
+  private BosScanJobProcessor.AutoAssignMetadata buildCurrentAutoAssignMetadata(
+      boolean showErrors) {
+    if (binding == null || warehouseUser == null) return null;
+    BosScanJobProcessor.AutoAssignMetadata meta = new BosScanJobProcessor.AutoAssignMetadata();
+    meta.warehouseSegment = warehouseUser.segment;
+    meta.fallbackTargetSegment = selectedTargetSegment;
+    meta.createdByPhone = warehouseUser.phone;
+
+    if (binding.radioDriver.isChecked()) {
+      int pos = binding.spinnerDriver.getSelectedItemPosition();
+      if (availableDrivers.isEmpty() || pos < 0 || pos >= availableDrivers.size()) {
+        if (showErrors) {
+          Toast.makeText(requireContext(), R.string.bos_no_drivers_in_segment, Toast.LENGTH_SHORT)
+              .show();
+        }
+        return null;
+      }
+      BosUser driver = availableDrivers.get(pos);
+      meta.fulfillmentType = DeliveryTask.FULFILLMENT_DRIVER;
+      meta.driverPhone = driver.phone;
+      meta.driverName = driver.name;
+      String recName = textOf(binding.editReceiverName);
+      String recPhone = textOf(binding.editReceiverPhone);
+      meta.receiverName = recName.isEmpty() ? null : recName;
+      meta.receiverPhone = recPhone.isEmpty() ? null : recPhone;
+    } else {
+      String courierParty = textOf(binding.editCourierParty);
+      String awb = textOf(binding.editAwbNumber);
+      if (courierParty.isEmpty() || awb.isEmpty()) {
+        if (showErrors) {
+          Toast.makeText(
+                  requireContext(), "Enter courier party and AWB number.", Toast.LENGTH_SHORT)
+              .show();
+        }
+        return null;
+      }
+      meta.fulfillmentType = DeliveryTask.FULFILLMENT_COURIER;
+      meta.courierPartnerId = selectedCourierPartnerId;
+      meta.courierParty = courierParty;
+      meta.awbNumber = awb;
+      meta.docketCopyUri =
+          (docketCopyUri != null && !docketCopyUri.isEmpty()) ? docketCopyUri : null;
+    }
+    return meta;
+  }
+
+  private void loadLatestPendingReviewAssignment() {
+    if (binding == null || pendingReviews.isEmpty()) return;
+    BosScanJobProcessor.PendingReviewAssignment review = pendingReviews.get(0);
+    BosScanJobProcessor.AutoAssignMetadata meta = review.autoAssign;
+    if (meta != null) {
+      if (DeliveryTask.FULFILLMENT_COURIER.equals(meta.fulfillmentType)) {
+        binding.radioCourier.setChecked(true);
+        selectedCourierPartnerId = meta.courierPartnerId;
+        if (meta.courierPartnerId != null) {
+          for (int i = 0; i < availablePartners.size(); i++) {
+            if (meta.courierPartnerId.equals(availablePartners.get(i).id)) {
+              binding.spinnerCourierPartner.setSelection(i + 1);
+              break;
+            }
+          }
+        }
+        if (meta.courierParty != null) binding.editCourierParty.setText(meta.courierParty);
+        if (meta.awbNumber != null) binding.editAwbNumber.setText(meta.awbNumber);
+        docketCopyUri = meta.docketCopyUri;
+        updateDocketBadge();
+      } else {
+        binding.radioDriver.setChecked(true);
+        if (meta.driverPhone != null) {
+          for (int i = 0; i < availableDrivers.size(); i++) {
+            if (meta.driverPhone.equals(availableDrivers.get(i).phone)) {
+              binding.spinnerDriver.setSelection(i);
+              break;
+            }
+          }
+        }
+        if (meta.receiverName != null) binding.editReceiverName.setText(meta.receiverName);
+        if (meta.receiverPhone != null) binding.editReceiverPhone.setText(meta.receiverPhone);
+      }
+    }
+
+    if (review.invParsed != null) {
+      if (review.invParsed.processedImageUri != null) {
+        invProcessedUri = review.invParsed.processedImageUri;
+      }
+      if (review.invParsed.documentNumber != null) {
+        binding.editInvoiceNumber.setText(review.invParsed.documentNumber);
+      }
+      if (review.invParsed.customerCompany != null) {
+        invCompany = review.invParsed.customerCompany.trim();
+        binding.editCustomerCompany.setText(invCompany);
+      }
+      if (review.invParsed.shippingAddress != null) {
+        binding.editShippingAddress.setText(review.invParsed.shippingAddress.trim());
+      }
+    }
+    if (review.dcParsed != null) {
+      if (review.dcParsed.processedImageUri != null) {
+        dcProcessedUri = review.dcParsed.processedImageUri;
+      }
+      if (review.dcParsed.documentNumber != null) {
+        binding.editChallanNumber.setText(review.dcParsed.documentNumber);
+      }
+      if (review.dcParsed.customerCompany != null) {
+        dcCompany = review.dcParsed.customerCompany.trim();
+        if (textOf(binding.editCustomerCompany).isEmpty()) {
+          binding.editCustomerCompany.setText(dcCompany);
+        }
+      }
+      if (review.dcParsed.shippingAddress != null
+          && textOf(binding.editShippingAddress).isEmpty()) {
+        binding.editShippingAddress.setText(review.dcParsed.shippingAddress.trim());
+      }
+    }
+
+    reviewForceShowDocFields = true;
+    binding.textOcrConfirmedBanner.setText(review.reason);
+    binding.textOcrConfirmedBanner.setVisibility(View.VISIBLE);
+    scanJobProcessor.removePendingReviewAssignment(review.jobId);
+    refreshDocumentFieldsVisibility();
+    saveDraft();
+    Toast.makeText(
+            requireContext(),
+            "Loaded photo scan — inspect View Final Scan and enter Doc Ref",
+            Toast.LENGTH_LONG)
+        .show();
   }
 
   private void launchManualWarehouseScan(String docType) {
@@ -441,7 +653,8 @@ public class WarehouseAssignTabFragment extends Fragment {
   private void refreshDocumentFieldsVisibility() {
     if (binding == null) return;
     binding.buttonEnterManually.setVisibility(manualEntryAllowed ? View.VISIBLE : View.GONE);
-    boolean showAllManual = manualEntryAllowed && manualEntryExpanded;
+    boolean showAllManual = (manualEntryAllowed && manualEntryExpanded) || reviewForceShowDocFields;
+    boolean allowDocRefEdit = manualEntryAllowed || reviewForceShowDocFields;
     boolean hasDc = !textOf(binding.editChallanNumber).isEmpty();
     boolean hasInv = !textOf(binding.editInvoiceNumber).isEmpty();
     boolean hasCompany = !textOf(binding.editCustomerCompany).isEmpty();
@@ -453,10 +666,10 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.tilCustomerCompany.setVisibility(hasAnyDocOrShipping ? View.VISIBLE : View.GONE);
     binding.tilShippingAddress.setVisibility(hasAnyDocOrShipping ? View.VISIBLE : View.GONE);
 
-    binding.editChallanNumber.setFocusable(manualEntryAllowed);
-    binding.editChallanNumber.setFocusableInTouchMode(manualEntryAllowed);
-    binding.editInvoiceNumber.setFocusable(manualEntryAllowed);
-    binding.editInvoiceNumber.setFocusableInTouchMode(manualEntryAllowed);
+    binding.editChallanNumber.setFocusable(allowDocRefEdit);
+    binding.editChallanNumber.setFocusableInTouchMode(allowDocRefEdit);
+    binding.editInvoiceNumber.setFocusable(allowDocRefEdit);
+    binding.editInvoiceNumber.setFocusableInTouchMode(allowDocRefEdit);
     updateProcessedScanButton();
   }
 
@@ -1107,6 +1320,7 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.tilInvoiceNumber.setError(null);
     binding.textOcrConfirmedBanner.setVisibility(View.GONE);
     manualEntryExpanded = false;
+    reviewForceShowDocFields = false;
     invCompany = null;
     dcCompany = null;
     invProcessedUri = null;

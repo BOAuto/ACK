@@ -85,6 +85,21 @@ public final class BosValidation {
   }
 
   /**
+   * Maps common OCR character confusions inside 4-letter document prefixes (including {@code L->I}
+   * such as {@code BOSL -> BOSI}, and digit lookalikes {@code 0->O, 1->I, 5->S, 8->B}).
+   */
+  @NonNull
+  public static String normalizeOcrPrefixLookalikes(@Nullable String prefix) {
+    return trimOrEmpty(prefix)
+        .toUpperCase(Locale.ROOT)
+        .replace('0', 'O')
+        .replace('1', 'I')
+        .replace('5', 'S')
+        .replace('8', 'B')
+        .replace('L', 'I');
+  }
+
+  /**
    * Parses and validates a structured document reference ({@code <4-letter>/<5-digits>/<NN-NN>}
    * with optional {@code _N} duplicate suffix) against registered {@link BosSegment} prefixes.
    * Returns {@code null} if invalid or unmatched.
@@ -111,8 +126,7 @@ public final class BosValidation {
       if (suffix <= 0) return null;
     }
 
-    String lookalikePrefix =
-        rawPrefix.replace('0', 'O').replace('1', 'I').replace('5', 'S').replace('8', 'B');
+    String lookalikePrefix = normalizeOcrPrefixLookalikes(rawPrefix);
 
     BosSegment matchedSeg = null;
     String matchedDocType = null;

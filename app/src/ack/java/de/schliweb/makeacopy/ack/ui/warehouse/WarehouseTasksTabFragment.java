@@ -28,6 +28,7 @@ import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
+import de.schliweb.makeacopy.ack.jobs.BosScanJobProcessor;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
@@ -48,6 +49,7 @@ public class WarehouseTasksTabFragment extends Fragment {
 
   @Inject BosStoreRepository storeRepository;
   @Inject AckSessionManager sessionManager;
+  @Inject BosScanJobProcessor scanJobProcessor;
 
   private FragmentWarehouseTasksTabBinding binding;
   private DeliveryTaskAdapter adapter;
@@ -117,6 +119,22 @@ public class WarehouseTasksTabFragment extends Fragment {
               allScopedTasks = storeRepository.getTasksForSegmentScope(user.segment);
               refreshFilterOptions(user.segment);
               applyDriverFilter();
+            });
+
+    scanJobProcessor
+        .observePendingAutoAssignJobs()
+        .observe(
+            getViewLifecycleOwner(),
+            jobs -> {
+              if (binding == null) return;
+              int count = jobs != null ? jobs.size() : 0;
+              if (count > 0) {
+                binding.textTasksBgAssignStatus.setText(
+                    getString(R.string.bos_bg_assign_running_banner, count));
+                binding.textTasksBgAssignStatus.setVisibility(View.VISIBLE);
+              } else {
+                binding.textTasksBgAssignStatus.setVisibility(View.GONE);
+              }
             });
   }
 

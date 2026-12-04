@@ -72,6 +72,12 @@ public class BosOcrDocumentParserTest {
             "Doc: B0SI/00999/26-27", null, segments, BosOcrDocumentParser.DOC_TYPE_INV);
     assertEquals("BOSI/00999/26-27", noisy.documentNumber);
     assertEquals("BLR", noisy.derivedSegment);
+
+    BosOcrDocumentParser.ParsedOcrDocument boslNoisy =
+        BosOcrDocumentParser.parse(
+            "Invoice No: BOSL/00888/26-27", null, segments, BosOcrDocumentParser.DOC_TYPE_INV);
+    assertEquals("BOSI/00888/26-27", boslNoisy.documentNumber);
+    assertEquals("BLR", boslNoisy.derivedSegment);
   }
 
   @Test

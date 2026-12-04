@@ -82,6 +82,12 @@ public class BosValidationTest {
     assertEquals("BOSI/00456/26-27", ocrConfused.baseRef);
     assertEquals(2, ocrConfused.suffixIndex);
 
+    BosValidation.ParsedDocRef boslConfused =
+        BosValidation.parseStrictDocRef("BOSL/00888/26-27", segments, "INV");
+    assertNotNull(boslConfused);
+    assertEquals("BOSI/00888/26-27", boslConfused.normalizedRef);
+    assertEquals("BLR", boslConfused.segmentName);
+
     // Wrong doc type or unregistered prefix or wrong digit count must fail
     assertNull(BosValidation.parseStrictDocRef("BOSI/00123/25-26", segments, "DC"));
     assertNull(BosValidation.parseStrictDocRef("XXXX/00123/25-26", segments, null));

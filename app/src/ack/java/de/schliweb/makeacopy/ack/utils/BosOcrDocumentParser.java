@@ -441,7 +441,7 @@ public final class BosOcrDocumentParser {
   }
 
   private static String normalizeOcrPrefixLookalikes(String s) {
-    return s.replace('0', 'O').replace('1', 'I').replace('5', 'S').replace('8', 'B');
+    return BosValidation.normalizeOcrPrefixLookalikes(s);
   }
 
   static final class VisualLine {

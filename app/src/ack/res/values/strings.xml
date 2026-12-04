@@ -264,6 +264,20 @@
     <string name="bos_quick_capture_order_prefix">Ordered: %1$s</string>
     <string name="bos_quick_capture_manual">Manual Crop Scan</string>
     <string name="bos_quick_capture_queued">Submitted %1$d ordered page(s) for background processing</string>
+    <string name="bos_quick_capture_assign_now">Assign to %1$s Directly (Skip OCR Wait)</string>
+    <string name="bos_quick_capture_assign_paired_step1">Step 1/2: Invoice Photos</string>
+    <string name="bos_quick_capture_assign_paired_step2">Step 2/2: Challan (DC) Photos</string>
+    <string name="bos_quick_capture_next_dc">Next: Add DC (%1$d Inv)</string>
+    <string name="bos_quick_capture_auto_assign_queued">Photo task queued for %1$s — converts to task automatically once OCR completes</string>
+
+    <!-- Pre-OCR Warehouse Photo Assignment -->
+    <string name="bos_quick_assign_photos_btn">Assign with Photos (Skip OCR Wait)</string>
+    <string name="bos_quick_assign_dialog_title">Quick Assign with Photos</string>
+    <string name="bos_quick_assign_opt_inv">Invoice Photos Only</string>
+    <string name="bos_quick_assign_opt_dc">Challan (DC) Photos Only</string>
+    <string name="bos_quick_assign_opt_both">Both Invoice &amp; Challan Photos</string>
+    <string name="bos_bg_assign_running_banner">Converting %1$d Photo Assignment(s) to Task in background…</string>
+    <string name="bos_bg_assign_review_banner">⚠ %1$d Photo Assignment(s) need Doc Ref review — Tap to complete</string>
 
     <!-- Final Processed Scan Viewer -->
     <string name="bos_view_processed_scan">View Final Scan</string>

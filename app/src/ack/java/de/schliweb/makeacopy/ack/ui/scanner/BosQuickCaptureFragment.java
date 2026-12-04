@@ -30,10 +30,12 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 import com.google.common.util.concurrent.ListenableFuture;
+import com.google.gson.Gson;
 import dagger.hilt.android.AndroidEntryPoint;
 import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
+import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.jobs.BosScanJobProcessor;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
@@ -46,8 +48,9 @@ import java.util.concurrent.ExecutionException;
 import javax.inject.Inject;
 
 /**
- * Rapid 1-tap CameraX multi-page capture screen. Captures raw images temporarily, queues background
- * white-paper corner detection / PDF / OCR processing, and returns immediately to BOS.
+ * Rapid 1-tap CameraX multi-page capture screen. Captures ordered raw images temporarily (Page 1,
+ * Page 2, ...), queues background white-paper corner detection / PDF / OCR / auto-assignment, and
+ * returns immediately to BOS.
  */
 @AndroidEntryPoint
 public class BosQuickCaptureFragment extends Fragment {
@@ -55,18 +58,27 @@ public class BosQuickCaptureFragment extends Fragment {
   public static final String ARG_MODE = "mode";
   public static final String ARG_TASK_ID = "task_id";
   public static final String ARG_MULTI_PAGE = "multi_page";
+  public static final String ARG_AUTO_ASSIGN_JSON = "auto_assign_json";
+  public static final String ARG_DIRECT_AUTO_ASSIGN = "direct_auto_assign";
+  public static final String ARG_PAIRED_DC_FOLLOWUP = "paired_dc_followup";
 
   @Inject BosScanJobProcessor scanJobProcessor;
   @Inject BosStoreRepository storeRepository;
   @Inject AckSessionManager sessionManager;
 
+  private final Gson gson = new Gson();
   private FragmentBosQuickCaptureBinding binding;
   private String mode;
   @Nullable private String taskId;
   private boolean allowMultiPage = true;
+  private boolean directAutoAssign;
+  private boolean pairedDcFollowup;
+  private boolean capturingSecondaryStage;
+  @Nullable private BosScanJobProcessor.AutoAssignMetadata autoAssignMeta;
   private String jobId;
   private File jobCaptureDir;
   private final List<String> capturedPaths = new ArrayList<>();
+  private final List<String> secondaryCapturedPaths = new ArrayList<>();
   @Nullable private ImageCapture imageCapture;
   @Nullable private Camera boundCamera;
   private boolean flashEnabled;
@@ -97,6 +109,16 @@ public class BosQuickCaptureFragment extends Fragment {
             : BosScanJobProcessor.MODE_DRIVER_ACK;
     taskId = args != null ? args.getString(ARG_TASK_ID) : null;
     allowMultiPage = args == null || args.getBoolean(ARG_MULTI_PAGE, true);
+    directAutoAssign = args != null && args.getBoolean(ARG_DIRECT_AUTO_ASSIGN, false);
+    pairedDcFollowup = args != null && args.getBoolean(ARG_PAIRED_DC_FOLLOWUP, false);
+    String autoJson = args != null ? args.getString(ARG_AUTO_ASSIGN_JSON) : null;
+    if (autoJson != null && !autoJson.isEmpty()) {
+      try {
+        autoAssignMeta = gson.fromJson(autoJson, BosScanJobProcessor.AutoAssignMetadata.class);
+      } catch (RuntimeException ignored) {
+        autoAssignMeta = null;
+      }
+    }
     jobId = UUID.randomUUID().toString();
     jobCaptureDir = scanJobProcessor.createJobCaptureDir(jobId);
   }
@@ -124,7 +146,8 @@ public class BosQuickCaptureFragment extends Fragment {
     binding.buttonFlash.setOnClickListener(v -> toggleFlash());
     binding.buttonCapture.setOnClickListener(v -> captureNextPage());
     binding.buttonUndo.setOnClickListener(v -> undoLastCapture());
-    binding.buttonDone.setOnClickListener(v -> enqueueAndReturn());
+    binding.buttonDone.setOnClickListener(v -> onDoneClicked());
+    binding.buttonAssignNow.setOnClickListener(v -> enqueueAndReturn(true));
 
     updateUiCounts();
     if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
@@ -186,12 +209,19 @@ public class BosQuickCaptureFragment extends Fragment {
     }
   }
 
+  @NonNull
+  private List<String> activePaths() {
+    return capturingSecondaryStage ? secondaryCapturedPaths : capturedPaths;
+  }
+
   private void captureNextPage() {
     if (binding == null || imageCapture == null || capturing) return;
     capturing = true;
     binding.buttonCapture.setEnabled(false);
 
-    File outFile = new File(jobCaptureDir, "raw_" + capturedPaths.size() + ".jpg");
+    List<String> targetList = activePaths();
+    String prefix = capturingSecondaryStage ? "sec_raw_" : "raw_";
+    File outFile = new File(jobCaptureDir, prefix + targetList.size() + ".jpg");
     ImageCapture.OutputFileOptions outputOptions =
         new ImageCapture.OutputFileOptions.Builder(outFile).build();
 
@@ -203,11 +233,11 @@ public class BosQuickCaptureFragment extends Fragment {
           public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {
             capturing = false;
             if (binding == null || !isAdded()) return;
-            capturedPaths.add(outFile.getAbsolutePath());
+            targetList.add(outFile.getAbsolutePath());
             binding.buttonCapture.setEnabled(true);
             updateUiCounts();
             if (!allowMultiPage) {
-              enqueueAndReturn();
+              enqueueAndReturn(directAutoAssign);
             }
           }
 
@@ -226,8 +256,9 @@ public class BosQuickCaptureFragment extends Fragment {
   }
 
   private void undoLastCapture() {
-    if (capturedPaths.isEmpty()) return;
-    String removed = capturedPaths.remove(capturedPaths.size() - 1);
+    List<String> targetList = activePaths();
+    if (targetList.isEmpty()) return;
+    String removed = targetList.remove(targetList.size() - 1);
     File f = new File(removed);
     if (f.exists()) {
       f.delete();
@@ -237,7 +268,8 @@ public class BosQuickCaptureFragment extends Fragment {
 
   private void updateUiCounts() {
     if (binding == null) return;
-    int count = capturedPaths.size();
+    binding.topAppBar.setTitle(resolveModeTitle());
+    int count = activePaths().size();
     binding.textPageCount.setText(getString(R.string.bos_quick_capture_count, count));
     if (allowMultiPage) {
       if (count == 0) {
@@ -252,15 +284,61 @@ public class BosQuickCaptureFragment extends Fragment {
     } else {
       binding.buttonCapture.setText(R.string.bos_quick_capture_shutter);
     }
+
     binding.buttonUndo.setVisibility(count > 0 && allowMultiPage ? View.VISIBLE : View.GONE);
     binding.buttonDone.setVisibility(count > 0 && allowMultiPage ? View.VISIBLE : View.GONE);
     binding.buttonDone.setEnabled(count > 0);
     if (count > 0) {
-      binding.buttonDone.setText(getString(R.string.bos_quick_capture_done, count));
+      if (pairedDcFollowup && !capturingSecondaryStage) {
+        binding.buttonDone.setText(getString(R.string.bos_quick_capture_next_dc, count));
+      } else {
+        binding.buttonDone.setText(getString(R.string.bos_quick_capture_done, count));
+      }
+    }
+
+    boolean showQuickAssignBar =
+        autoAssignMeta != null
+            && count > 0
+            && allowMultiPage
+            && (!directAutoAssign || (pairedDcFollowup && !capturingSecondaryStage));
+    binding.containerAssignNow.setVisibility(showQuickAssignBar ? View.VISIBLE : View.GONE);
+    if (showQuickAssignBar) {
+      binding.buttonAssignNow.setText(
+          getString(R.string.bos_quick_capture_assign_now, resolveAssigneeDisplayName()));
     }
   }
 
+  private void onDoneClicked() {
+    if (pairedDcFollowup && !capturingSecondaryStage) {
+      if (capturedPaths.isEmpty()) return;
+      capturingSecondaryStage = true;
+      updateUiCounts();
+      return;
+    }
+    enqueueAndReturn(directAutoAssign);
+  }
+
+  @NonNull
+  private String resolveAssigneeDisplayName() {
+    if (autoAssignMeta != null) {
+      if (DeliveryTask.FULFILLMENT_COURIER.equals(autoAssignMeta.fulfillmentType)
+          && autoAssignMeta.courierParty != null
+          && !autoAssignMeta.courierParty.isEmpty()) {
+        return autoAssignMeta.courierParty;
+      }
+      if (autoAssignMeta.driverName != null && !autoAssignMeta.driverName.isEmpty()) {
+        return autoAssignMeta.driverName;
+      }
+    }
+    return "Driver";
+  }
+
   private int resolveModeTitle() {
+    if (pairedDcFollowup) {
+      return capturingSecondaryStage
+          ? R.string.bos_quick_capture_assign_paired_step2
+          : R.string.bos_quick_capture_assign_paired_step1;
+    }
     if (BosScanJobProcessor.MODE_WAREHOUSE_INV.equals(mode)) {
       return R.string.bos_quick_capture_title_inv;
     }
@@ -290,7 +368,7 @@ public class BosQuickCaptureFragment extends Fragment {
     return "Page 1 -> Page 2 -> ... -> Page " + (count - 1) + " -> Page " + count;
   }
 
-  private void enqueueAndReturn() {
+  private void enqueueAndReturn(boolean asAutoAssign) {
     if (capturedPaths.isEmpty() || submitted) return;
     submitted = true;
     BosScanJobProcessor.ScanJob job = new BosScanJobProcessor.ScanJob();
@@ -304,12 +382,23 @@ public class BosQuickCaptureFragment extends Fragment {
     job.actorPhone = phone;
     job.actorName = actor != null ? actor.name : null;
 
+    if (asAutoAssign && autoAssignMeta != null) {
+      autoAssignMeta.enabled = true;
+      autoAssignMeta.createdByPhone = phone;
+      if (!secondaryCapturedPaths.isEmpty()) {
+        autoAssignMeta.secondaryMode = BosScanJobProcessor.MODE_WAREHOUSE_DC;
+        autoAssignMeta.secondaryRawImagePaths.clear();
+        autoAssignMeta.secondaryRawImagePaths.addAll(secondaryCapturedPaths);
+      }
+      job.autoAssign = autoAssignMeta;
+    }
+
     scanJobProcessor.enqueueJob(job);
-    Toast.makeText(
-            requireContext(),
-            getString(R.string.bos_quick_capture_queued, capturedPaths.size()),
-            Toast.LENGTH_SHORT)
-        .show();
+    String toastMsg =
+        (asAutoAssign && autoAssignMeta != null)
+            ? getString(R.string.bos_quick_capture_auto_assign_queued, resolveAssigneeDisplayName())
+            : getString(R.string.bos_quick_capture_queued, capturedPaths.size());
+    Toast.makeText(requireContext(), toastMsg, Toast.LENGTH_SHORT).show();
     NavHostFragment.findNavController(this).popBackStack();
   }
 
