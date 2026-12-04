@@ -11,7 +11,6 @@ package de.schliweb.makeacopy.ack.scanner;
 
 import android.graphics.Bitmap;
 import androidx.annotation.NonNull;
-import de.schliweb.makeacopy.utils.export.PageFormat;
 import de.schliweb.makeacopy.utils.geom.Point;
 import de.schliweb.makeacopy.utils.image.ImageOps;
 
@@ -79,10 +78,7 @@ public final class BosScanImagePolisher {
       @NonNull Bitmap rawFullBitmap, @NonNull Point[] cornersFullRes) {
     Bitmap warped =
         ImageOps.applyPerspectiveCorrection(
-            rawFullBitmap,
-            cornersFullRes,
-            ImageOps.WarpMode.AUTO_PROJECTIVE,
-            PageFormat.A4.shortOverLong);
+            rawFullBitmap, cornersFullRes, ImageOps.WarpMode.AUTO_PROJECTIVE, null);
 
     Bitmap trimmed = warped;
     int[] trim = computeInwardClipPx(warped.getWidth(), warped.getHeight());
