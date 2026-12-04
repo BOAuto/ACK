@@ -74,6 +74,10 @@ android {
             applicationIdSuffix ".bos"
             versionNameSuffix "-bos"
             proguardFile 'src/ack/proguard-rules.pro'
+            def bosSyncUrl = (project.findProperty('BOS_SYNC_URL') ?: System.getenv('BOS_SYNC_URL') ?: "").toString()
+            def bosAppSecret = (project.findProperty('BOS_APP_SECRET') ?: System.getenv('BOS_APP_SECRET') ?: "").toString()
+            buildConfigField "String", "BOS_SYNC_URL", "\"${bosSyncUrl.replace('\\', '\\\\').replace('\"', '\\\"')}\""
+            buildConfigField "String", "BOS_APP_SECRET", "\"${bosAppSecret.replace('\\', '\\\\').replace('\"', '\\\"')}\""
         }
     }
     // --- END ACK EXTENSION ---

@@ -45,9 +45,15 @@ public class DeliveryTask {
   public static final String INVOICE_ACK_OBTAINED = "ACK_OBTAINED";
   public static final String INVOICE_ACK_NOT_NEEDED = "ACK_NOT_NEEDED";
 
+  public static final String CUSTODY_UNCLAIMED = "UNCLAIMED";
+  public static final String CUSTODY_HELD = "HELD";
+  public static final String CUSTODY_PENDING_ACCEPT = "PENDING_ACCEPT";
+
   public String id;
   public String targetSegment;
   public String warehouseSegment;
+  @Nullable public String financialYear;
+  @Nullable public String primaryDocType;
   @Nullable public String challanNumber;
   @Nullable public String invoiceNumber;
   @Nullable public String customerCompany;
@@ -61,6 +67,8 @@ public class DeliveryTask {
   @Nullable public String courierParty;
   @Nullable public String awbNumber;
   @Nullable public String docketCopyUri;
+  @Nullable public String docketDriveFileId;
+  @Nullable public String docketDrivePath;
   public int orderIndex;
   public String status;
   @Nullable public String handoverStage;
@@ -72,9 +80,16 @@ public class DeliveryTask {
   @Nullable public String invoiceAssigneeName;
   @Nullable public String attentionReason;
   @Nullable public String invoiceAckStatus;
+  public boolean ackPresent;
   @Nullable public String attachedDocumentUri;
   @Nullable public String attachedDocumentTitle;
   @Nullable public String attachedOcrText;
+  @Nullable public String ackDriveFileId;
+  @Nullable public String ackDrivePath;
+  @Nullable public String custodyState;
+  @Nullable public CustodyHolder currentHolder;
+  @Nullable public CustodyHolder pendingTarget;
+  public java.util.List<CustodyEvent> custodyHistory = new java.util.ArrayList<>();
   @Nullable public String note;
   public String createdByPhone;
   public long createdAtEpochMs;
@@ -87,6 +102,8 @@ public class DeliveryTask {
     t.id = id;
     t.targetSegment = targetSegment;
     t.warehouseSegment = warehouseSegment;
+    t.financialYear = financialYear;
+    t.primaryDocType = primaryDocType;
     t.challanNumber = challanNumber;
     t.invoiceNumber = invoiceNumber;
     t.customerCompany = customerCompany;
@@ -100,6 +117,8 @@ public class DeliveryTask {
     t.courierParty = courierParty;
     t.awbNumber = awbNumber;
     t.docketCopyUri = docketCopyUri;
+    t.docketDriveFileId = docketDriveFileId;
+    t.docketDrivePath = docketDrivePath;
     t.orderIndex = orderIndex;
     t.status = status;
     t.handoverStage = handoverStage;
@@ -111,9 +130,20 @@ public class DeliveryTask {
     t.invoiceAssigneeName = invoiceAssigneeName;
     t.attentionReason = attentionReason;
     t.invoiceAckStatus = invoiceAckStatus;
+    t.ackPresent = ackPresent;
     t.attachedDocumentUri = attachedDocumentUri;
     t.attachedDocumentTitle = attachedDocumentTitle;
     t.attachedOcrText = attachedOcrText;
+    t.ackDriveFileId = ackDriveFileId;
+    t.ackDrivePath = ackDrivePath;
+    t.custodyState = custodyState;
+    t.currentHolder = currentHolder != null ? currentHolder.copy() : null;
+    t.pendingTarget = pendingTarget != null ? pendingTarget.copy() : null;
+    if (custodyHistory != null) {
+      for (CustodyEvent e : custodyHistory) {
+        t.custodyHistory.add(e.copy());
+      }
+    }
     t.note = note;
     t.createdByPhone = createdByPhone;
     t.createdAtEpochMs = createdAtEpochMs;

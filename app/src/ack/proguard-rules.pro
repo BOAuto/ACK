@@ -3,6 +3,9 @@
 -keep class de.schliweb.makeacopy.ack.data.BosSegment { *; }
 -keep class de.schliweb.makeacopy.ack.data.BosUser { *; }
 -keep class de.schliweb.makeacopy.ack.data.DeliveryTask { *; }
+-keep class de.schliweb.makeacopy.ack.data.CustodyHolder { *; }
+-keep class de.schliweb.makeacopy.ack.data.CustodyEvent { *; }
 -keep class de.schliweb.makeacopy.ack.data.CourierPartner { *; }
+-keep class de.schliweb.makeacopy.ack.sync.** { *; }
 -keep class de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser$ParsedOcrDocument { *; }
 -keep class de.schliweb.makeacopy.ack.ui.warehouse.WarehouseAssignTabFragment$BatchDraft { *; }

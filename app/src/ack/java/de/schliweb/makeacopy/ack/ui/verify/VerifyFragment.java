@@ -226,7 +226,10 @@ public class VerifyFragment extends Fragment
       options.add(getString(R.string.bos_verify_action_approve));
       actions.add(
           () -> {
-            storeRepository.markVerifyApproved(task.id);
+            storeRepository.markVerifyApproved(
+                task.id,
+                verifierUser != null ? verifierUser.phone : null,
+                verifierUser != null ? verifierUser.name : null);
             Toast.makeText(requireContext(), "Verified • Ready for Invoice tab", Toast.LENGTH_SHORT)
                 .show();
           });
@@ -242,9 +245,9 @@ public class VerifyFragment extends Fragment
       actions.add(() -> initiateHandoverToOrder(Collections.singletonList(task.id)));
     }
 
-    if (task.attachedDocumentUri != null && !task.attachedDocumentUri.trim().isEmpty()) {
+    if (DeliveryTaskAdapter.hasAckDocument(task)) {
       options.add(getString(R.string.bos_verify_action_view_doc));
-      actions.add(() -> BosUiUtils.openDocumentViewer(requireContext(), task.attachedDocumentUri));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, false));
     }
 
     if (options.isEmpty()) return;
@@ -274,7 +277,10 @@ public class VerifyFragment extends Fragment
         .setPositiveButton(
             R.string.bos_confirm,
             (d, w) -> {
-              storeRepository.acceptVerifyHandovers(taskIds);
+              storeRepository.acceptVerifyHandovers(
+                  taskIds,
+                  verifierUser != null ? verifierUser.phone : null,
+                  verifierUser != null ? verifierUser.name : null);
               Toast.makeText(
                       requireContext(), R.string.bos_verify_received_done, Toast.LENGTH_SHORT)
                   .show();
@@ -296,7 +302,11 @@ public class VerifyFragment extends Fragment
             R.string.bos_save,
             (d, w) -> {
               String reason = input.getText() != null ? input.getText().toString().trim() : null;
-              storeRepository.markVerifyNeedsAttention(task.id, reason);
+              storeRepository.markVerifyNeedsAttention(
+                  task.id,
+                  reason,
+                  verifierUser != null ? verifierUser.phone : null,
+                  verifierUser != null ? verifierUser.name : null);
               Toast.makeText(requireContext(), "Moved to Needs Attention tab", Toast.LENGTH_SHORT)
                   .show();
             })
@@ -316,7 +326,8 @@ public class VerifyFragment extends Fragment
         getString(R.string.bos_verify_invoice_confirm_msg),
         taskIds.size(),
         target -> {
-          storeRepository.submitVerifyToInvoice(taskIds, target.phone, target.name);
+          storeRepository.submitVerifyToInvoice(
+              taskIds, target.phone, target.name, verifierUser.phone, verifierUser.name);
           Toast.makeText(
                   requireContext(),
                   "Submitted " + taskIds.size() + " item(s) to " + target.name,
@@ -338,7 +349,8 @@ public class VerifyFragment extends Fragment
         getString(R.string.bos_verify_order_confirm_msg),
         taskIds.size(),
         target -> {
-          storeRepository.submitVerifyToOrder(taskIds, target.phone, target.name);
+          storeRepository.submitVerifyToOrder(
+              taskIds, target.phone, target.name, verifierUser.phone, verifierUser.name);
           Toast.makeText(
                   requireContext(),
                   "Handed over " + taskIds.size() + " item(s) to Order (" + target.name + ")",

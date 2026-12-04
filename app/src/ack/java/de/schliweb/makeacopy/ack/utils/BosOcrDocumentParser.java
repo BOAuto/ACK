@@ -35,7 +35,7 @@ public final class BosOcrDocumentParser {
 
   private static final Pattern DOC_REF_PATTERN =
       Pattern.compile(
-          "(?<![A-Za-z0-9])([A-Za-z0-9]{4})\\s*/\\s*(\\d{5})\\s*/\\s*(\\d{2}\\s*-\\s*\\d{2})(?![A-Za-z0-9])");
+          "(?<![A-Za-z0-9])([A-Za-z0-9]{4})\\s*/\\s*(\\d{5})\\s*/\\s*(\\d{2}\\s*-\\s*\\d{2})(?:\\s*_\\s*(\\d+))?(?![A-Za-z0-9])");
 
   private static final Pattern PINCODE_PATTERN =
       Pattern.compile("(?<![A-Za-z0-9])([1-9]\\d{2}\\s?\\d{3})(?![A-Za-z0-9])");
@@ -307,6 +307,7 @@ public final class BosOcrDocumentParser {
       String rawPrefix = matcher.group(1);
       String seq = matcher.group(2);
       String fy = matcher.group(3) != null ? matcher.group(3).replaceAll("\\s+", "") : "";
+      String suffix = matcher.group(4);
       if (rawPrefix == null || seq == null) continue;
 
       PrefixMatch match = resolvePrefix(rawPrefix, segments, expectedDocType);
@@ -321,7 +322,8 @@ public final class BosOcrDocumentParser {
       if (score > bestScore) {
         bestScore = score;
         bestPrefix = finalPrefix;
-        bestNumber = finalPrefix + "/" + seq + "/" + fy;
+        String base = finalPrefix + "/" + seq + "/" + fy;
+        bestNumber = (suffix != null && !suffix.isEmpty()) ? (base + "_" + suffix) : base;
         bestSegment = match.segmentName;
         if (match.docType != null) {
           bestDocType = match.docType;

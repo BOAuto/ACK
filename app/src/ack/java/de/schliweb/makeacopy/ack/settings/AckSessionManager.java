@@ -88,6 +88,7 @@ public class AckSessionManager {
     prefs
         .edit()
         .remove(KEY_LOGGED_IN_PHONE)
+        .remove("bos_session_token")
         .remove(KEY_PENDING_TASK_ID)
         .remove(KEY_WAREHOUSE_SCAN_TYPE)
         .remove(KEY_WAREHOUSE_OCR_RESULT_JSON)

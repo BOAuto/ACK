@@ -231,13 +231,16 @@ public class InvoiceFragment extends Fragment
       }
     }
 
-    if (task.attachedDocumentUri != null && !task.attachedDocumentUri.trim().isEmpty()) {
+    if (DeliveryTaskAdapter.hasAckDocument(task)) {
       options.add(getString(R.string.bos_verify_action_view_doc));
-      actions.add(() -> BosUiUtils.openDocumentViewer(requireContext(), task.attachedDocumentUri));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, false));
     }
-    if (task.docketCopyUri != null && !task.docketCopyUri.trim().isEmpty()) {
+    boolean hasDocket =
+        (task.docketCopyUri != null && !task.docketCopyUri.trim().isEmpty())
+            || (task.docketDriveFileId != null && !task.docketDriveFileId.trim().isEmpty());
+    if (hasDocket) {
       options.add(getString(R.string.bos_courier_view_docket));
-      actions.add(() -> BosUiUtils.showDocketPreviewDialog(requireContext(), task.docketCopyUri));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, true));
     }
 
     String title =
@@ -265,7 +268,10 @@ public class InvoiceFragment extends Fragment
         .setPositiveButton(
             R.string.bos_confirm,
             (d, w) -> {
-              storeRepository.acceptInvoiceHandovers(taskIds);
+              storeRepository.acceptInvoiceHandovers(
+                  taskIds,
+                  invoiceUser != null ? invoiceUser.phone : null,
+                  invoiceUser != null ? invoiceUser.name : null);
               Toast.makeText(
                       requireContext(),
                       "Accepted " + taskIds.size() + " item(s) into New",
@@ -302,7 +308,12 @@ public class InvoiceFragment extends Fragment
       @NonNull String targetStage,
       @Nullable String ackStatus,
       @NonNull String toastMsg) {
-    storeRepository.moveInvoiceTaskStage(taskId, targetStage, ackStatus);
+    storeRepository.moveInvoiceTaskStage(
+        taskId,
+        targetStage,
+        ackStatus,
+        invoiceUser != null ? invoiceUser.phone : null,
+        invoiceUser != null ? invoiceUser.name : null);
     Toast.makeText(requireContext(), toastMsg, Toast.LENGTH_SHORT).show();
   }
 

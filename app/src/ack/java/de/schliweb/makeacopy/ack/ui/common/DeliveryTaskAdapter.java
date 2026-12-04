@@ -63,11 +63,17 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
     this.listener = listener;
   }
 
+  public static boolean hasAckDocument(@Nullable DeliveryTask t) {
+    if (t == null) return false;
+    boolean hasLocal = t.attachedDocumentUri != null && !t.attachedDocumentUri.trim().isEmpty();
+    boolean hasDrive = t.ackDriveFileId != null && !t.ackDriveFileId.trim().isEmpty();
+    return t.ackPresent || hasLocal || hasDrive;
+  }
+
   public static boolean hasUploadedDocument(@Nullable DeliveryTask t) {
     return t != null
         && DeliveryTask.STATUS_DELIVERED_WITH_ACK.equals(t.status)
-        && t.attachedDocumentUri != null
-        && !t.attachedDocumentUri.trim().isEmpty();
+        && hasAckDocument(t);
   }
 
   public void setReadOnlyActions(boolean readOnlyActions) {
@@ -186,13 +192,34 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
             : formatDocLineFallback(t);
     holder.binding.textTaskCompany.setText(companyTitle);
 
-    boolean hasReceiverPhone = t.receiverPhone != null && !t.receiverPhone.trim().isEmpty();
-    if (hasReceiverPhone && listener != null) {
-      holder.binding.buttonCallIcon.setVisibility(View.VISIBLE);
-      holder.binding.buttonCallIcon.setOnClickListener(v -> listener.onCallReceiverClick(t));
+    String holderPhone =
+        (t.currentHolder != null
+                && t.currentHolder.phone != null
+                && !t.currentHolder.phone.trim().isEmpty())
+            ? t.currentHolder.phone.trim()
+            : null;
+    String receiverPhone =
+        (t.receiverPhone != null && !t.receiverPhone.trim().isEmpty())
+            ? t.receiverPhone.trim()
+            : null;
+    if (driverCollapsibleMode) {
+      if (receiverPhone != null && listener != null) {
+        holder.binding.buttonCallIcon.setVisibility(View.VISIBLE);
+        holder.binding.buttonCallIcon.setOnClickListener(v -> listener.onCallReceiverClick(t));
+      } else {
+        holder.binding.buttonCallIcon.setVisibility(View.GONE);
+        holder.binding.buttonCallIcon.setOnClickListener(null);
+      }
     } else {
-      holder.binding.buttonCallIcon.setVisibility(View.GONE);
-      holder.binding.buttonCallIcon.setOnClickListener(null);
+      String dialTarget = holderPhone != null ? holderPhone : receiverPhone;
+      if (dialTarget != null) {
+        holder.binding.buttonCallIcon.setVisibility(View.VISIBLE);
+        holder.binding.buttonCallIcon.setOnClickListener(
+            v -> BosUiUtils.dialPhone(v.getContext(), dialTarget));
+      } else {
+        holder.binding.buttonCallIcon.setVisibility(View.GONE);
+        holder.binding.buttonCallIcon.setOnClickListener(null);
+      }
     }
 
     boolean isExpanded = !driverCollapsibleMode || expandedIds.contains(t.id);
@@ -309,6 +336,9 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
   private static String formatDetailsLine(DeliveryTask t) {
     StringBuilder sb = new StringBuilder();
     sb.append("Segment: ").append(t.targetSegment);
+    if (t.financialYear != null && !t.financialYear.trim().isEmpty()) {
+      sb.append(" • FY: ").append(t.financialYear.trim());
+    }
     if (DeliveryTask.FULFILLMENT_DRIVER.equals(t.fulfillmentType)) {
       sb.append(" • Driver: ").append(t.driverName != null ? t.driverName : t.driverPhone);
     } else {
@@ -317,10 +347,29 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
           .append(" (AWB: ")
           .append(t.awbNumber != null ? t.awbNumber : "")
           .append(")");
-      if (t.docketCopyUri != null && !t.docketCopyUri.isEmpty()) {
+      if ((t.docketCopyUri != null && !t.docketCopyUri.isEmpty())
+          || (t.docketDriveFileId != null && !t.docketDriveFileId.isEmpty())) {
         sb.append("\nDocket Copy: Attached");
       }
     }
+    if (t.currentHolder != null && t.currentHolder.role != null) {
+      sb.append("\nHolder: ").append(t.currentHolder.role);
+      if (t.currentHolder.name != null && !t.currentHolder.name.trim().isEmpty()) {
+        sb.append(" • ").append(t.currentHolder.name.trim());
+      }
+      if (t.currentHolder.phone != null && !t.currentHolder.phone.trim().isEmpty()) {
+        sb.append(" (").append(t.currentHolder.phone.trim()).append(")");
+      }
+    } else if (DeliveryTask.CUSTODY_UNCLAIMED.equals(t.custodyState)) {
+      sb.append("\nHolder: Unclaimed Pool (Courier)");
+    }
+    if (DeliveryTask.CUSTODY_PENDING_ACCEPT.equals(t.custodyState) && t.pendingTarget != null) {
+      sb.append("\nPending Accept: ").append(t.pendingTarget.role);
+      if (t.pendingTarget.name != null && !t.pendingTarget.name.trim().isEmpty()) {
+        sb.append(" • ").append(t.pendingTarget.name.trim());
+      }
+    }
+    sb.append("\nACK: ").append(hasAckDocument(t) ? "Present" : "Missing");
     if ((t.receiverName != null && !t.receiverName.trim().isEmpty())
         || (t.receiverPhone != null && !t.receiverPhone.trim().isEmpty())) {
       sb.append("\nReceiver: ");
@@ -360,6 +409,14 @@ public class DeliveryTaskAdapter extends RecyclerView.Adapter<DeliveryTaskAdapte
       base = "Acknowledged";
     } else {
       base = "Assigned";
+    }
+    if (DeliveryTask.CUSTODY_PENDING_ACCEPT.equals(t.custodyState)
+        && t.pendingTarget != null
+        && "courier".equalsIgnoreCase(t.pendingTarget.role)
+        && (t.handoverStage == null || t.handoverStage.isEmpty())) {
+      return t.pendingTarget.name != null && !t.pendingTarget.name.trim().isEmpty()
+          ? base + " • Pending Courier Accept (" + t.pendingTarget.name.trim() + ")"
+          : base + " • Pending Courier Acceptance";
     }
     if (DeliveryTask.HANDOVER_RECEIVED.equals(t.handoverStage)) {
       return t.handoverVerifierName != null && !t.handoverVerifierName.trim().isEmpty()

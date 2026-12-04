@@ -72,6 +72,17 @@
         android:textAppearance="?attr/textAppearanceBodySmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_accept_courier_handover"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="12dp"
+        android:minHeight="40dp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/container_select_all"
         android:layout_width="match_parent"

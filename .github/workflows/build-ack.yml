@@ -62,6 +62,9 @@ jobs:
           ./scripts/build_ncnn_android.sh
 
       - name: Verify, Test & Build BOS (Ack) Debug + Release APKs
+        env:
+          BOS_SYNC_URL: ${{ secrets.BOS_SYNC_URL }}
+          BOS_APP_SECRET: ${{ secrets.BOS_APP_SECRET }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --build-cache --parallel \

@@ -347,4 +347,65 @@ public class LocalJsonBosStoreRepositoryTest {
     assertNotNull(loggedIn);
     assertEquals("Ravi", loggedIn.name);
   }
+
+  @Test
+  public void custodyTrackingAndCourierPeerHandoverAndDocLookup() throws Exception {
+    LocalJsonBosStoreRepository repo = newRepo();
+    repo.upsertUser(new BosUser("9777777771", "CourierA", "BLR", "courier", "1234"), null);
+    repo.upsertUser(new BosUser("9777777772", "CourierB", "BLR", "courier", "1234"), null);
+    repo.upsertUser(new BosUser("9666666666", "Meera", "BLR", "invoice", "1234"), null);
+
+    DeliveryTask cTask = new DeliveryTask();
+    cTask.targetSegment = "BLR";
+    cTask.warehouseSegment = "BLR";
+    cTask.invoiceNumber = "BOSI/00901/25-26";
+    cTask.customerCompany = "Delta Pharma";
+    cTask.fulfillmentType = DeliveryTask.FULFILLMENT_COURIER;
+    cTask.courierParty = "DTDC";
+    cTask.awbNumber = "DT112233";
+    cTask.createdByPhone = "8792879325";
+
+    DeliveryTask saved = repo.assignDeliveryTask(cTask);
+    assertEquals("25-26", saved.financialYear);
+    assertEquals("INV", saved.primaryDocType);
+    assertEquals(DeliveryTask.CUSTODY_UNCLAIMED, saved.custodyState);
+    assertNull(saved.currentHolder);
+    assertEquals(false, saved.ackPresent);
+
+    // Courier A self-claims by updating status -> Courier B cannot overwrite it
+    assertTrue(
+        repo.claimOrUpdateCourierTask(
+            saved.id, DeliveryTask.STATUS_COURIER_DELIVERED, "9777777771", "CourierA"));
+    DeliveryTask afterClaim = repo.findTaskById(saved.id);
+    assertEquals(DeliveryTask.CUSTODY_HELD, afterClaim.custodyState);
+    assertNotNull(afterClaim.currentHolder);
+    assertEquals("9777777771", afterClaim.currentHolder.phone);
+    assertEquals(
+        false,
+        repo.claimOrUpdateCourierTask(
+            saved.id, DeliveryTask.STATUS_COURIER_MAILED, "9777777772", "CourierB"));
+
+    // Courier A initiates handover to Courier B -> holder stays Courier A until accepted
+    repo.submitCourierToCourier(
+        Arrays.asList(saved.id), "9777777772", "CourierB", "9777777771", "CourierA");
+    DeliveryTask pendingPeer = repo.findTaskById(saved.id);
+    assertEquals(DeliveryTask.CUSTODY_PENDING_ACCEPT, pendingPeer.custodyState);
+    assertEquals("9777777771", pendingPeer.currentHolder.phone);
+    assertEquals("9777777772", pendingPeer.pendingTarget.phone);
+
+    // Courier B accepts handover -> holder switches to Courier B
+    repo.acceptCourierHandovers(Arrays.asList(saved.id), "9777777772", "CourierB");
+    DeliveryTask acceptedPeer = repo.findTaskById(saved.id);
+    assertEquals(DeliveryTask.CUSTODY_HELD, acceptedPeer.custodyState);
+    assertEquals("9777777772", acceptedPeer.currentHolder.phone);
+    assertNull(acceptedPeer.pendingTarget);
+
+    // Courier B uploads ACK & searches by base doc ref
+    repo.markCourierAckReceived(
+        saved.id, "content://pdf/c901", "c901.pdf", "signed", "9777777772", "CourierB");
+    DeliveryTask withAck = repo.findTaskById(saved.id);
+    assertEquals(true, withAck.ackPresent);
+    assertEquals(1, repo.findTasksByBaseDocRef("BOSI/00901/25-26").size());
+    assertTrue(repo.getExistingDocRefs().contains("BOSI/00901/25-26"));
+  }
 }

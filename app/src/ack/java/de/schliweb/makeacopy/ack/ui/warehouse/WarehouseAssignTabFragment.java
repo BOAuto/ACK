@@ -571,6 +571,9 @@ public class WarehouseAssignTabFragment extends Fragment {
   private DeliveryTask buildCurrentFormTask(boolean showErrors) {
     if (binding == null || warehouseUser == null) return null;
 
+    binding.tilChallanNumber.setError(null);
+    binding.tilInvoiceNumber.setError(null);
+
     String rawChallan = textOf(binding.editChallanNumber);
     String rawInvoice = textOf(binding.editInvoiceNumber);
     boolean useChallan = !rawChallan.isEmpty();
@@ -589,17 +592,47 @@ public class WarehouseAssignTabFragment extends Fragment {
     }
 
     BosStore snapshot = storeRepository.getSnapshot();
-    String resolvedSegment = resolveSegmentFromInputs(snapshot, rawInvoice, rawChallan);
-    BosSegment seg = findSegment(snapshot, resolvedSegment);
-    String chalPrefix = (seg != null && seg.hasSeries()) ? seg.challanPrefix : "DOCD";
-    String invPrefix = (seg != null && seg.hasSeries()) ? seg.invoicePrefix : "DOCI";
+    BosValidation.ParsedDocRef invParsed =
+        useInvoice ? BosValidation.parseStrictDocRef(rawInvoice, snapshot.segments, "INV") : null;
+    if (useInvoice && invParsed == null) {
+      if (showErrors) {
+        binding.tilInvoiceNumber.setError(getString(R.string.bos_doc_invalid_pattern));
+        Toast.makeText(requireContext(), R.string.bos_doc_invalid_pattern, Toast.LENGTH_SHORT)
+            .show();
+      }
+      return null;
+    }
+
+    BosValidation.ParsedDocRef chalParsed =
+        useChallan ? BosValidation.parseStrictDocRef(rawChallan, snapshot.segments, "DC") : null;
+    if (useChallan && chalParsed == null) {
+      if (showErrors) {
+        binding.tilChallanNumber.setError(getString(R.string.bos_doc_invalid_pattern));
+        Toast.makeText(requireContext(), R.string.bos_doc_invalid_pattern, Toast.LENGTH_SHORT)
+            .show();
+      }
+      return null;
+    }
+
+    String resolvedSegment =
+        invParsed != null
+            ? invParsed.segmentName
+            : (chalParsed != null
+                ? chalParsed.segmentName
+                : resolveSegmentFromInputs(snapshot, rawInvoice, rawChallan));
+    String resolvedFy =
+        invParsed != null
+            ? invParsed.financialYear
+            : (chalParsed != null ? chalParsed.financialYear : null);
 
     DeliveryTask task = new DeliveryTask();
     task.targetSegment = resolvedSegment;
     task.warehouseSegment = warehouseUser.segment;
+    task.financialYear = resolvedFy;
+    task.primaryDocType = useInvoice ? "INV" : "DC";
     task.createdByPhone = warehouseUser.phone;
-    task.challanNumber = useChallan ? formatDocRef(rawChallan, chalPrefix) : null;
-    task.invoiceNumber = useInvoice ? formatDocRef(rawInvoice, invPrefix) : null;
+    task.challanNumber = chalParsed != null ? chalParsed.normalizedRef : null;
+    task.invoiceNumber = invParsed != null ? invParsed.normalizedRef : null;
 
     String company = textOf(binding.editCustomerCompany);
     String address = textOf(binding.editShippingAddress);
@@ -658,27 +691,111 @@ public class WarehouseAssignTabFragment extends Fragment {
     return true;
   }
 
+  private void checkDuplicatesAndProceed(@NonNull DeliveryTask task, @NonNull Runnable onReady) {
+    List<String> existingRefs = new ArrayList<>(storeRepository.getExistingDocRefs());
+    for (DeliveryTask staged : stagedTasks) {
+      if (staged.invoiceNumber != null && !staged.invoiceNumber.trim().isEmpty()) {
+        existingRefs.add(staged.invoiceNumber.trim());
+      }
+      if (staged.challanNumber != null && !staged.challanNumber.trim().isEmpty()) {
+        existingRefs.add(staged.challanNumber.trim());
+      }
+    }
+
+    String origInv = task.invoiceNumber;
+    String origDc = task.challanNumber;
+    boolean invCollides =
+        origInv != null && BosValidation.hasBaseDocRefCollision(origInv, existingRefs);
+    boolean dcCollides =
+        origDc != null && BosValidation.hasBaseDocRefCollision(origDc, existingRefs);
+
+    boolean exactInvUsed = invCollides && containsNormalizedRef(existingRefs, origInv);
+    boolean exactDcUsed = dcCollides && containsNormalizedRef(existingRefs, origDc);
+    boolean needsInvPrompt = invCollides && (exactInvUsed || !origInv.matches(".*_\\d+$"));
+    boolean needsDcPrompt = dcCollides && (exactDcUsed || !origDc.matches(".*_\\d+$"));
+
+    if (!needsInvPrompt && !needsDcPrompt) {
+      onReady.run();
+      return;
+    }
+
+    String nextInv =
+        needsInvPrompt ? BosValidation.nextAvailableDocRef(origInv, existingRefs) : origInv;
+    String nextDc =
+        needsDcPrompt ? BosValidation.nextAvailableDocRef(origDc, existingRefs) : origDc;
+
+    StringBuilder existingLabel = new StringBuilder();
+    StringBuilder nextLabel = new StringBuilder();
+    if (needsInvPrompt) {
+      existingLabel.append(origInv);
+      nextLabel.append(nextInv);
+    }
+    if (needsDcPrompt) {
+      if (existingLabel.length() > 0) {
+        existingLabel.append(" & ");
+        nextLabel.append(" & ");
+      }
+      existingLabel.append(origDc);
+      nextLabel.append(nextDc);
+    }
+
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_doc_duplicate_title)
+        .setMessage(
+            getString(
+                R.string.bos_doc_duplicate_msg, existingLabel.toString(), nextLabel.toString()))
+        .setCancelable(false)
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            getString(R.string.bos_doc_use_suffix, nextLabel.toString()),
+            (d, w) -> {
+              if (needsInvPrompt) {
+                task.invoiceNumber = nextInv;
+                if (binding != null) binding.editInvoiceNumber.setText(nextInv);
+              }
+              if (needsDcPrompt) {
+                task.challanNumber = nextDc;
+                if (binding != null) binding.editChallanNumber.setText(nextDc);
+              }
+              onReady.run();
+            })
+        .show();
+  }
+
+  private static boolean containsNormalizedRef(List<String> existingRefs, String ref) {
+    String clean = BosValidation.trimOrEmpty(ref).toUpperCase(Locale.ROOT);
+    for (String r : existingRefs) {
+      if (r != null && r.trim().toUpperCase(Locale.ROOT).equals(clean)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private void addCurrentTaskToBatch() {
     if (!binding.radioDriver.isChecked()) return;
     DeliveryTask task = buildCurrentFormTask(true);
     if (task == null) return;
     CompanyPair pair = new CompanyPair(invCompany, dcCompany);
-    showTaskConfirmationDialog(
+    checkDuplicatesAndProceed(
         task,
-        pair,
-        false,
-        () -> {
-          stagedTasks.add(task);
-          stagedCompanyPairs.add(pair);
-          clearDocumentFields();
-          renderStagedBatch();
-          saveDraft();
-          Toast.makeText(
-                  requireContext(),
-                  "Added to batch (" + stagedTasks.size() + " staged)",
-                  Toast.LENGTH_SHORT)
-              .show();
-        });
+        () ->
+            showTaskConfirmationDialog(
+                task,
+                pair,
+                false,
+                () -> {
+                  stagedTasks.add(task);
+                  stagedCompanyPairs.add(pair);
+                  clearDocumentFields();
+                  renderStagedBatch();
+                  saveDraft();
+                  Toast.makeText(
+                          requireContext(),
+                          "Added to batch (" + stagedTasks.size() + " staged)",
+                          Toast.LENGTH_SHORT)
+                      .show();
+                }));
   }
 
   private void submitBatchOrSingle() {
@@ -686,11 +803,14 @@ public class WarehouseAssignTabFragment extends Fragment {
     if (isCourier) {
       DeliveryTask current = buildCurrentFormTask(true);
       if (current == null) return;
-      showTaskConfirmationDialog(
+      checkDuplicatesAndProceed(
           current,
-          new CompanyPair(invCompany, dcCompany),
-          true,
-          () -> performFinalAssignment(Collections.singletonList(current), true));
+          () ->
+              showTaskConfirmationDialog(
+                  current,
+                  new CompanyPair(invCompany, dcCompany),
+                  true,
+                  () -> performFinalAssignment(Collections.singletonList(current), true)));
       return;
     }
 
@@ -708,7 +828,13 @@ public class WarehouseAssignTabFragment extends Fragment {
     if (toAssign.isEmpty() || formHasDoc) {
       DeliveryTask current = buildCurrentFormTask(true);
       if (current == null) return;
-      toAssign.add(current);
+      checkDuplicatesAndProceed(
+          current,
+          () -> {
+            toAssign.add(current);
+            performFinalAssignment(toAssign, false);
+          });
+      return;
     }
 
     performFinalAssignment(toAssign, false);
@@ -866,16 +992,6 @@ public class WarehouseAssignTabFragment extends Fragment {
       }
     }
     return null;
-  }
-
-  private static String formatDocRef(String rawInput, String activePrefix) {
-    String trimmed = rawInput.trim().toUpperCase(Locale.ROOT);
-    if (trimmed.contains("/")
-        || trimmed.contains("-")
-        || trimmed.length() >= 5 && Character.isLetter(trimmed.charAt(0))) {
-      return trimmed;
-    }
-    return activePrefix + "/" + trimmed;
   }
 
   private void saveDraft() {

@@ -17,6 +17,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.Fragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import dagger.hilt.android.AndroidEntryPoint;
@@ -25,6 +26,7 @@ import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
+import de.schliweb.makeacopy.ack.sync.SyncedBosStoreRepository;
 import de.schliweb.makeacopy.ack.ui.common.BosNavigator;
 import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.utils.BosValidation;
@@ -51,6 +53,7 @@ public class BosLoginFragment extends Fragment {
       @NonNull LayoutInflater inflater,
       @Nullable ViewGroup container,
       @Nullable Bundle savedInstanceState) {
+    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
     binding = FragmentBosLoginBinding.inflate(inflater, container, false);
     return binding.getRoot();
   }
@@ -67,6 +70,9 @@ public class BosLoginFragment extends Fragment {
       BosUser existing = storeRepository.findUserByPhone(rememberedPhone);
       if (existing != null) {
         if (!LocalJsonBosStoreRepository.DEFAULT_RESET_PASSCODE.equals(existing.passcode)) {
+          if (storeRepository instanceof SyncedBosStoreRepository synced) {
+            synced.syncNowAsync(outcome -> {});
+          }
           BosNavigator.navigateToRoleHome(this, existing);
           return;
         }
@@ -102,7 +108,30 @@ public class BosLoginFragment extends Fragment {
       return;
     }
 
+    if (storeRepository instanceof SyncedBosStoreRepository synced) {
+      binding.buttonLogin.setEnabled(false);
+      synced.authenticateAsync(
+          phone,
+          passcode,
+          outcome -> {
+            if (!isAdded()) return;
+            requireActivity()
+                .runOnUiThread(
+                    () -> {
+                      if (binding == null) return;
+                      binding.buttonLogin.setEnabled(true);
+                      handleAuthResult(outcome.user);
+                    });
+          });
+      return;
+    }
+
     BosUser authenticated = storeRepository.authenticate(phone, passcode);
+    handleAuthResult(authenticated);
+  }
+
+  private void handleAuthResult(@Nullable BosUser authenticated) {
+    if (binding == null) return;
     if (authenticated == null) {
       binding.textLoginError.setText(R.string.bos_login_failed);
       binding.textLoginError.setVisibility(View.VISIBLE);

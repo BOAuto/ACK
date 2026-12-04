@@ -24,9 +24,12 @@ import dagger.hilt.components.SingletonComponent;
 import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStore;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
+import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.data.LocalJsonBosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
+import de.schliweb.makeacopy.ack.sync.DriveSyncConfig;
+import de.schliweb.makeacopy.ack.sync.SyncedBosStoreRepository;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosShippingStrokeAnalyzer;
 import de.schliweb.makeacopy.ui.crop.CropViewModel;
@@ -48,8 +51,30 @@ public class AckModule {
 
   @Provides
   @Singleton
-  BosStoreRepository provideBosStoreRepository(@ApplicationContext Context context) {
+  DriveSyncConfig provideDriveSyncConfig(@ApplicationContext Context context) {
+    return new DriveSyncConfig(context);
+  }
+
+  @Provides
+  @Singleton
+  LocalJsonBosStoreRepository provideLocalStoreRepository(@ApplicationContext Context context) {
     return new LocalJsonBosStoreRepository(context);
+  }
+
+  @Provides
+  @Singleton
+  SyncedBosStoreRepository provideSyncedBosStoreRepository(
+      @ApplicationContext Context context,
+      LocalJsonBosStoreRepository localDelegate,
+      DriveSyncConfig driveSyncConfig,
+      AckSessionManager sessionManager) {
+    return new SyncedBosStoreRepository(context, localDelegate, driveSyncConfig, sessionManager);
+  }
+
+  @Provides
+  @Singleton
+  BosStoreRepository provideBosStoreRepository(SyncedBosStoreRepository syncedRepository) {
+    return syncedRepository;
   }
 
   @Provides
@@ -72,7 +97,10 @@ public class AckModule {
           task != null && DeliveryTask.FULFILLMENT_COURIER.equals(task.fulfillmentType);
       String uriStr = exportUri != null ? exportUri.toString() : null;
       if (isCourier) {
-        storeRepository.markCourierAckReceived(pendingTaskId, uriStr, title, ocrText);
+        String actorPhone = sessionManager.getLoggedInPhone();
+        BosUser actor = actorPhone != null ? storeRepository.findUserByPhone(actorPhone) : null;
+        storeRepository.markCourierAckReceived(
+            pendingTaskId, uriStr, title, ocrText, actorPhone, actor != null ? actor.name : null);
       } else {
         storeRepository.markTaskDeliveredWithAck(pendingTaskId, uriStr, title, ocrText);
       }

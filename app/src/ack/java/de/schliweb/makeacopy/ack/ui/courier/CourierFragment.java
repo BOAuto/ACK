@@ -88,7 +88,7 @@ public class CourierFragment extends Fragment
     binding.topAppBar.setTitle(courierUser.name + " • " + courierUser.segment);
 
     adapter = new DeliveryTaskAdapter(false, this);
-    adapter.setHandoverSelectionEligibility(CourierFragment::isEligibleForInvoiceHandover);
+    adapter.setHandoverSelectionEligibility(this::isEligibleForInvoiceHandover);
     binding.recyclerCourierTasks.setLayoutManager(new LinearLayoutManager(requireContext()));
     binding.recyclerCourierTasks.setAdapter(adapter);
 
@@ -109,6 +109,14 @@ public class CourierFragment extends Fragment
 
     binding.checkboxSelectAll.setOnCheckedChangeListener(
         (btn, checked) -> adapter.setAllEligibleSelected(checked));
+
+    binding.buttonAcceptCourierHandover.setOnClickListener(
+        v -> {
+          List<String> incomingIds = collectIncomingPeerHandoverIds();
+          if (!incomingIds.isEmpty()) {
+            confirmAcceptPeerHandover(incomingIds);
+          }
+        });
 
     binding.buttonHandoverInvoice.setOnClickListener(
         v -> {
@@ -136,16 +144,61 @@ public class CourierFragment extends Fragment
             });
   }
 
-  private static boolean isEligibleForInvoiceHandover(@Nullable DeliveryTask t) {
+  private boolean canEditCourierTask(@Nullable DeliveryTask t) {
+    if (t == null || courierUser == null) return false;
+    if (DeliveryTask.CUSTODY_PENDING_ACCEPT.equals(t.custodyState)) {
+      return false;
+    }
+    if (DeliveryTask.CUSTODY_HELD.equals(t.custodyState)
+        && t.currentHolder != null
+        && "courier".equalsIgnoreCase(t.currentHolder.role)
+        && t.currentHolder.phone != null
+        && !t.currentHolder.phone.trim().isEmpty()) {
+      return courierUser.phone.equals(t.currentHolder.phone.trim());
+    }
+    return true;
+  }
+
+  private boolean isPendingPeerHandoverToMe(@Nullable DeliveryTask t) {
+    if (t == null || courierUser == null) return false;
+    return DeliveryTask.CUSTODY_PENDING_ACCEPT.equals(t.custodyState)
+        && t.pendingTarget != null
+        && "courier".equalsIgnoreCase(t.pendingTarget.role)
+        && (t.pendingTarget.phone == null
+            || t.pendingTarget.phone.trim().isEmpty()
+            || courierUser.phone.equals(t.pendingTarget.phone.trim()));
+  }
+
+  @NonNull
+  private List<String> collectIncomingPeerHandoverIds() {
+    List<String> ids = new ArrayList<>();
+    for (DeliveryTask t : allCourierTasks) {
+      if (isPendingPeerHandoverToMe(t)) {
+        ids.add(t.id);
+      }
+    }
+    return ids;
+  }
+
+  private boolean isEligibleForInvoiceHandover(@Nullable DeliveryTask t) {
     return t != null
         && DeliveryTask.STATUS_COURIER_ACK_RECEIVED.equals(t.status)
         && (t.handoverStage == null || t.handoverStage.trim().isEmpty())
-        && t.attachedDocumentUri != null
-        && !t.attachedDocumentUri.trim().isEmpty();
+        && DeliveryTaskAdapter.hasAckDocument(t)
+        && canEditCourierTask(t);
   }
 
   private void renderTab() {
     if (binding == null) return;
+    List<String> incomingIds = collectIncomingPeerHandoverIds();
+    if (!incomingIds.isEmpty()) {
+      binding.buttonAcceptCourierHandover.setVisibility(View.VISIBLE);
+      binding.buttonAcceptCourierHandover.setText(
+          getString(R.string.bos_courier_accept_handover_btn, incomingIds.size()));
+    } else {
+      binding.buttonAcceptCourierHandover.setVisibility(View.GONE);
+    }
+
     List<DeliveryTask> filtered = filterForTab(allCourierTasks, currentTab);
     adapter.setHandoverSelectionEnabled(currentTab == TAB_ACKNOWLEDGED);
     adapter.submitList(filtered);
@@ -230,8 +283,14 @@ public class CourierFragment extends Fragment
 
   @Override
   public void onTaskClick(@NonNull DeliveryTask task) {
+    if (courierUser == null) return;
     List<String> options = new ArrayList<>();
     List<Runnable> actions = new ArrayList<>();
+
+    if (isPendingPeerHandoverToMe(task)) {
+      options.add(getString(R.string.bos_courier_action_accept_peer));
+      actions.add(() -> confirmAcceptPeerHandover(Collections.singletonList(task.id)));
+    }
 
     CourierPartner matchedPartner = findPartnerForTask(task);
     boolean hasAwb = task.awbNumber != null && !task.awbNumber.trim().isEmpty();
@@ -245,38 +304,83 @@ public class CourierFragment extends Fragment
       }
     }
 
-    options.add(getString(R.string.bos_courier_action_delivered));
-    actions.add(
-        () -> {
-          storeRepository.updateCourierTaskStatus(task.id, DeliveryTask.STATUS_COURIER_DELIVERED);
-          Toast.makeText(requireContext(), R.string.bos_courier_status_updated, Toast.LENGTH_SHORT)
-              .show();
-        });
+    if (canEditCourierTask(task)) {
+      if (task.currentHolder == null
+          || task.currentHolder.phone == null
+          || DeliveryTask.CUSTODY_UNCLAIMED.equals(task.custodyState)) {
+        options.add(getString(R.string.bos_courier_action_claim));
+        actions.add(
+            () -> {
+              String effStatus =
+                  task.status != null ? task.status : DeliveryTask.STATUS_COURIER_DISPATCHED;
+              if (storeRepository.claimOrUpdateCourierTask(
+                  task.id, effStatus, courierUser.phone, courierUser.name)) {
+                Toast.makeText(
+                        requireContext(), R.string.bos_courier_claimed_msg, Toast.LENGTH_SHORT)
+                    .show();
+              } else {
+                Toast.makeText(requireContext(), "Unable to claim dispatch", Toast.LENGTH_SHORT)
+                    .show();
+              }
+            });
+      }
 
-    options.add(getString(R.string.bos_courier_action_mailed));
-    actions.add(
-        () -> {
-          storeRepository.updateCourierTaskStatus(task.id, DeliveryTask.STATUS_COURIER_MAILED);
-          Toast.makeText(requireContext(), R.string.bos_courier_status_updated, Toast.LENGTH_SHORT)
-              .show();
-        });
+      options.add(getString(R.string.bos_courier_action_delivered));
+      actions.add(() -> updateStatusWithClaim(task, DeliveryTask.STATUS_COURIER_DELIVERED));
 
-    options.add(getString(R.string.bos_courier_action_ack_received));
-    actions.add(() -> startAckScanHandover(task));
+      options.add(getString(R.string.bos_courier_action_mailed));
+      actions.add(() -> updateStatusWithClaim(task, DeliveryTask.STATUS_COURIER_MAILED));
 
-    if (isEligibleForInvoiceHandover(task)) {
-      options.add("Hand Over to Invoice");
-      actions.add(() -> initiateHandoverToInvoice(Collections.singletonList(task.id)));
+      options.add(getString(R.string.bos_courier_action_ack_received));
+      actions.add(() -> startAckScanHandover(task));
+
+      List<BosUser> peerCouriers = getOtherCouriersInSegment();
+      if (!peerCouriers.isEmpty()) {
+        options.add(getString(R.string.bos_courier_action_handover_courier));
+        actions.add(() -> initiatePeerCourierHandover(Collections.singletonList(task.id)));
+      }
+
+      if (isEligibleForInvoiceHandover(task)) {
+        options.add("Hand Over to Invoice");
+        actions.add(() -> initiateHandoverToInvoice(Collections.singletonList(task.id)));
+      }
+    } else if (task.currentHolder != null
+        && task.currentHolder.phone != null
+        && !task.currentHolder.phone.trim().isEmpty()
+        && !courierUser.phone.equals(task.currentHolder.phone.trim())) {
+      String holderLabel =
+          (task.currentHolder.name != null ? task.currentHolder.name : task.currentHolder.phone)
+              + " ("
+              + task.currentHolder.phone
+              + ")";
+      options.add("Call Current Holder: " + holderLabel);
+      actions.add(() -> BosUiUtils.dialPhone(requireContext(), task.currentHolder.phone));
     }
 
-    if (task.docketCopyUri != null && !task.docketCopyUri.isEmpty()) {
+    boolean hasDocket =
+        (task.docketCopyUri != null && !task.docketCopyUri.trim().isEmpty())
+            || (task.docketDriveFileId != null && !task.docketDriveFileId.trim().isEmpty());
+    if (hasDocket) {
       options.add(getString(R.string.bos_courier_view_docket));
-      actions.add(() -> BosUiUtils.showDocketPreviewDialog(requireContext(), task.docketCopyUri));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, true));
     }
 
-    if (task.attachedDocumentUri != null && !task.attachedDocumentUri.isEmpty()) {
+    if (DeliveryTaskAdapter.hasAckDocument(task)) {
       options.add(getString(R.string.bos_verify_action_view_doc));
-      actions.add(() -> BosUiUtils.openDocumentViewer(requireContext(), task.attachedDocumentUri));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, false));
+    }
+
+    if (options.isEmpty()) {
+      String holder =
+          task.currentHolder != null && task.currentHolder.name != null
+              ? task.currentHolder.name
+              : "another user";
+      Toast.makeText(
+              requireContext(),
+              getString(R.string.bos_courier_locked_other, holder),
+              Toast.LENGTH_SHORT)
+          .show();
+      return;
     }
 
     String title =
@@ -293,6 +397,80 @@ public class CourierFragment extends Fragment
               if (which >= 0 && which < actions.size()) actions.get(which).run();
             })
         .setNegativeButton(R.string.bos_cancel, null)
+        .show();
+  }
+
+  private void updateStatusWithClaim(@NonNull DeliveryTask task, @NonNull String newStatus) {
+    if (courierUser == null) return;
+    boolean ok =
+        storeRepository.claimOrUpdateCourierTask(
+            task.id, newStatus, courierUser.phone, courierUser.name);
+    if (ok) {
+      Toast.makeText(requireContext(), R.string.bos_courier_status_updated, Toast.LENGTH_SHORT)
+          .show();
+    } else {
+      String holder =
+          task.currentHolder != null && task.currentHolder.name != null
+              ? task.currentHolder.name
+              : "another courier";
+      Toast.makeText(
+              requireContext(),
+              getString(R.string.bos_courier_locked_other, holder),
+              Toast.LENGTH_SHORT)
+          .show();
+    }
+  }
+
+  @NonNull
+  private List<BosUser> getOtherCouriersInSegment() {
+    if (courierUser == null) return Collections.emptyList();
+    String seg = courierUser.segment != null ? courierUser.segment : "BLR";
+    List<BosUser> all = storeRepository.getCourierUsersForSegment(seg);
+    List<BosUser> peers = new ArrayList<>();
+    for (BosUser u : all) {
+      if (!courierUser.phone.equals(u.phone)) {
+        peers.add(u);
+      }
+    }
+    return peers;
+  }
+
+  private void initiatePeerCourierHandover(@NonNull List<String> taskIds) {
+    if (courierUser == null || taskIds.isEmpty()) return;
+    List<BosUser> peers = getOtherCouriersInSegment();
+    BosUiUtils.pickAssigneeAndConfirmHandover(
+        requireContext(),
+        peers,
+        getString(R.string.bos_courier_no_peer_found),
+        getString(R.string.bos_courier_pick_peer_title),
+        getString(R.string.bos_courier_peer_confirm_title),
+        getString(R.string.bos_courier_peer_confirm_msg),
+        taskIds.size(),
+        target -> {
+          storeRepository.submitCourierToCourier(
+              taskIds, target.phone, target.name, courierUser.phone, courierUser.name);
+          Toast.makeText(
+                  requireContext(),
+                  "Handover initiated to " + target.name + " (waiting acceptance)",
+                  Toast.LENGTH_SHORT)
+              .show();
+        });
+  }
+
+  private void confirmAcceptPeerHandover(@NonNull List<String> taskIds) {
+    if (courierUser == null || taskIds.isEmpty()) return;
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_courier_action_accept_peer)
+        .setMessage("Accept " + taskIds.size() + " courier assignment(s) into your custody?")
+        .setCancelable(false)
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            R.string.bos_confirm,
+            (d, w) -> {
+              storeRepository.acceptCourierHandovers(taskIds, courierUser.phone, courierUser.name);
+              Toast.makeText(requireContext(), "Courier handover accepted", Toast.LENGTH_SHORT)
+                  .show();
+            })
         .show();
   }
 
@@ -339,7 +517,8 @@ public class CourierFragment extends Fragment
         getString(R.string.bos_verify_invoice_confirm_msg),
         taskIds.size(),
         target -> {
-          storeRepository.submitCourierToInvoice(taskIds, target.phone, target.name);
+          storeRepository.submitCourierToInvoice(
+              taskIds, target.phone, target.name, courierUser.phone, courierUser.name);
           Toast.makeText(
                   requireContext(),
                   "Handed over " + taskIds.size() + " POD(s) to Invoice (" + target.name + ")",

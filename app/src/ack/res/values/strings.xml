@@ -200,6 +200,25 @@
     <string name="bos_courier_tab_acknowledged">Acknowledged</string>
     <string name="bos_courier_handover_invoice">Hand Over to Invoice (%1$d)</string>
     <string name="bos_courier_select_all_ack">Select All Acknowledged (%1$d)</string>
+    <string name="bos_courier_accept_handover_btn">Accept Incoming Courier Handover (%1$d)</string>
+    <string name="bos_courier_action_claim">Claim Assignment</string>
+    <string name="bos_courier_claimed_msg">Assignment claimed</string>
+    <string name="bos_courier_locked_other">Claimed by another courier (%1$s)</string>
+    <string name="bos_courier_action_handover_courier">Hand Over to Another Courier</string>
+    <string name="bos_courier_pick_peer_title">Select Accepting Courier User</string>
+    <string name="bos_courier_no_peer_found">No other courier user found in this segment.</string>
+    <string name="bos_courier_peer_confirm_title">Confirm Courier Handover</string>
+    <string name="bos_courier_peer_confirm_msg">Hand over %1$d assignment(s) to %2$s?</string>
+    <string name="bos_courier_action_accept_peer">Accept Courier Handover</string>
+
+    <!-- Strict Doc Validation, Custody Search & Cloud Sync -->
+    <string name="bos_doc_invalid_pattern">Document number must match registered PREFIX/00000/25-26 format.</string>
+    <string name="bos_doc_duplicate_title">Duplicate Document Number</string>
+    <string name="bos_doc_duplicate_msg">%1$s already exists in the system. Reuse with suffix "%2$s" or cancel and edit?</string>
+    <string name="bos_doc_use_suffix">Use %1$s</string>
+    <string name="bos_warehouse_search_hint">Search Doc No / Company / AWB</string>
+    <string name="bos_superuser_sync_config">Cloud Drive Sync Setup &amp; Sync Now</string>
+    <string name="bos_view_drive_doc">Fetch &amp; View Document (Drive)</string>
 
     <!-- Courier / Invoice -->
     <string name="bos_courier_title">Courier Dispatches</string>

@@ -13,17 +13,26 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.tabs.TabLayout;
 import dagger.hilt.android.AndroidEntryPoint;
 import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
+import de.schliweb.makeacopy.ack.sync.DriveSyncConfig;
+import de.schliweb.makeacopy.ack.sync.SyncedBosStoreRepository;
 import de.schliweb.makeacopy.ack.ui.common.BosNavigator;
 import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.databinding.FragmentSuperuserBinding;
+import java.text.DateFormat;
+import java.util.Date;
 import javax.inject.Inject;
 
 /** SuperUser dashboard with Users, Segments, and Roles tabs plus global Warehouse config. */
@@ -54,6 +63,7 @@ public class SuperUserFragment extends Fragment {
         view, binding.topAppBar, binding.superuserTabContainer, binding.fabAdd);
 
     binding.buttonLogout.setOnClickListener(v -> BosNavigator.logout(this, sessionManager));
+    binding.buttonCloudSync.setOnClickListener(v -> showCloudSyncDialog());
     binding.switchManualEntry.setOnCheckedChangeListener(
         (buttonView, isChecked) -> {
           if (!updatingSwitchFromStore) {
@@ -105,6 +115,71 @@ public class SuperUserFragment extends Fragment {
     if (savedInstanceState == null) {
       showTab(SuperUserListTabFragment.TAB_USERS);
     }
+  }
+
+  private void showCloudSyncDialog() {
+    if (!(storeRepository instanceof SyncedBosStoreRepository synced)) {
+      Toast.makeText(requireContext(), "Cloud sync repository unavailable.", Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+    DriveSyncConfig cfg = synced.getSyncConfig();
+    int pad = (int) (16 * getResources().getDisplayMetrics().density);
+    LinearLayout layout = new LinearLayout(requireContext());
+    layout.setOrientation(LinearLayout.VERTICAL);
+    layout.setPadding(pad, pad / 2, pad, pad / 2);
+
+    TextView statusView = new TextView(requireContext());
+    StringBuilder status = new StringBuilder();
+    status.append(cfg.isConfigured() ? "Status: Configured" : "Status: Offline / Not configured");
+    if (cfg.getLastSyncEpochMs() > 0) {
+      status
+          .append("\nLast attempt: ")
+          .append(DateFormat.getDateTimeInstance().format(new Date(cfg.getLastSyncEpochMs())));
+    }
+    if (cfg.getLastSyncError() != null && !cfg.getLastSyncError().isEmpty()) {
+      status.append("\nLast error: ").append(cfg.getLastSyncError());
+    }
+    statusView.setText(status.toString());
+    layout.addView(statusView);
+
+    EditText urlInput = new EditText(requireContext());
+    urlInput.setHint("Apps Script Web App URL (https://script.google.com/macros/s/.../exec)");
+    urlInput.setSingleLine(true);
+    urlInput.setText(cfg.getSyncUrl());
+    layout.addView(urlInput);
+
+    EditText secretInput = new EditText(requireContext());
+    secretInput.setHint("BOS_APP_SECRET (>= 16 chars)");
+    secretInput.setSingleLine(true);
+    secretInput.setText(cfg.getAppSecret());
+    layout.addView(secretInput);
+
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_superuser_sync_config)
+        .setView(layout)
+        .setCancelable(false)
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            "Save & Sync Now",
+            (d, w) -> {
+              String u = urlInput.getText() != null ? urlInput.getText().toString().trim() : "";
+              String s =
+                  secretInput.getText() != null ? secretInput.getText().toString().trim() : "";
+              cfg.saveConfig(u, s);
+              Toast.makeText(requireContext(), "Syncing with Google Drive...", Toast.LENGTH_SHORT)
+                  .show();
+              synced.syncNowAsync(
+                  outcome -> {
+                    if (!isAdded()) return;
+                    requireActivity()
+                        .runOnUiThread(
+                            () ->
+                                Toast.makeText(requireContext(), outcome.message, Toast.LENGTH_LONG)
+                                    .show());
+                  });
+            })
+        .show();
   }
 
   private void showTab(int index) {

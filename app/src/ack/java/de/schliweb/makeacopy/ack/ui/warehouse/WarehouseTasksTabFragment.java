@@ -10,6 +10,8 @@
 package de.schliweb.makeacopy.ack.ui.warehouse;
 
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -36,7 +38,7 @@ import javax.inject.Inject;
 
 /**
  * Warehouse tab displaying assigned driver delivery tasks within the warehouse user's segment
- * scope, filterable by driver.
+ * scope, filterable by driver or searchable across all tasks/documents for live custody lookup.
  */
 @AndroidEntryPoint
 public class WarehouseTasksTabFragment extends Fragment {
@@ -49,6 +51,7 @@ public class WarehouseTasksTabFragment extends Fragment {
   private final List<String> filterDriverPhones = new ArrayList<>();
   private List<DeliveryTask> allScopedTasks = new ArrayList<>();
   @Nullable private String selectedDriverPhone;
+  @NonNull private String searchQuery = "";
   private boolean updatingSpinner;
 
   @Nullable
@@ -85,6 +88,21 @@ public class WarehouseTasksTabFragment extends Fragment {
 
           @Override
           public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+    binding.editSearchDoc.addTextChangedListener(
+        new TextWatcher() {
+          @Override
+          public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+          @Override
+          public void onTextChanged(CharSequence s, int start, int before, int count) {
+            searchQuery = s != null ? s.toString().trim() : "";
+            applyDriverFilter();
+          }
+
+          @Override
+          public void afterTextChanged(Editable s) {}
         });
 
     storeRepository
@@ -156,7 +174,10 @@ public class WarehouseTasksTabFragment extends Fragment {
 
   private void applyDriverFilter() {
     if (binding == null) return;
-    List<DeliveryTask> filtered = filterTasksByDriver(allScopedTasks, selectedDriverPhone);
+    List<DeliveryTask> filtered =
+        !searchQuery.isEmpty()
+            ? storeRepository.findTasksByBaseDocRef(searchQuery)
+            : filterTasksByDriver(allScopedTasks, selectedDriverPhone);
     adapter.submitList(filtered);
     binding.textEmptyTasks.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
     binding.textTaskCount.setText(String.valueOf(filtered.size()));

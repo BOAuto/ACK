@@ -353,6 +353,12 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
 
   @NonNull
   @Override
+  public List<BosUser> getCourierUsersForSegment(@NonNull String segment) {
+    return getUsersByRoleForSegment(ROLE_COURIER, segment);
+  }
+
+  @NonNull
+  @Override
   public List<BosUser> getInvoiceUsersForSegment(@NonNull String segment) {
     return getUsersByRoleForSegment(ROLE_INVOICE, segment);
   }
@@ -434,6 +440,41 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
               ? DeliveryTask.STATUS_COURIER_DISPATCHED
               : DeliveryTask.STATUS_ASSIGNED;
     }
+
+    if (saved.primaryDocType == null || saved.primaryDocType.isEmpty()) {
+      if (isNonEmpty(saved.invoiceNumber)) {
+        saved.primaryDocType = "INV";
+      } else if (isNonEmpty(saved.challanNumber)) {
+        saved.primaryDocType = "DC";
+      }
+    }
+    if (saved.financialYear == null || saved.financialYear.isEmpty()) {
+      String fy = BosValidation.extractFinancialYear(saved.invoiceNumber);
+      if (fy == null) {
+        fy = BosValidation.extractFinancialYear(saved.challanNumber);
+      }
+      saved.financialYear = fy;
+    }
+    saved.ackPresent = hasAckContent(saved);
+    if (saved.custodyHistory == null) {
+      saved.custodyHistory = new ArrayList<>();
+    }
+
+    if (DeliveryTask.FULFILLMENT_DRIVER.equals(saved.fulfillmentType)) {
+      saved.custodyState = DeliveryTask.CUSTODY_HELD;
+      String driverName =
+          isNonEmpty(saved.driverName) ? saved.driverName : findUserNameLocked(saved.driverPhone);
+      saved.driverName = driverName;
+      saved.currentHolder = new CustodyHolder(ROLE_DRIVER, saved.driverPhone, driverName);
+      saved.pendingTarget = null;
+    } else {
+      saved.custodyState = DeliveryTask.CUSTODY_UNCLAIMED;
+      saved.currentHolder = null;
+      saved.pendingTarget = null;
+    }
+    String creatorName = findUserNameLocked(saved.createdByPhone);
+    appendCustodyEvent(
+        saved, "ASSIGNED", ROLE_WAREHOUSE, saved.createdByPhone, creatorName, null, now);
 
     int nextOrder = 0;
     if (DeliveryTask.FULFILLMENT_DRIVER.equals(saved.fulfillmentType)
@@ -637,6 +678,55 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     }
   }
 
+  @NonNull
+  @Override
+  public List<String> getExistingDocRefs() {
+    synchronized (lock) {
+      List<String> refs = new ArrayList<>();
+      for (DeliveryTask t : store.tasks) {
+        if (isNonEmpty(t.invoiceNumber)) {
+          refs.add(t.invoiceNumber.trim());
+        }
+        if (isNonEmpty(t.challanNumber)) {
+          refs.add(t.challanNumber.trim());
+        }
+      }
+      return refs;
+    }
+  }
+
+  @NonNull
+  @Override
+  public List<DeliveryTask> findTasksByBaseDocRef(@NonNull String query) {
+    String cleanQ = BosValidation.trimOrEmpty(query).toUpperCase(Locale.ROOT);
+    if (cleanQ.isEmpty()) return new ArrayList<>();
+    String cleanBase = BosValidation.stripDuplicateSuffix(cleanQ);
+    synchronized (lock) {
+      List<DeliveryTask> out = new ArrayList<>();
+      for (DeliveryTask t : store.tasks) {
+        String inv = t.invoiceNumber != null ? t.invoiceNumber.trim().toUpperCase(Locale.ROOT) : "";
+        String dc = t.challanNumber != null ? t.challanNumber.trim().toUpperCase(Locale.ROOT) : "";
+        String company =
+            t.customerCompany != null ? t.customerCompany.trim().toUpperCase(Locale.ROOT) : "";
+        String awb = t.awbNumber != null ? t.awbNumber.trim().toUpperCase(Locale.ROOT) : "";
+        boolean match =
+            (!inv.isEmpty()
+                    && (inv.contains(cleanQ)
+                        || BosValidation.stripDuplicateSuffix(inv).equals(cleanBase)))
+                || (!dc.isEmpty()
+                    && (dc.contains(cleanQ)
+                        || BosValidation.stripDuplicateSuffix(dc).equals(cleanBase)))
+                || (!company.isEmpty() && company.contains(cleanQ))
+                || (!awb.isEmpty() && awb.contains(cleanQ));
+        if (match) {
+          out.add(t.copy());
+        }
+      }
+      out.sort((a, b) -> Long.compare(b.updatedAtEpochMs, a.updatedAtEpochMs));
+      return out;
+    }
+  }
+
   @Override
   public void reorderDriverTasks(
       @NonNull String driverPhone, @NonNull List<String> orderedTaskIds) {
@@ -664,6 +754,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       @Nullable String documentTitle,
       @Nullable String ocrText) {
     synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.status = DeliveryTask.STATUS_DELIVERED_WITH_ACK;
@@ -673,7 +764,20 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           t.attachedDocumentUri = documentUri;
           t.attachedDocumentTitle = documentTitle;
           t.attachedOcrText = ocrText;
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          t.ackPresent = hasAckContent(t);
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder =
+              resolveActorLocked(ROLE_DRIVER, t.driverPhone, t.driverName, null, null);
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t,
+              "ACK_UPLOADED",
+              ROLE_DRIVER,
+              t.driverPhone,
+              t.currentHolder.name,
+              documentTitle,
+              now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -694,6 +798,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   private void updateDriverNonAckStatus(
       @NonNull String taskId, @NonNull String status, @Nullable String note) {
     synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.status = status;
@@ -704,7 +809,16 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           t.attachedDocumentUri = null;
           t.attachedDocumentTitle = null;
           t.attachedOcrText = null;
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          t.ackDriveFileId = null;
+          t.ackDrivePath = null;
+          t.ackPresent = false;
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder =
+              resolveActorLocked(ROLE_DRIVER, t.driverPhone, t.driverName, null, null);
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, status, ROLE_DRIVER, t.driverPhone, t.currentHolder.name, note, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -720,17 +834,24 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     synchronized (lock) {
       long now = System.currentTimeMillis();
       boolean changed = false;
+      String resolvedVerifierName =
+          isNonEmpty(verifierName) ? verifierName.trim() : findUserNameLocked(cleanVerifierPhone);
       for (DeliveryTask t : store.tasks) {
         boolean hasUploadedDoc =
-            DeliveryTask.STATUS_DELIVERED_WITH_ACK.equals(t.status)
-                && t.attachedDocumentUri != null
-                && !t.attachedDocumentUri.trim().isEmpty();
+            DeliveryTask.STATUS_DELIVERED_WITH_ACK.equals(t.status) && hasAckContent(t);
         if (DeliveryTask.FULFILLMENT_DRIVER.equals(t.fulfillmentType)
             && taskIds.contains(t.id)
             && hasUploadedDoc) {
           t.handoverStage = DeliveryTask.HANDOVER_PENDING_VERIFY;
           t.handoverVerifierPhone = cleanVerifierPhone;
-          t.handoverVerifierName = verifierName;
+          t.handoverVerifierName = resolvedVerifierName;
+          t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+          t.currentHolder =
+              resolveActorLocked(ROLE_DRIVER, t.driverPhone, t.driverName, null, null);
+          t.pendingTarget =
+              new CustodyHolder(ROLE_VERIFY, cleanVerifierPhone, resolvedVerifierName);
+          appendCustodyEvent(
+              t, "HANDOVER_INITIATED", ROLE_DRIVER, t.driverPhone, t.currentHolder.name, null, now);
           t.updatedAtEpochMs = now;
           changed = true;
         }
@@ -744,10 +865,19 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   @Override
   public void markVerifierHandoverReceived(@NonNull String taskId) {
     synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.handoverStage = DeliveryTask.HANDOVER_RECEIVED;
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_VERIFY, t.handoverVerifierPhone, t.handoverVerifierName, null, null);
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder;
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "HANDOVER_RECEIVED", ROLE_VERIFY, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -756,21 +886,62 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   }
 
   @Override
-  public void acceptVerifyHandovers(@NonNull List<String> taskIds) {
-    transitionTasksLocked(
-        taskIds,
-        t -> DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage),
-        t -> t.handoverStage = DeliveryTask.HANDOVER_VERIFIER_ACCEPTED);
+  public void acceptVerifyHandovers(
+      @NonNull List<String> taskIds, @Nullable String actorPhone, @Nullable String actorName) {
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      for (DeliveryTask t : store.tasks) {
+        if (taskIds.contains(t.id)
+            && DeliveryTask.HANDOVER_PENDING_VERIFY.equals(t.handoverStage)) {
+          t.handoverStage = DeliveryTask.HANDOVER_VERIFIER_ACCEPTED;
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_VERIFY,
+                  actorPhone,
+                  actorName,
+                  t.handoverVerifierPhone,
+                  t.handoverVerifierName);
+          if (isNonEmpty(holder.phone)) {
+            t.handoverVerifierPhone = holder.phone;
+            t.handoverVerifierName = holder.name;
+          }
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder;
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "HANDOVER_ACCEPTED", ROLE_VERIFY, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
   }
 
   @Override
-  public void markVerifyApproved(@NonNull String taskId) {
+  public void markVerifyApproved(
+      @NonNull String taskId, @Nullable String actorPhone, @Nullable String actorName) {
     synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.handoverStage = DeliveryTask.HANDOVER_VERIFIED;
           t.attentionReason = null;
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_VERIFY,
+                  actorPhone,
+                  actorName,
+                  t.handoverVerifierPhone,
+                  t.handoverVerifierName);
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder;
+          t.pendingTarget = null;
+          appendCustodyEvent(t, "VERIFIED", ROLE_VERIFY, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -779,14 +950,31 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   }
 
   @Override
-  public void markVerifyNeedsAttention(@NonNull String taskId, @Nullable String reason) {
+  public void markVerifyNeedsAttention(
+      @NonNull String taskId,
+      @Nullable String reason,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
     synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.handoverStage = DeliveryTask.HANDOVER_NEEDS_ATTENTION;
           t.attentionReason =
               reason != null && !reason.trim().isEmpty() ? reason.trim() : "Needs Attention";
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_VERIFY,
+                  actorPhone,
+                  actorName,
+                  t.handoverVerifierPhone,
+                  t.handoverVerifierName);
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder;
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "NEEDS_ATTENTION", ROLE_VERIFY, holder.phone, holder.name, t.attentionReason, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -796,45 +984,126 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
 
   @Override
   public void submitVerifyToInvoice(
-      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName) {
+      @NonNull List<String> taskIds,
+      @NonNull String invoicePhone,
+      @Nullable String invoiceName,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
     String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
     if (taskIds.isEmpty() || cleanPhone.isEmpty()) return;
-    transitionTasksLocked(
-        taskIds,
-        t -> DeliveryTask.HANDOVER_VERIFIED.equals(t.handoverStage),
-        t -> {
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      String resolvedInvoiceName =
+          isNonEmpty(invoiceName) ? invoiceName.trim() : findUserNameLocked(cleanPhone);
+      for (DeliveryTask t : store.tasks) {
+        if (taskIds.contains(t.id) && DeliveryTask.HANDOVER_VERIFIED.equals(t.handoverStage)) {
           t.handoverStage = DeliveryTask.INVOICE_PENDING_ACCEPT;
           t.invoiceAssigneePhone = cleanPhone;
-          t.invoiceAssigneeName = invoiceName;
-        });
+          t.invoiceAssigneeName = resolvedInvoiceName;
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_VERIFY,
+                  actorPhone,
+                  actorName,
+                  t.handoverVerifierPhone,
+                  t.handoverVerifierName);
+          t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+          t.currentHolder = holder;
+          t.pendingTarget = new CustodyHolder(ROLE_INVOICE, cleanPhone, resolvedInvoiceName);
+          appendCustodyEvent(
+              t, "HANDOVER_INITIATED", ROLE_VERIFY, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
   }
 
   @Override
   public void submitVerifyToOrder(
-      @NonNull List<String> taskIds, @NonNull String orderPhone, @Nullable String orderName) {
+      @NonNull List<String> taskIds,
+      @NonNull String orderPhone,
+      @Nullable String orderName,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
     String cleanPhone = BosValidation.trimOrEmpty(orderPhone);
     if (taskIds.isEmpty() || cleanPhone.isEmpty()) return;
-    transitionTasksLocked(
-        taskIds,
-        t -> DeliveryTask.HANDOVER_NEEDS_ATTENTION.equals(t.handoverStage),
-        t -> {
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      String resolvedOrderName =
+          isNonEmpty(orderName) ? orderName.trim() : findUserNameLocked(cleanPhone);
+      for (DeliveryTask t : store.tasks) {
+        if (taskIds.contains(t.id)
+            && DeliveryTask.HANDOVER_NEEDS_ATTENTION.equals(t.handoverStage)) {
           t.handoverStage = DeliveryTask.ORDER_PENDING_ACCEPT;
           t.orderAssigneePhone = cleanPhone;
-          t.orderAssigneeName = orderName;
-        });
+          t.orderAssigneeName = resolvedOrderName;
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_VERIFY,
+                  actorPhone,
+                  actorName,
+                  t.handoverVerifierPhone,
+                  t.handoverVerifierName);
+          t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+          t.currentHolder = holder;
+          t.pendingTarget = new CustodyHolder(ROLE_ORDER, cleanPhone, resolvedOrderName);
+          appendCustodyEvent(
+              t, "HANDOVER_INITIATED", ROLE_VERIFY, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
   }
 
   @Override
-  public void acceptOrderHandovers(@NonNull List<String> taskIds) {
-    transitionTasksLocked(
-        taskIds,
-        t -> DeliveryTask.ORDER_PENDING_ACCEPT.equals(t.handoverStage),
-        t -> t.handoverStage = DeliveryTask.ORDER_ACCEPTED);
-  }
-
-  @Override
-  public void returnOrderTaskToVerify(@NonNull String taskId, @Nullable String resolutionNote) {
+  public void acceptOrderHandovers(
+      @NonNull List<String> taskIds, @Nullable String actorPhone, @Nullable String actorName) {
     synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      for (DeliveryTask t : store.tasks) {
+        if (taskIds.contains(t.id) && DeliveryTask.ORDER_PENDING_ACCEPT.equals(t.handoverStage)) {
+          t.handoverStage = DeliveryTask.ORDER_ACCEPTED;
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_ORDER, actorPhone, actorName, t.orderAssigneePhone, t.orderAssigneeName);
+          if (isNonEmpty(holder.phone)) {
+            t.orderAssigneePhone = holder.phone;
+            t.orderAssigneeName = holder.name;
+          }
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder;
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "HANDOVER_ACCEPTED", ROLE_ORDER, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
+  }
+
+  @Override
+  public void returnOrderTaskToVerify(
+      @NonNull String taskId,
+      @Nullable String resolutionNote,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           if (resolutionNote != null && !resolutionNote.trim().isEmpty()) {
@@ -842,7 +1111,18 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           }
           t.attentionReason = null;
           t.handoverStage = DeliveryTask.HANDOVER_VERIFIER_ACCEPTED;
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          CustodyHolder actor =
+              resolveActorLocked(
+                  ROLE_ORDER, actorPhone, actorName, t.orderAssigneePhone, t.orderAssigneeName);
+          CustodyHolder verifierHolder =
+              resolveActorLocked(
+                  ROLE_VERIFY, t.handoverVerifierPhone, t.handoverVerifierName, null, null);
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = verifierHolder;
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "RETURNED_TO_VERIFY", ROLE_ORDER, actor.phone, actor.name, t.note, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -855,10 +1135,15 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       @NonNull String taskId,
       @NonNull String invoicePhone,
       @Nullable String invoiceName,
-      @Nullable String resolutionNote) {
+      @Nullable String resolutionNote,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
     String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
     if (cleanPhone.isEmpty()) return;
     synchronized (lock) {
+      long now = System.currentTimeMillis();
+      String resolvedInvoiceName =
+          isNonEmpty(invoiceName) ? invoiceName.trim() : findUserNameLocked(cleanPhone);
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           if (resolutionNote != null && !resolutionNote.trim().isEmpty()) {
@@ -867,8 +1152,16 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           t.attentionReason = null;
           t.handoverStage = DeliveryTask.INVOICE_PENDING_ACCEPT;
           t.invoiceAssigneePhone = cleanPhone;
-          t.invoiceAssigneeName = invoiceName;
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          t.invoiceAssigneeName = resolvedInvoiceName;
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_ORDER, actorPhone, actorName, t.orderAssigneePhone, t.orderAssigneeName);
+          t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+          t.currentHolder = holder;
+          t.pendingTarget = new CustodyHolder(ROLE_INVOICE, cleanPhone, resolvedInvoiceName);
+          appendCustodyEvent(
+              t, "HANDOVER_INITIATED", ROLE_ORDER, holder.phone, holder.name, t.note, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -882,12 +1175,59 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   }
 
   @Override
+  public boolean claimOrUpdateCourierTask(
+      @NonNull String taskId,
+      @NonNull String status,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
+    String cleanActor = BosValidation.trimOrEmpty(actorPhone);
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          if (!canCourierMutateLocked(t, cleanActor)) {
+            return false;
+          }
+          boolean wasUnclaimed =
+              t.currentHolder == null
+                  || !isNonEmpty(t.currentHolder.phone)
+                  || DeliveryTask.CUSTODY_UNCLAIMED.equals(t.custodyState);
+          t.status = status;
+          if (!cleanActor.isEmpty()) {
+            CustodyHolder holder =
+                resolveActorLocked(ROLE_COURIER, cleanActor, actorName, null, null);
+            t.custodyState = DeliveryTask.CUSTODY_HELD;
+            t.currentHolder = holder;
+            t.pendingTarget = null;
+            appendCustodyEvent(
+                t,
+                wasUnclaimed ? "COURIER_CLAIMED" : status,
+                ROLE_COURIER,
+                holder.phone,
+                holder.name,
+                wasUnclaimed ? status : null,
+                now);
+          }
+          t.updatedAtEpochMs = now;
+          persistAndNotifyLocked();
+          return true;
+        }
+      }
+      return false;
+    }
+  }
+
+  @Override
   public void markCourierAckReceived(
       @NonNull String taskId,
       @Nullable String documentUri,
       @Nullable String documentTitle,
-      @Nullable String ocrText) {
+      @Nullable String ocrText,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
+    String cleanActor = BosValidation.trimOrEmpty(actorPhone);
     synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.status = DeliveryTask.STATUS_COURIER_ACK_RECEIVED;
@@ -897,7 +1237,25 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           t.attachedDocumentUri = documentUri;
           t.attachedDocumentTitle = documentTitle;
           t.attachedOcrText = ocrText;
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          t.ackPresent = hasAckContent(t);
+          CustodyHolder holder;
+          if (!cleanActor.isEmpty()) {
+            holder = resolveActorLocked(ROLE_COURIER, cleanActor, actorName, null, null);
+          } else if (t.currentHolder != null
+              && ROLE_COURIER.equalsIgnoreCase(t.currentHolder.role)
+              && isNonEmpty(t.currentHolder.phone)) {
+            holder = t.currentHolder.copy();
+          } else {
+            holder = new CustodyHolder(ROLE_COURIER, null, null);
+          }
+          if (isNonEmpty(holder.phone)) {
+            t.custodyState = DeliveryTask.CUSTODY_HELD;
+            t.currentHolder = holder;
+          }
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "ACK_UPLOADED", ROLE_COURIER, holder.phone, holder.name, documentTitle, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
@@ -906,39 +1264,170 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   }
 
   @Override
-  public void submitCourierToInvoice(
-      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName) {
-    String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
-    if (taskIds.isEmpty() || cleanPhone.isEmpty()) return;
-    transitionTasksLocked(
-        taskIds,
-        t ->
-            DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)
-                && DeliveryTask.STATUS_COURIER_ACK_RECEIVED.equals(t.status)
-                && t.attachedDocumentUri != null
-                && !t.attachedDocumentUri.trim().isEmpty(),
-        t -> {
-          t.handoverStage = DeliveryTask.INVOICE_PENDING_ACCEPT;
-          t.invoiceAssigneePhone = cleanPhone;
-          t.invoiceAssigneeName = invoiceName;
-        });
+  public void submitCourierToCourier(
+      @NonNull List<String> taskIds,
+      @NonNull String targetCourierPhone,
+      @Nullable String targetCourierName,
+      @NonNull String actorPhone,
+      @Nullable String actorName) {
+    String cleanTarget = BosValidation.trimOrEmpty(targetCourierPhone);
+    String cleanActor = BosValidation.trimOrEmpty(actorPhone);
+    if (taskIds.isEmpty() || cleanTarget.isEmpty() || cleanActor.isEmpty()) return;
+    if (cleanTarget.equals(cleanActor)) return;
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      String resolvedTargetName =
+          isNonEmpty(targetCourierName)
+              ? targetCourierName.trim()
+              : findUserNameLocked(cleanTarget);
+      CustodyHolder holder = resolveActorLocked(ROLE_COURIER, cleanActor, actorName, null, null);
+      for (DeliveryTask t : store.tasks) {
+        if (DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)
+            && !isAcceptedByInvoice(t.handoverStage)
+            && !DeliveryTask.CUSTODY_PENDING_ACCEPT.equals(t.custodyState)
+            && taskIds.contains(t.id)
+            && canCourierMutateLocked(t, cleanActor)) {
+          t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+          t.currentHolder = holder.copy();
+          t.pendingTarget = new CustodyHolder(ROLE_COURIER, cleanTarget, resolvedTargetName);
+          appendCustodyEvent(
+              t, "COURIER_HANDOVER_INITIATED", ROLE_COURIER, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
   }
 
   @Override
-  public void acceptInvoiceHandovers(@NonNull List<String> taskIds) {
-    transitionTasksLocked(
-        taskIds,
-        t -> DeliveryTask.INVOICE_PENDING_ACCEPT.equals(t.handoverStage),
-        t -> t.handoverStage = DeliveryTask.INVOICE_STAGE_NEW);
+  public void acceptCourierHandovers(
+      @NonNull List<String> taskIds, @NonNull String actorPhone, @Nullable String actorName) {
+    String cleanActor = BosValidation.trimOrEmpty(actorPhone);
+    if (taskIds.isEmpty() || cleanActor.isEmpty()) return;
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      CustodyHolder holder = resolveActorLocked(ROLE_COURIER, cleanActor, actorName, null, null);
+      for (DeliveryTask t : store.tasks) {
+        boolean isPendingCourier =
+            DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)
+                && DeliveryTask.CUSTODY_PENDING_ACCEPT.equals(t.custodyState)
+                && t.pendingTarget != null
+                && ROLE_COURIER.equalsIgnoreCase(t.pendingTarget.role)
+                && (!isNonEmpty(t.pendingTarget.phone)
+                    || cleanActor.equals(t.pendingTarget.phone.trim()));
+        if (taskIds.contains(t.id) && isPendingCourier) {
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder.copy();
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "COURIER_HANDOVER_ACCEPTED", ROLE_COURIER, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
+  }
+
+  @Override
+  public void submitCourierToInvoice(
+      @NonNull List<String> taskIds,
+      @NonNull String invoicePhone,
+      @Nullable String invoiceName,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
+    String cleanPhone = BosValidation.trimOrEmpty(invoicePhone);
+    String cleanActor = BosValidation.trimOrEmpty(actorPhone);
+    if (taskIds.isEmpty() || cleanPhone.isEmpty()) return;
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      String resolvedInvoiceName =
+          isNonEmpty(invoiceName) ? invoiceName.trim() : findUserNameLocked(cleanPhone);
+      for (DeliveryTask t : store.tasks) {
+        boolean eligible =
+            DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)
+                && DeliveryTask.STATUS_COURIER_ACK_RECEIVED.equals(t.status)
+                && hasAckContent(t)
+                && (cleanActor.isEmpty() || canCourierMutateLocked(t, cleanActor));
+        if (taskIds.contains(t.id) && eligible) {
+          t.handoverStage = DeliveryTask.INVOICE_PENDING_ACCEPT;
+          t.invoiceAssigneePhone = cleanPhone;
+          t.invoiceAssigneeName = resolvedInvoiceName;
+          String existingHolderPhone = t.currentHolder != null ? t.currentHolder.phone : null;
+          String existingHolderName = t.currentHolder != null ? t.currentHolder.name : null;
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_COURIER, cleanActor, actorName, existingHolderPhone, existingHolderName);
+          t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+          t.currentHolder = holder;
+          t.pendingTarget = new CustodyHolder(ROLE_INVOICE, cleanPhone, resolvedInvoiceName);
+          appendCustodyEvent(
+              t, "HANDOVER_INITIATED", ROLE_COURIER, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
+  }
+
+  @Override
+  public void acceptInvoiceHandovers(
+      @NonNull List<String> taskIds, @Nullable String actorPhone, @Nullable String actorName) {
+    synchronized (lock) {
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      for (DeliveryTask t : store.tasks) {
+        if (taskIds.contains(t.id) && DeliveryTask.INVOICE_PENDING_ACCEPT.equals(t.handoverStage)) {
+          t.handoverStage = DeliveryTask.INVOICE_STAGE_NEW;
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_INVOICE,
+                  actorPhone,
+                  actorName,
+                  t.invoiceAssigneePhone,
+                  t.invoiceAssigneeName);
+          if (isNonEmpty(holder.phone)) {
+            t.invoiceAssigneePhone = holder.phone;
+            t.invoiceAssigneeName = holder.name;
+          }
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder;
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, "HANDOVER_ACCEPTED", ROLE_INVOICE, holder.phone, holder.name, null, now);
+          t.updatedAtEpochMs = now;
+          changed = true;
+        }
+      }
+      if (changed) {
+        persistAndNotifyLocked();
+      }
+    }
   }
 
   @Override
   public void moveInvoiceTaskStage(
-      @NonNull String taskId, @NonNull String targetStage, @Nullable String invoiceAckStatus) {
+      @NonNull String taskId,
+      @NonNull String targetStage,
+      @Nullable String invoiceAckStatus,
+      @Nullable String actorPhone,
+      @Nullable String actorName) {
     if (!isAcceptedByInvoice(targetStage)) {
       throw new IllegalArgumentException("Invalid invoice stage: " + targetStage);
     }
     synchronized (lock) {
+      long now = System.currentTimeMillis();
       for (DeliveryTask t : store.tasks) {
         if (taskId.equals(t.id)) {
           t.handoverStage = targetStage;
@@ -949,11 +1438,77 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
           } else {
             t.invoiceAckStatus = null;
           }
-          t.updatedAtEpochMs = System.currentTimeMillis();
+          CustodyHolder holder =
+              resolveActorLocked(
+                  ROLE_INVOICE,
+                  actorPhone,
+                  actorName,
+                  t.invoiceAssigneePhone,
+                  t.invoiceAssigneeName);
+          t.custodyState = DeliveryTask.CUSTODY_HELD;
+          t.currentHolder = holder;
+          t.pendingTarget = null;
+          appendCustodyEvent(
+              t, targetStage, ROLE_INVOICE, holder.phone, holder.name, t.invoiceAckStatus, now);
+          t.updatedAtEpochMs = now;
           persistAndNotifyLocked();
           return;
         }
       }
+    }
+  }
+
+  @Override
+  public void attachDriveFileMetadata(
+      @NonNull String taskId,
+      boolean isDocket,
+      @NonNull String driveFileId,
+      @NonNull String drivePath) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          if (isDocket) {
+            t.docketDriveFileId = driveFileId;
+            t.docketDrivePath = drivePath;
+          } else {
+            t.ackDriveFileId = driveFileId;
+            t.ackDrivePath = drivePath;
+            t.ackPresent = hasAckContent(t);
+          }
+          persistLockedOnlyNotificationLocked();
+          return;
+        }
+      }
+    }
+  }
+
+  @Override
+  public void setLocalDocumentUri(
+      @NonNull String taskId, boolean isDocket, @NonNull String localUri) {
+    synchronized (lock) {
+      for (DeliveryTask t : store.tasks) {
+        if (taskId.equals(t.id)) {
+          if (isDocket) {
+            t.docketCopyUri = localUri;
+          } else {
+            t.attachedDocumentUri = localUri;
+            t.ackPresent = hasAckContent(t);
+          }
+          persistLockedOnlyNotificationLocked();
+          return;
+        }
+      }
+    }
+  }
+
+  @Override
+  public void applySyncedStoreSnapshot(@NonNull BosStore remoteStore) {
+    synchronized (lock) {
+      BosStore next = remoteStore.copy();
+      ensureDefaultsPopulated(next);
+      this.store = next;
+      persistLocked();
+      notifyStoreUpdatedLocked();
     }
   }
 
@@ -1048,27 +1603,6 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
     }
   }
 
-  private void transitionTasksLocked(
-      @NonNull List<String> taskIds,
-      @NonNull java.util.function.Predicate<DeliveryTask> eligibility,
-      @NonNull java.util.function.Consumer<DeliveryTask> mutator) {
-    if (taskIds.isEmpty()) return;
-    synchronized (lock) {
-      long now = System.currentTimeMillis();
-      boolean changed = false;
-      for (DeliveryTask t : store.tasks) {
-        if (taskIds.contains(t.id) && eligibility.test(t)) {
-          mutator.accept(t);
-          t.updatedAtEpochMs = now;
-          changed = true;
-        }
-      }
-      if (changed) {
-        persistAndNotifyLocked();
-      }
-    }
-  }
-
   @Override
   public void setManualEntryEnabled(boolean enabled) {
     synchronized (lock) {
@@ -1098,6 +1632,86 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         }
       }
     }
+  }
+
+  private static boolean isNonEmpty(@Nullable String s) {
+    return s != null && !s.trim().isEmpty();
+  }
+
+  private static boolean hasAckContent(@NonNull DeliveryTask t) {
+    return t.ackPresent || isNonEmpty(t.attachedDocumentUri) || isNonEmpty(t.ackDriveFileId);
+  }
+
+  @Nullable
+  private String findUserNameLocked(@Nullable String phone) {
+    if (!isNonEmpty(phone)) return null;
+    String clean = phone.trim();
+    for (BosUser u : store.users) {
+      if (clean.equals(u.phone)) {
+        return u.name;
+      }
+    }
+    return null;
+  }
+
+  @NonNull
+  private CustodyHolder resolveActorLocked(
+      @NonNull String role,
+      @Nullable String primaryPhone,
+      @Nullable String primaryName,
+      @Nullable String fallbackPhone,
+      @Nullable String fallbackName) {
+    String phone =
+        isNonEmpty(primaryPhone) ? primaryPhone.trim() : BosValidation.trimOrEmpty(fallbackPhone);
+    String name =
+        isNonEmpty(primaryName)
+            ? primaryName.trim()
+            : (isNonEmpty(fallbackName) ? fallbackName.trim() : findUserNameLocked(phone));
+    return new CustodyHolder(role, phone.isEmpty() ? null : phone, isNonEmpty(name) ? name : null);
+  }
+
+  private static boolean canCourierMutateLocked(
+      @NonNull DeliveryTask t, @NonNull String cleanActorPhone) {
+    if (DeliveryTask.CUSTODY_PENDING_ACCEPT.equals(t.custodyState)) {
+      return false;
+    }
+    if (DeliveryTask.CUSTODY_HELD.equals(t.custodyState)
+        && t.currentHolder != null
+        && ROLE_COURIER.equalsIgnoreCase(t.currentHolder.role)
+        && isNonEmpty(t.currentHolder.phone)
+        && !cleanActorPhone.isEmpty()) {
+      return cleanActorPhone.equals(t.currentHolder.phone.trim());
+    }
+    return true;
+  }
+
+  private static void appendCustodyEvent(
+      @NonNull DeliveryTask t,
+      @NonNull String action,
+      @NonNull String byRole,
+      @Nullable String byPhone,
+      @Nullable String byName,
+      @Nullable String note,
+      long atEpochMs) {
+    if (t.custodyHistory == null) {
+      t.custodyHistory = new ArrayList<>();
+    }
+    CustodyEvent ev = new CustodyEvent();
+    ev.atEpochMs = atEpochMs;
+    ev.action = action;
+    ev.byRole = byRole;
+    ev.byPhone = isNonEmpty(byPhone) ? byPhone.trim() : null;
+    ev.byName = isNonEmpty(byName) ? byName.trim() : null;
+    if (t.currentHolder != null) {
+      ev.holderRole = t.currentHolder.role;
+      ev.holderPhone = t.currentHolder.phone;
+    }
+    if (t.pendingTarget != null) {
+      ev.toRole = t.pendingTarget.role;
+      ev.toPhone = t.pendingTarget.phone;
+    }
+    ev.note = isNonEmpty(note) ? note.trim() : null;
+    t.custodyHistory.add(ev);
   }
 
   private BosStore loadOrSeedFromContext(Context context) {
@@ -1179,6 +1793,78 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
               ROLE_SUPER_USER,
               DEFAULT_RESET_PASSCODE));
     }
+
+    for (DeliveryTask t : target.tasks) {
+      ensureTaskBackfilled(t);
+    }
+  }
+
+  private static void ensureTaskBackfilled(@NonNull DeliveryTask t) {
+    if (t.custodyHistory == null) {
+      t.custodyHistory = new ArrayList<>();
+    }
+    if (!isNonEmpty(t.primaryDocType)) {
+      if (isNonEmpty(t.invoiceNumber)) {
+        t.primaryDocType = "INV";
+      } else if (isNonEmpty(t.challanNumber)) {
+        t.primaryDocType = "DC";
+      }
+    }
+    if (!isNonEmpty(t.financialYear)) {
+      String fy = BosValidation.extractFinancialYear(t.invoiceNumber);
+      if (fy == null) {
+        fy = BosValidation.extractFinancialYear(t.challanNumber);
+      }
+      t.financialYear = fy;
+    }
+    t.ackPresent = hasAckContent(t);
+    if (isNonEmpty(t.custodyState)) {
+      return;
+    }
+    String stage = t.handoverStage;
+    if (isAcceptedByInvoice(stage)) {
+      t.custodyState = DeliveryTask.CUSTODY_HELD;
+      t.currentHolder =
+          new CustodyHolder(ROLE_INVOICE, t.invoiceAssigneePhone, t.invoiceAssigneeName);
+    } else if (DeliveryTask.INVOICE_PENDING_ACCEPT.equals(stage)) {
+      t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+      if (DeliveryTask.FULFILLMENT_COURIER.equals(t.fulfillmentType)) {
+        t.currentHolder = new CustodyHolder(ROLE_COURIER, null, null);
+      } else if (isNonEmpty(t.orderAssigneePhone)) {
+        t.currentHolder = new CustodyHolder(ROLE_ORDER, t.orderAssigneePhone, t.orderAssigneeName);
+      } else {
+        t.currentHolder =
+            new CustodyHolder(ROLE_VERIFY, t.handoverVerifierPhone, t.handoverVerifierName);
+      }
+      t.pendingTarget =
+          new CustodyHolder(ROLE_INVOICE, t.invoiceAssigneePhone, t.invoiceAssigneeName);
+    } else if (DeliveryTask.ORDER_ACCEPTED.equals(stage)) {
+      t.custodyState = DeliveryTask.CUSTODY_HELD;
+      t.currentHolder = new CustodyHolder(ROLE_ORDER, t.orderAssigneePhone, t.orderAssigneeName);
+    } else if (DeliveryTask.ORDER_PENDING_ACCEPT.equals(stage)) {
+      t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+      t.currentHolder =
+          new CustodyHolder(ROLE_VERIFY, t.handoverVerifierPhone, t.handoverVerifierName);
+      t.pendingTarget = new CustodyHolder(ROLE_ORDER, t.orderAssigneePhone, t.orderAssigneeName);
+    } else if (DeliveryTask.HANDOVER_VERIFIER_ACCEPTED.equals(stage)
+        || DeliveryTask.HANDOVER_VERIFIED.equals(stage)
+        || DeliveryTask.HANDOVER_NEEDS_ATTENTION.equals(stage)
+        || DeliveryTask.HANDOVER_RECEIVED.equals(stage)) {
+      t.custodyState = DeliveryTask.CUSTODY_HELD;
+      t.currentHolder =
+          new CustodyHolder(ROLE_VERIFY, t.handoverVerifierPhone, t.handoverVerifierName);
+    } else if (DeliveryTask.HANDOVER_PENDING_VERIFY.equals(stage)) {
+      t.custodyState = DeliveryTask.CUSTODY_PENDING_ACCEPT;
+      t.currentHolder = new CustodyHolder(ROLE_DRIVER, t.driverPhone, t.driverName);
+      t.pendingTarget =
+          new CustodyHolder(ROLE_VERIFY, t.handoverVerifierPhone, t.handoverVerifierName);
+    } else if (DeliveryTask.FULFILLMENT_DRIVER.equals(t.fulfillmentType)) {
+      t.custodyState = DeliveryTask.CUSTODY_HELD;
+      t.currentHolder = new CustodyHolder(ROLE_DRIVER, t.driverPhone, t.driverName);
+    } else {
+      t.custodyState = DeliveryTask.CUSTODY_UNCLAIMED;
+      t.currentHolder = null;
+    }
   }
 
   public static BosStore createDefaultSeedStore() {
@@ -1220,6 +1906,12 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   }
 
   private void persistAndNotifyLocked() {
+    store.syncVersion++;
+    persistLocked();
+    notifyStoreUpdatedLocked();
+  }
+
+  private void persistLockedOnlyNotificationLocked() {
     persistLocked();
     notifyStoreUpdatedLocked();
   }

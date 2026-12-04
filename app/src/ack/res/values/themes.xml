@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Enforce Light Theme only for BOS (Ack flavor) -->
+    <style name="Theme.MakeACopy" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/purple_500</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/purple_200</item>
+        <item name="colorOnPrimaryContainer">@color/purple_700</item>
+        <item name="colorSecondary">@color/teal_200</item>
+        <item name="colorOnSecondary">@color/black</item>
+        <item name="colorOnSurface">@color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:outlineSpotShadowColor">#4A7AAC</item>
+        <item name="android:outlineAmbientShadowColor">#2A5A8E</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Material3.MaterialAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.MakeACopy.BottomSheet</item>
+        <item name="materialButtonStyle">@style/Widget.MakeACopy.Button</item>
+        <item name="snackbarStyle">@style/Widget.MakeACopy.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.MakeACopy.Snackbar.TextView</item>
+    </style>
+</resources>

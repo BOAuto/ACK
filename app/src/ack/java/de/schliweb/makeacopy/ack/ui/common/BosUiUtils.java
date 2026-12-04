@@ -125,6 +125,24 @@ public final class BosUiUtils {
             });
   }
 
+  /** Opens system dialer for the given phone number. */
+  public static void dialPhone(@NonNull android.content.Context context, @Nullable String phone) {
+    if (phone == null || phone.trim().isEmpty()) return;
+    try {
+      android.content.Intent dialIntent =
+          new android.content.Intent(
+              android.content.Intent.ACTION_DIAL,
+              android.net.Uri.fromParts("tel", phone.trim(), null));
+      context.startActivity(dialIntent);
+    } catch (android.content.ActivityNotFoundException ex) {
+      android.widget.Toast.makeText(
+              context,
+              de.schliweb.makeacopy.R.string.bos_no_dialer_app,
+              android.widget.Toast.LENGTH_SHORT)
+          .show();
+    }
+  }
+
   /** Opens a persisted exported document URI with the device viewer. */
   public static void openDocumentViewer(
       @NonNull android.content.Context context, @Nullable String uriString) {
@@ -135,15 +153,106 @@ public final class BosUiUtils {
       return;
     }
     try {
+      android.net.Uri uri = android.net.Uri.parse(uriString);
+      String mime = context.getContentResolver().getType(uri);
+      if (mime == null) {
+        String lower = uriString.toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".pdf")) {
+          mime = "application/pdf";
+        } else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")) {
+          mime = "image/*";
+        }
+      }
       android.content.Intent viewIntent =
-          new android.content.Intent(android.content.Intent.ACTION_VIEW)
-              .setData(android.net.Uri.parse(uriString))
-              .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          new android.content.Intent(android.content.Intent.ACTION_VIEW);
+      if (mime != null) {
+        viewIntent.setDataAndType(uri, mime);
+      } else {
+        viewIntent.setData(uri);
+      }
+      viewIntent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
       context.startActivity(viewIntent);
     } catch (RuntimeException ex) {
       android.widget.Toast.makeText(
               context, "Unable to open uploaded document", android.widget.Toast.LENGTH_SHORT)
           .show();
+    }
+  }
+
+  /** Opens a task document locally if readable, or downloads it privately from Google Drive. */
+  public static void openOrDownloadTaskDocument(
+      @NonNull androidx.fragment.app.Fragment fragment,
+      @NonNull de.schliweb.makeacopy.ack.data.BosStoreRepository storeRepository,
+      @NonNull de.schliweb.makeacopy.ack.data.DeliveryTask task,
+      boolean isDocket) {
+    android.content.Context ctx = fragment.requireContext();
+    String localUri = isDocket ? task.docketCopyUri : task.attachedDocumentUri;
+    if (localUri != null && !localUri.trim().isEmpty() && isUriLocallyReadable(ctx, localUri)) {
+      if (isDocket) {
+        showDocketPreviewDialog(ctx, localUri);
+      } else {
+        openDocumentViewer(ctx, localUri);
+      }
+      return;
+    }
+
+    String driveId = isDocket ? task.docketDriveFileId : task.ackDriveFileId;
+    if (driveId != null
+        && !driveId.trim().isEmpty()
+        && storeRepository
+            instanceof de.schliweb.makeacopy.ack.sync.SyncedBosStoreRepository synced) {
+      android.widget.Toast.makeText(
+              ctx, "Fetching document from Drive...", android.widget.Toast.LENGTH_SHORT)
+          .show();
+      synced.fetchDocumentToLocalCacheAsync(
+          task,
+          isDocket,
+          uri -> {
+            if (!fragment.isAdded()) return;
+            fragment
+                .requireActivity()
+                .runOnUiThread(
+                    () -> {
+                      if (isDocket) {
+                        showDocketPreviewDialog(fragment.requireContext(), uri.toString());
+                      } else {
+                        openDocumentViewer(fragment.requireContext(), uri.toString());
+                      }
+                    });
+          },
+          err -> {
+            if (!fragment.isAdded()) return;
+            fragment
+                .requireActivity()
+                .runOnUiThread(
+                    () ->
+                        android.widget.Toast.makeText(
+                                fragment.requireContext(), err, android.widget.Toast.LENGTH_LONG)
+                            .show());
+          });
+      return;
+    }
+
+    if (isDocket) {
+      showDocketPreviewDialog(ctx, localUri);
+    } else {
+      openDocumentViewer(ctx, localUri);
+    }
+  }
+
+  private static boolean isUriLocallyReadable(
+      @NonNull android.content.Context context, @NonNull String uriString) {
+    try {
+      android.net.Uri uri = android.net.Uri.parse(uriString);
+      if ("file".equalsIgnoreCase(uri.getScheme())) {
+        String p = uri.getPath();
+        return p != null && new java.io.File(p).isFile();
+      }
+      try (java.io.InputStream is = context.getContentResolver().openInputStream(uri)) {
+        return is != null;
+      }
+    } catch (Exception ex) {
+      return false;
     }
   }
 
@@ -157,9 +266,18 @@ public final class BosUiUtils {
       return;
     }
     android.net.Uri uri = android.net.Uri.parse(uriStr);
-    String path = uri.getPath();
-    android.graphics.Bitmap bmp =
-        path != null ? android.graphics.BitmapFactory.decodeFile(path) : null;
+    android.graphics.Bitmap bmp = null;
+    if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
+      bmp = android.graphics.BitmapFactory.decodeFile(uri.getPath());
+    } else {
+      try (java.io.InputStream is = context.getContentResolver().openInputStream(uri)) {
+        if (is != null) {
+          bmp = android.graphics.BitmapFactory.decodeStream(is);
+        }
+      } catch (Exception ignored) {
+        // Handled cleanly below
+      }
+    }
     if (bmp == null) {
       android.widget.Toast.makeText(
               context, "Docket copy image unavailable", android.widget.Toast.LENGTH_SHORT)

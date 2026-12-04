@@ -16,6 +16,8 @@ import java.util.List;
 public class BosStore {
 
   public int schemaVersion = 1;
+  public long syncVersion;
+  public long lastSyncedEpochMs;
   public boolean manualEntryEnabled;
   public boolean showSegmentSelector;
   public List<BosUser> users = new ArrayList<>();
@@ -29,6 +31,8 @@ public class BosStore {
   public BosStore copy() {
     BosStore copy = new BosStore();
     copy.schemaVersion = schemaVersion;
+    copy.syncVersion = syncVersion;
+    copy.lastSyncedEpochMs = lastSyncedEpochMs;
     copy.manualEntryEnabled = manualEntryEnabled;
     copy.showSegmentSelector = showSegmentSelector;
     if (users != null) {

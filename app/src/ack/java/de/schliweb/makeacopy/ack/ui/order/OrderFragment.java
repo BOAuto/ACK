@@ -228,9 +228,9 @@ public class OrderFragment extends Fragment
       actions.add(() -> promptSubmitDirectToInvoice(task));
     }
 
-    if (task.attachedDocumentUri != null && !task.attachedDocumentUri.trim().isEmpty()) {
+    if (DeliveryTaskAdapter.hasAckDocument(task)) {
       options.add(getString(R.string.bos_verify_action_view_doc));
-      actions.add(() -> BosUiUtils.openDocumentViewer(requireContext(), task.attachedDocumentUri));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, false));
     }
 
     if (options.isEmpty()) return;
@@ -259,7 +259,10 @@ public class OrderFragment extends Fragment
         .setPositiveButton(
             R.string.bos_confirm,
             (d, w) -> {
-              storeRepository.acceptOrderHandovers(taskIds);
+              storeRepository.acceptOrderHandovers(
+                  taskIds,
+                  orderUser != null ? orderUser.phone : null,
+                  orderUser != null ? orderUser.name : null);
               Toast.makeText(
                       requireContext(), "Accepted into Order Needs Attention", Toast.LENGTH_SHORT)
                   .show();
@@ -281,7 +284,11 @@ public class OrderFragment extends Fragment
             R.string.bos_confirm,
             (d, w) -> {
               String note = input.getText() != null ? input.getText().toString().trim() : null;
-              storeRepository.returnOrderTaskToVerify(task.id, note);
+              storeRepository.returnOrderTaskToVerify(
+                  task.id,
+                  note,
+                  orderUser != null ? orderUser.phone : null,
+                  orderUser != null ? orderUser.name : null);
               Toast.makeText(requireContext(), "Returned to Verify", Toast.LENGTH_SHORT).show();
             })
         .show();
@@ -301,7 +308,12 @@ public class OrderFragment extends Fragment
         1,
         target -> {
           storeRepository.submitOrderTaskToInvoice(
-              task.id, target.phone, target.name, "Resolved by Order");
+              task.id,
+              target.phone,
+              target.name,
+              "Resolved by Order",
+              orderUser.phone,
+              orderUser.name);
           Toast.makeText(
                   requireContext(),
                   "Submitted to Invoice (" + target.name + ")",

@@ -11,8 +11,13 @@ package de.schliweb.makeacopy.ack.utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import de.schliweb.makeacopy.ack.data.BosSegment;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.Test;
 
 public class BosValidationTest {
@@ -50,5 +55,49 @@ public class BosValidationTest {
     assertFalse(BosValidation.isValidFourLetterPrefix("BLR1"));
     assertFalse(BosValidation.isValidFourLetterPrefix("BLRII"));
     assertEquals("BLRI", BosValidation.normalizePrefix(" blri "));
+  }
+
+  @Test
+  public void strictDocRefParsingAndDuplicateSuffixing() {
+    List<BosSegment> segments =
+        Arrays.asList(
+            new BosSegment("BLR", "BOSI", "BODC"),
+            new BosSegment("MUM", "MUSI", "MUDC"),
+            new BosSegment("PanIndia", "", ""));
+
+    BosValidation.ParsedDocRef inv =
+        BosValidation.parseStrictDocRef(" bosi/00123/25-26 ", segments, "INV");
+    assertNotNull(inv);
+    assertEquals("BOSI/00123/25-26", inv.normalizedRef);
+    assertEquals("BOSI/00123/25-26", inv.baseRef);
+    assertEquals("25-26", inv.financialYear);
+    assertEquals("BLR", inv.segmentName);
+    assertEquals("INV", inv.docType);
+    assertEquals(0, inv.suffixIndex);
+
+    BosValidation.ParsedDocRef ocrConfused =
+        BosValidation.parseStrictDocRef("B051/00456/26-27_2", segments, "INV");
+    assertNotNull(ocrConfused);
+    assertEquals("BOSI/00456/26-27_2", ocrConfused.normalizedRef);
+    assertEquals("BOSI/00456/26-27", ocrConfused.baseRef);
+    assertEquals(2, ocrConfused.suffixIndex);
+
+    // Wrong doc type or unregistered prefix or wrong digit count must fail
+    assertNull(BosValidation.parseStrictDocRef("BOSI/00123/25-26", segments, "DC"));
+    assertNull(BosValidation.parseStrictDocRef("XXXX/00123/25-26", segments, null));
+    assertNull(BosValidation.parseStrictDocRef("BOSI/1234/25-26", segments, null));
+    assertNull(BosValidation.parseStrictDocRef("BOSI/00123/2025", segments, null));
+
+    assertEquals("25-26", BosValidation.extractFinancialYear("MUDC/09876/25-26_3"));
+    assertEquals("MUDC/09876/25-26", BosValidation.stripDuplicateSuffix("mudc/09876/25-26_3"));
+
+    List<String> existing =
+        Arrays.asList("BOSI/00123/25-26", "BOSI/00123/25-26_1", "MUDC/00001/25-26");
+    assertTrue(BosValidation.hasBaseDocRefCollision("BOSI/00123/25-26", existing));
+    assertFalse(BosValidation.hasBaseDocRefCollision("BOSI/00999/25-26", existing));
+    assertEquals(
+        "BOSI/00123/25-26_2", BosValidation.nextAvailableDocRef("BOSI/00123/25-26", existing));
+    assertEquals(
+        "BOSI/00999/25-26", BosValidation.nextAvailableDocRef("BOSI/00999/25-26", existing));
   }
 }

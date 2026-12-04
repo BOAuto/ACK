@@ -54,6 +54,9 @@ public interface BosStoreRepository {
   List<BosUser> getOrderUsersForSegment(@NonNull String segment);
 
   @NonNull
+  List<BosUser> getCourierUsersForSegment(@NonNull String segment);
+
+  @NonNull
   List<BosUser> getInvoiceUsersForSegment(@NonNull String segment);
 
   void resetDriverPasscode(@NonNull String driverPhone);
@@ -91,6 +94,12 @@ public interface BosStoreRepository {
   @Nullable
   DeliveryTask findTaskById(@NonNull String taskId);
 
+  @NonNull
+  List<String> getExistingDocRefs();
+
+  @NonNull
+  List<DeliveryTask> findTasksByBaseDocRef(@NonNull String query);
+
   void reorderDriverTasks(@NonNull String driverPhone, @NonNull List<String> orderedTaskIds);
 
   void markTaskDeliveredWithAck(
@@ -108,43 +117,161 @@ public interface BosStoreRepository {
 
   void markVerifierHandoverReceived(@NonNull String taskId);
 
-  void acceptVerifyHandovers(@NonNull List<String> taskIds);
+  default void acceptVerifyHandovers(@NonNull List<String> taskIds) {
+    acceptVerifyHandovers(taskIds, null, null);
+  }
 
-  void markVerifyApproved(@NonNull String taskId);
+  void acceptVerifyHandovers(
+      @NonNull List<String> taskIds, @Nullable String actorPhone, @Nullable String actorName);
 
-  void markVerifyNeedsAttention(@NonNull String taskId, @Nullable String reason);
+  default void markVerifyApproved(@NonNull String taskId) {
+    markVerifyApproved(taskId, null, null);
+  }
+
+  void markVerifyApproved(
+      @NonNull String taskId, @Nullable String actorPhone, @Nullable String actorName);
+
+  default void markVerifyNeedsAttention(@NonNull String taskId, @Nullable String reason) {
+    markVerifyNeedsAttention(taskId, reason, null, null);
+  }
+
+  void markVerifyNeedsAttention(
+      @NonNull String taskId,
+      @Nullable String reason,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
+
+  default void submitVerifyToInvoice(
+      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName) {
+    submitVerifyToInvoice(taskIds, invoicePhone, invoiceName, null, null);
+  }
 
   void submitVerifyToInvoice(
-      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName);
+      @NonNull List<String> taskIds,
+      @NonNull String invoicePhone,
+      @Nullable String invoiceName,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
+
+  default void submitVerifyToOrder(
+      @NonNull List<String> taskIds, @NonNull String orderPhone, @Nullable String orderName) {
+    submitVerifyToOrder(taskIds, orderPhone, orderName, null, null);
+  }
 
   void submitVerifyToOrder(
-      @NonNull List<String> taskIds, @NonNull String orderPhone, @Nullable String orderName);
+      @NonNull List<String> taskIds,
+      @NonNull String orderPhone,
+      @Nullable String orderName,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
 
-  void acceptOrderHandovers(@NonNull List<String> taskIds);
+  default void acceptOrderHandovers(@NonNull List<String> taskIds) {
+    acceptOrderHandovers(taskIds, null, null);
+  }
 
-  void returnOrderTaskToVerify(@NonNull String taskId, @Nullable String resolutionNote);
+  void acceptOrderHandovers(
+      @NonNull List<String> taskIds, @Nullable String actorPhone, @Nullable String actorName);
+
+  default void returnOrderTaskToVerify(@NonNull String taskId, @Nullable String resolutionNote) {
+    returnOrderTaskToVerify(taskId, resolutionNote, null, null);
+  }
+
+  void returnOrderTaskToVerify(
+      @NonNull String taskId,
+      @Nullable String resolutionNote,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
+
+  default void submitOrderTaskToInvoice(
+      @NonNull String taskId,
+      @NonNull String invoicePhone,
+      @Nullable String invoiceName,
+      @Nullable String resolutionNote) {
+    submitOrderTaskToInvoice(taskId, invoicePhone, invoiceName, resolutionNote, null, null);
+  }
 
   void submitOrderTaskToInvoice(
       @NonNull String taskId,
       @NonNull String invoicePhone,
       @Nullable String invoiceName,
-      @Nullable String resolutionNote);
+      @Nullable String resolutionNote,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
 
   void updateCourierTaskStatus(@NonNull String taskId, @NonNull String status);
+
+  boolean claimOrUpdateCourierTask(
+      @NonNull String taskId,
+      @NonNull String status,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
+
+  default void markCourierAckReceived(
+      @NonNull String taskId,
+      @Nullable String documentUri,
+      @Nullable String documentTitle,
+      @Nullable String ocrText) {
+    markCourierAckReceived(taskId, documentUri, documentTitle, ocrText, null, null);
+  }
 
   void markCourierAckReceived(
       @NonNull String taskId,
       @Nullable String documentUri,
       @Nullable String documentTitle,
-      @Nullable String ocrText);
+      @Nullable String ocrText,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
+
+  void submitCourierToCourier(
+      @NonNull List<String> taskIds,
+      @NonNull String targetCourierPhone,
+      @Nullable String targetCourierName,
+      @NonNull String actorPhone,
+      @Nullable String actorName);
+
+  void acceptCourierHandovers(
+      @NonNull List<String> taskIds, @NonNull String actorPhone, @Nullable String actorName);
+
+  default void submitCourierToInvoice(
+      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName) {
+    submitCourierToInvoice(taskIds, invoicePhone, invoiceName, null, null);
+  }
 
   void submitCourierToInvoice(
-      @NonNull List<String> taskIds, @NonNull String invoicePhone, @Nullable String invoiceName);
+      @NonNull List<String> taskIds,
+      @NonNull String invoicePhone,
+      @Nullable String invoiceName,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
 
-  void acceptInvoiceHandovers(@NonNull List<String> taskIds);
+  default void acceptInvoiceHandovers(@NonNull List<String> taskIds) {
+    acceptInvoiceHandovers(taskIds, null, null);
+  }
+
+  void acceptInvoiceHandovers(
+      @NonNull List<String> taskIds, @Nullable String actorPhone, @Nullable String actorName);
+
+  default void moveInvoiceTaskStage(
+      @NonNull String taskId, @NonNull String targetStage, @Nullable String invoiceAckStatus) {
+    moveInvoiceTaskStage(taskId, targetStage, invoiceAckStatus, null, null);
+  }
 
   void moveInvoiceTaskStage(
-      @NonNull String taskId, @NonNull String targetStage, @Nullable String invoiceAckStatus);
+      @NonNull String taskId,
+      @NonNull String targetStage,
+      @Nullable String invoiceAckStatus,
+      @Nullable String actorPhone,
+      @Nullable String actorName);
+
+  void attachDriveFileMetadata(
+      @NonNull String taskId,
+      boolean isDocket,
+      @NonNull String driveFileId,
+      @NonNull String drivePath);
+
+  void setLocalDocumentUri(@NonNull String taskId, boolean isDocket, @NonNull String localUri);
+
+  void applySyncedStoreSnapshot(@NonNull BosStore remoteStore);
 
   @NonNull
   List<CourierPartner> getCourierPartners();
