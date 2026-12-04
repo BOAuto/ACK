@@ -295,7 +295,7 @@ public class BosScanJobProcessor {
       } else if (MODE_COURIER_DOCKET.equals(job.mode)) {
         finalizeDocketJob(job, outDir, pageFiles);
       } else if (MODE_WAREHOUSE_INV.equals(job.mode) || MODE_WAREHOUSE_DC.equals(job.mode)) {
-        finalizeWarehouseOcrJob(job, pageFiles);
+        finalizeWarehouseOcrJob(job, outDir, pageFiles);
       }
     } finally {
       for (File pf : pageFiles) {
@@ -389,6 +389,7 @@ public class BosScanJobProcessor {
     BosOcrDocumentParser.ParsedOcrDocument parsed = new BosOcrDocumentParser.ParsedOcrDocument();
     parsed.docType = BosOcrDocumentParser.DOC_TYPE_DOCKET;
     parsed.docketCopyUri = providerUri.toString();
+    parsed.processedImageUri = providerUri.toString();
     sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));
     sessionManager.setPendingWarehouseScanType(null);
     long prev =
@@ -396,9 +397,20 @@ public class BosScanJobProcessor {
     warehouseScanResultTick.postValue(prev + 1L);
   }
 
-  private void finalizeWarehouseOcrJob(@NonNull ScanJob job, @NonNull List<File> pageFiles)
+  private void finalizeWarehouseOcrJob(
+      @NonNull ScanJob job, @NonNull File outDir, @NonNull List<File> pageFiles)
       throws IOException {
-    Bitmap page1 = BitmapFactory.decodeFile(pageFiles.get(0).getAbsolutePath());
+    File srcPage = pageFiles.get(0);
+    File previewOut = new File(outDir, "ocr_" + job.jobId + ".jpg");
+    if (!srcPage.renameTo(previewOut)) {
+      copyFile(srcPage, previewOut);
+    }
+    pruneOldPreviews(outDir, "ocr_", 24);
+    Uri previewUri =
+        FileProvider.getUriForFile(
+            appContext, appContext.getPackageName() + ".fileprovider", previewOut);
+
+    Bitmap page1 = BitmapFactory.decodeFile(previewOut.getAbsolutePath());
     if (page1 == null) {
       throw new IOException("Failed loading polished invoice/challan page");
     }
@@ -422,6 +434,7 @@ public class BosScanJobProcessor {
               page1.getWidth(),
               page1.getHeight(),
               sampler);
+      parsed.processedImageUri = previewUri.toString();
       sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));
       sessionManager.setPendingWarehouseScanType(null);
       long prev =
@@ -431,6 +444,16 @@ public class BosScanJobProcessor {
       if (!page1.isRecycled()) {
         page1.recycle();
       }
+    }
+  }
+
+  private static void pruneOldPreviews(@NonNull File dir, @NonNull String prefix, int keepCount) {
+    File[] matches = dir.listFiles((d, name) -> name != null && name.startsWith(prefix));
+    if (matches == null || matches.length <= keepCount) return;
+    java.util.Arrays.sort(
+        matches, java.util.Comparator.comparingLong(File::lastModified).reversed());
+    for (int i = keepCount; i < matches.length; i++) {
+      matches[i].delete();
     }
   }
 

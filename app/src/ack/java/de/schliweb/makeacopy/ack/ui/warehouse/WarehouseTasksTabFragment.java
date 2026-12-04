@@ -17,16 +17,19 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import dagger.hilt.android.AndroidEntryPoint;
 import de.schliweb.makeacopy.R;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
+import de.schliweb.makeacopy.ack.ui.common.BosUiUtils;
 import de.schliweb.makeacopy.ack.ui.common.DeliveryTaskAdapter;
 import de.schliweb.makeacopy.databinding.FragmentWarehouseTasksTabBinding;
 import java.util.ArrayList;
@@ -71,7 +74,7 @@ public class WarehouseTasksTabFragment extends Fragment {
     BosUser user = phone != null ? storeRepository.findUserByPhone(phone) : null;
     if (user == null) return;
 
-    adapter = new DeliveryTaskAdapter(false, null);
+    adapter = new DeliveryTaskAdapter(false, this::showTaskDocumentsSheet);
     binding.recyclerTasks.setLayoutManager(new LinearLayoutManager(requireContext()));
     binding.recyclerTasks.setAdapter(adapter);
 
@@ -196,6 +199,49 @@ public class WarehouseTasksTabFragment extends Fragment {
       }
     }
     return filtered;
+  }
+
+  private void showTaskDocumentsSheet(@NonNull DeliveryTask task) {
+    List<String> options = new ArrayList<>();
+    List<Runnable> actions = new ArrayList<>();
+
+    if (DeliveryTaskAdapter.hasAckDocument(task)) {
+      options.add(getString(R.string.bos_view_uploaded_ack_action));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, false));
+    }
+    if ((task.docketCopyUri != null && !task.docketCopyUri.trim().isEmpty())
+        || (task.docketDriveFileId != null && !task.docketDriveFileId.trim().isEmpty())) {
+      options.add(getString(R.string.bos_courier_view_docket));
+      actions.add(() -> BosUiUtils.openOrDownloadTaskDocument(this, storeRepository, task, true));
+    }
+    BosUiUtils.appendScannedOriginDocActions(requireContext(), task, options, actions);
+
+    if (options.isEmpty()) {
+      Toast.makeText(requireContext(), "No processed document attached yet", Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+    if (options.size() == 1) {
+      actions.get(0).run();
+      return;
+    }
+    String title =
+        (task.customerCompany != null && !task.customerCompany.trim().isEmpty())
+            ? task.customerCompany.trim()
+            : (task.invoiceNumber != null
+                ? task.invoiceNumber
+                : (task.challanNumber != null ? task.challanNumber : "Task Documents"));
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(title)
+        .setItems(
+            options.toArray(new String[0]),
+            (d, which) -> {
+              if (which >= 0 && which < actions.size()) {
+                actions.get(which).run();
+              }
+            })
+        .setNegativeButton(R.string.bos_cancel, null)
+        .show();
   }
 
   @Override

@@ -408,4 +408,32 @@ public class LocalJsonBosStoreRepositoryTest {
     assertEquals(1, repo.findTasksByBaseDocRef("BOSI/00901/25-26").size());
     assertTrue(repo.getExistingDocRefs().contains("BOSI/00901/25-26"));
   }
+
+  @Test
+  public void retainsProcessedOriginImageUrisAcrossAssignmentAndCopy() throws Exception {
+    LocalJsonBosStoreRepository repo = newRepo();
+    DeliveryTask task = new DeliveryTask();
+    task.targetSegment = "BLR";
+    task.warehouseSegment = "BLR";
+    task.invoiceNumber = "BOSI/00950/26-27";
+    task.challanNumber = "BODC/00950/26-27";
+    task.customerCompany = "Delta Precision";
+    task.fulfillmentType = DeliveryTask.FULFILLMENT_DRIVER;
+    task.driverPhone = "9888888881";
+    task.driverName = "DriverA";
+    task.scannedInvImageUri = "content://de.schliweb.makeacopy.fileprovider/scans/ocr_inv.jpg";
+    task.scannedDcImageUri = "content://de.schliweb.makeacopy.fileprovider/scans/ocr_dc.jpg";
+    task.createdByPhone = "8792879325";
+
+    List<DeliveryTask> saved = repo.assignDeliveryTasksBatch(Arrays.asList(task));
+    assertEquals(1, saved.size());
+    DeliveryTask loaded = repo.findTaskById(saved.get(0).id);
+    assertNotNull(loaded);
+    assertEquals(task.scannedInvImageUri, loaded.scannedInvImageUri);
+    assertEquals(task.scannedDcImageUri, loaded.scannedDcImageUri);
+
+    DeliveryTask copied = loaded.copy();
+    assertEquals(task.scannedInvImageUri, copied.scannedInvImageUri);
+    assertEquals(task.scannedDcImageUri, copied.scannedDcImageUri);
+  }
 }

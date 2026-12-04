@@ -69,6 +69,8 @@ public class DeliveryTask {
   @Nullable public String docketCopyUri;
   @Nullable public String docketDriveFileId;
   @Nullable public String docketDrivePath;
+  @Nullable public String scannedInvImageUri;
+  @Nullable public String scannedDcImageUri;
   public int orderIndex;
   public String status;
   @Nullable public String handoverStage;
@@ -119,6 +121,8 @@ public class DeliveryTask {
     t.docketCopyUri = docketCopyUri;
     t.docketDriveFileId = docketDriveFileId;
     t.docketDrivePath = docketDrivePath;
+    t.scannedInvImageUri = scannedInvImageUri;
+    t.scannedDcImageUri = scannedDcImageUri;
     t.orderIndex = orderIndex;
     t.status = status;
     t.handoverStage = handoverStage;

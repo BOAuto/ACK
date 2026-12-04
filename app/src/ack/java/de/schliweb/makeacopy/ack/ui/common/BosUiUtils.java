@@ -186,13 +186,13 @@ public final class BosUiUtils {
       @NonNull de.schliweb.makeacopy.ack.data.DeliveryTask task,
       boolean isDocket) {
     android.content.Context ctx = fragment.requireContext();
+    String title =
+        isDocket
+            ? ctx.getString(de.schliweb.makeacopy.R.string.bos_view_docket_scan_title)
+            : ctx.getString(de.schliweb.makeacopy.R.string.bos_view_final_ack_title);
     String localUri = isDocket ? task.docketCopyUri : task.attachedDocumentUri;
     if (localUri != null && !localUri.trim().isEmpty() && isUriLocallyReadable(ctx, localUri)) {
-      if (isDocket) {
-        showDocketPreviewDialog(ctx, localUri);
-      } else {
-        openDocumentViewer(ctx, localUri);
-      }
+      showProcessedDocumentDialog(ctx, localUri, title);
       return;
     }
 
@@ -212,13 +212,9 @@ public final class BosUiUtils {
             fragment
                 .requireActivity()
                 .runOnUiThread(
-                    () -> {
-                      if (isDocket) {
-                        showDocketPreviewDialog(fragment.requireContext(), uri.toString());
-                      } else {
-                        openDocumentViewer(fragment.requireContext(), uri.toString());
-                      }
-                    });
+                    () ->
+                        showProcessedDocumentDialog(
+                            fragment.requireContext(), uri.toString(), title));
           },
           err -> {
             if (!fragment.isAdded()) return;
@@ -233,15 +229,12 @@ public final class BosUiUtils {
       return;
     }
 
-    if (isDocket) {
-      showDocketPreviewDialog(ctx, localUri);
-    } else {
-      openDocumentViewer(ctx, localUri);
-    }
+    showProcessedDocumentDialog(ctx, localUri, title);
   }
 
-  private static boolean isUriLocallyReadable(
-      @NonNull android.content.Context context, @NonNull String uriString) {
+  public static boolean isUriLocallyReadable(
+      @NonNull android.content.Context context, @Nullable String uriString) {
+    if (uriString == null || uriString.trim().isEmpty()) return false;
     try {
       android.net.Uri uri = android.net.Uri.parse(uriString);
       if ("file".equalsIgnoreCase(uri.getScheme())) {
@@ -259,42 +252,346 @@ public final class BosUiUtils {
   /** Displays a scanned Docket Copy JPEG image inside an AlertDialog. */
   public static void showDocketPreviewDialog(
       @NonNull android.content.Context context, @Nullable String uriStr) {
+    showProcessedDocumentDialog(
+        context, uriStr, context.getString(de.schliweb.makeacopy.R.string.bos_courier_view_docket));
+  }
+
+  /**
+   * Displays the final MakeACopy-processed document (cropped/enhanced JPEG image or multi-page A4
+   * PDF) directly inside the app with resolution/page info and an External Viewer option.
+   */
+  public static void showProcessedDocumentDialog(
+      @NonNull android.content.Context context,
+      @Nullable String uriStr,
+      @Nullable String dialogTitle) {
     if (uriStr == null || uriStr.trim().isEmpty()) {
       android.widget.Toast.makeText(
-              context, "Docket copy image unavailable", android.widget.Toast.LENGTH_SHORT)
+              context, "Processed document unavailable", android.widget.Toast.LENGTH_SHORT)
           .show();
       return;
     }
-    android.net.Uri uri = android.net.Uri.parse(uriStr);
-    android.graphics.Bitmap bmp = null;
-    if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
-      bmp = android.graphics.BitmapFactory.decodeFile(uri.getPath());
-    } else {
-      try (java.io.InputStream is = context.getContentResolver().openInputStream(uri)) {
-        if (is != null) {
-          bmp = android.graphics.BitmapFactory.decodeStream(is);
-        }
-      } catch (Exception ignored) {
-        // Handled cleanly below
+    String title =
+        (dialogTitle != null && !dialogTitle.trim().isEmpty())
+            ? dialogTitle
+            : context.getString(de.schliweb.makeacopy.R.string.bos_view_final_doc_default_title);
+    if (isPdfUri(context, uriStr)) {
+      if (showPdfRendererDialog(context, uriStr, title)) {
+        return;
       }
+      openDocumentViewer(context, toShareableUriString(context, uriStr));
+      return;
     }
+
+    android.graphics.Bitmap bmp = decodeBitmapFromUri(context, uriStr);
     if (bmp == null) {
       android.widget.Toast.makeText(
-              context, "Docket copy image unavailable", android.widget.Toast.LENGTH_SHORT)
+              context, "Processed document unavailable", android.widget.Toast.LENGTH_SHORT)
           .show();
       return;
     }
+
+    float density = context.getResources().getDisplayMetrics().density;
+    int pad = (int) (12 * density);
+
+    android.widget.LinearLayout container = new android.widget.LinearLayout(context);
+    container.setOrientation(android.widget.LinearLayout.VERTICAL);
+    container.setPadding(pad, pad / 2, pad, pad / 2);
+
+    android.widget.TextView meta = new android.widget.TextView(context);
+    meta.setText(
+        String.format(
+            java.util.Locale.ROOT,
+            "MakeACopy final cropped & enhanced output • %d × %d px",
+            bmp.getWidth(),
+            bmp.getHeight()));
+    meta.setTextSize(12f);
+    meta.setPadding(0, 0, 0, (int) (8 * density));
+    container.addView(meta);
+
+    android.widget.ScrollView scroll = new android.widget.ScrollView(context);
     android.widget.ImageView iv = new android.widget.ImageView(context);
     iv.setAdjustViewBounds(true);
+    iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
     iv.setImageBitmap(bmp);
-    int pad = (int) (12 * context.getResources().getDisplayMetrics().density);
-    iv.setPadding(pad, pad, pad, pad);
-    new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
-        .setTitle(de.schliweb.makeacopy.R.string.bos_courier_view_docket)
-        .setView(iv)
-        .setCancelable(false)
-        .setPositiveButton(de.schliweb.makeacopy.R.string.bos_confirm, null)
-        .show();
+    scroll.addView(iv);
+    container.addView(scroll);
+
+    androidx.appcompat.app.AlertDialog imgDlg =
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setView(container)
+            .setCancelable(true)
+            .setNeutralButton(
+                de.schliweb.makeacopy.R.string.bos_open_external_viewer,
+                (d, w) -> openDocumentViewer(context, toShareableUriString(context, uriStr)))
+            .setPositiveButton(de.schliweb.makeacopy.R.string.bos_close, null)
+            .create();
+    imgDlg.setOnDismissListener(
+        d -> {
+          iv.setImageDrawable(null);
+          if (!bmp.isRecycled()) {
+            bmp.recycle();
+          }
+        });
+    imgDlg.show();
+  }
+
+  /**
+   * Appends View Final Scan actions for any locally retained cropped Invoice or Challan images on a
+   * {@link de.schliweb.makeacopy.ack.data.DeliveryTask}.
+   */
+  public static void appendScannedOriginDocActions(
+      @NonNull android.content.Context context,
+      @NonNull de.schliweb.makeacopy.ack.data.DeliveryTask task,
+      @NonNull java.util.List<String> options,
+      @NonNull java.util.List<Runnable> actions) {
+    if (isUriLocallyReadable(context, task.scannedInvImageUri)) {
+      options.add(context.getString(de.schliweb.makeacopy.R.string.bos_view_scanned_inv_action));
+      actions.add(
+          () ->
+              showProcessedDocumentDialog(
+                  context,
+                  task.scannedInvImageUri,
+                  context.getString(de.schliweb.makeacopy.R.string.bos_view_inv_scan_title)));
+    }
+    if (isUriLocallyReadable(context, task.scannedDcImageUri)) {
+      options.add(context.getString(de.schliweb.makeacopy.R.string.bos_view_scanned_dc_action));
+      actions.add(
+          () ->
+              showProcessedDocumentDialog(
+                  context,
+                  task.scannedDcImageUri,
+                  context.getString(de.schliweb.makeacopy.R.string.bos_view_dc_scan_title)));
+    }
+  }
+
+  private static boolean isPdfUri(
+      @NonNull android.content.Context context, @NonNull String uriStr) {
+    String lower = uriStr.toLowerCase(java.util.Locale.ROOT);
+    if (lower.endsWith(".pdf")) return true;
+    try {
+      android.net.Uri uri = android.net.Uri.parse(uriStr);
+      String mime = context.getContentResolver().getType(uri);
+      if ("application/pdf".equalsIgnoreCase(mime)) return true;
+      try (java.io.InputStream is = openUriStream(context, uri)) {
+        if (is != null) {
+          byte[] head = new byte[4];
+          int n = is.read(head);
+          return n == 4 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F';
+        }
+      }
+    } catch (Exception ignored) {
+      // Fallback to image decoder
+    }
+    return false;
+  }
+
+  @Nullable
+  private static java.io.InputStream openUriStream(
+      @NonNull android.content.Context context, @NonNull android.net.Uri uri) throws Exception {
+    if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
+      return new java.io.FileInputStream(uri.getPath());
+    }
+    return context.getContentResolver().openInputStream(uri);
+  }
+
+  @Nullable
+  private static android.graphics.Bitmap decodeBitmapFromUri(
+      @NonNull android.content.Context context, @NonNull String uriStr) {
+    try {
+      android.net.Uri uri = android.net.Uri.parse(uriStr);
+      if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
+        return android.graphics.BitmapFactory.decodeFile(uri.getPath());
+      }
+      try (java.io.InputStream is = context.getContentResolver().openInputStream(uri)) {
+        return is != null ? android.graphics.BitmapFactory.decodeStream(is) : null;
+      }
+    } catch (Exception ex) {
+      return null;
+    }
+  }
+
+  private static String toShareableUriString(
+      @NonNull android.content.Context context, @NonNull String uriStr) {
+    try {
+      android.net.Uri uri = android.net.Uri.parse(uriStr);
+      if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
+        android.net.Uri contentUri =
+            androidx.core.content.FileProvider.getUriForFile(
+                context,
+                context.getPackageName() + ".fileprovider",
+                new java.io.File(uri.getPath()));
+        return contentUri.toString();
+      }
+    } catch (Exception ignored) {
+      // Keep original URI string
+    }
+    return uriStr;
+  }
+
+  private static boolean showPdfRendererDialog(
+      @NonNull android.content.Context context, @NonNull String uriStr, @NonNull String title) {
+    android.os.ParcelFileDescriptor pfd = null;
+    android.graphics.pdf.PdfRenderer renderer = null;
+    try {
+      android.net.Uri uri = android.net.Uri.parse(uriStr);
+      if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
+        pfd =
+            android.os.ParcelFileDescriptor.open(
+                new java.io.File(uri.getPath()), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+      } else {
+        pfd = context.getContentResolver().openFileDescriptor(uri, "r");
+      }
+      if (pfd == null) return false;
+      renderer = new android.graphics.pdf.PdfRenderer(pfd);
+      int pageCount = renderer.getPageCount();
+      if (pageCount <= 0) {
+        renderer.close();
+        pfd.close();
+        return false;
+      }
+
+      float density = context.getResources().getDisplayMetrics().density;
+      int pad = (int) (12 * density);
+
+      android.widget.LinearLayout root = new android.widget.LinearLayout(context);
+      root.setOrientation(android.widget.LinearLayout.VERTICAL);
+      root.setPadding(pad, pad / 2, pad, pad / 2);
+
+      android.widget.LinearLayout navRow = new android.widget.LinearLayout(context);
+      navRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      navRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      navRow.setPadding(0, 0, 0, (int) (8 * density));
+
+      com.google.android.material.button.MaterialButton btnPrev =
+          new com.google.android.material.button.MaterialButton(
+              context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+      btnPrev.setText(de.schliweb.makeacopy.R.string.bos_pdf_prev_page);
+
+      android.widget.TextView pageLabel = new android.widget.TextView(context);
+      pageLabel.setGravity(android.view.Gravity.CENTER);
+      pageLabel.setLayoutParams(
+          new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+      com.google.android.material.button.MaterialButton btnNext =
+          new com.google.android.material.button.MaterialButton(
+              context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+      btnNext.setText(de.schliweb.makeacopy.R.string.bos_pdf_next_page);
+
+      navRow.addView(btnPrev);
+      navRow.addView(pageLabel);
+      navRow.addView(btnNext);
+      if (pageCount == 1) {
+        btnPrev.setVisibility(View.GONE);
+        btnNext.setVisibility(View.GONE);
+      }
+      root.addView(navRow);
+
+      android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+      android.widget.ImageView iv = new android.widget.ImageView(context);
+      iv.setAdjustViewBounds(true);
+      iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+      scroll.addView(iv);
+      root.addView(scroll);
+
+      final android.graphics.pdf.PdfRenderer finalRenderer = renderer;
+      final android.os.ParcelFileDescriptor finalPfd = pfd;
+      final int[] currentIdx = new int[] {0};
+      final android.graphics.Bitmap[] currentBmp = new android.graphics.Bitmap[] {null};
+
+      final Runnable renderPage =
+          () -> {
+            int idx = currentIdx[0];
+            pageLabel.setText(
+                String.format(java.util.Locale.ROOT, "Page %d of %d", idx + 1, pageCount));
+            btnPrev.setEnabled(idx > 0);
+            btnNext.setEnabled(idx < pageCount - 1);
+            try (android.graphics.pdf.PdfRenderer.Page page = finalRenderer.openPage(idx)) {
+              int targetW = Math.max(800, Math.min(1400, page.getWidth() * 2));
+              int targetH =
+                  Math.max(100, Math.round(targetW * (page.getHeight() / (float) page.getWidth())));
+              android.graphics.Bitmap rendered =
+                  android.graphics.Bitmap.createBitmap(
+                      targetW, targetH, android.graphics.Bitmap.Config.ARGB_8888);
+              rendered.eraseColor(android.graphics.Color.WHITE);
+              page.render(
+                  rendered,
+                  null,
+                  null,
+                  android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+              iv.setImageBitmap(rendered);
+              if (currentBmp[0] != null && !currentBmp[0].isRecycled()) {
+                currentBmp[0].recycle();
+              }
+              currentBmp[0] = rendered;
+            } catch (RuntimeException ignored) {
+              // Ignore page render error
+            }
+          };
+
+      btnPrev.setOnClickListener(
+          v -> {
+            if (currentIdx[0] > 0) {
+              currentIdx[0]--;
+              renderPage.run();
+            }
+          });
+      btnNext.setOnClickListener(
+          v -> {
+            if (currentIdx[0] < pageCount - 1) {
+              currentIdx[0]++;
+              renderPage.run();
+            }
+          });
+
+      renderPage.run();
+
+      androidx.appcompat.app.AlertDialog dlg =
+          new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+              .setTitle(title)
+              .setView(root)
+              .setCancelable(true)
+              .setNeutralButton(
+                  de.schliweb.makeacopy.R.string.bos_open_external_viewer,
+                  (d, w) -> openDocumentViewer(context, toShareableUriString(context, uriStr)))
+              .setPositiveButton(de.schliweb.makeacopy.R.string.bos_close, null)
+              .create();
+      dlg.setOnDismissListener(
+          d -> {
+            if (currentBmp[0] != null && !currentBmp[0].isRecycled()) {
+              currentBmp[0].recycle();
+              currentBmp[0] = null;
+            }
+            try {
+              finalRenderer.close();
+            } catch (RuntimeException ignored) {
+              // Ignore close exception
+            }
+            try {
+              finalPfd.close();
+            } catch (java.io.IOException ignored) {
+              // Ignore close exception
+            }
+          });
+      dlg.show();
+      return true;
+    } catch (Exception ex) {
+      if (renderer != null) {
+        try {
+          renderer.close();
+        } catch (RuntimeException ignored) {
+          // Ignore
+        }
+      }
+      if (pfd != null) {
+        try {
+          pfd.close();
+        } catch (java.io.IOException ignored) {
+          // Ignore
+        }
+      }
+      return false;
+    }
   }
 
   /**

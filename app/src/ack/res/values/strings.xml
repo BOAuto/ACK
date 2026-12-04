@@ -258,6 +258,22 @@
     <string name="bos_quick_capture_manual">Manual Crop Scan</string>
     <string name="bos_quick_capture_queued">Queued %1$d page(s) for background processing</string>
 
+    <!-- Final Processed Scan Viewer -->
+    <string name="bos_view_processed_scan">View Final Scan</string>
+    <string name="bos_view_docket_short">View</string>
+    <string name="bos_view_final_doc_default_title">Final Processed Scan</string>
+    <string name="bos_view_final_ack_title">Final Processed ACK Document</string>
+    <string name="bos_view_inv_scan_title">Final MakeACopy Scan • Invoice</string>
+    <string name="bos_view_dc_scan_title">Final MakeACopy Scan • Challan</string>
+    <string name="bos_view_docket_scan_title">Final MakeACopy Scan • Docket Copy</string>
+    <string name="bos_view_scanned_inv_action">View Final Invoice Scan</string>
+    <string name="bos_view_scanned_dc_action">View Final Challan Scan</string>
+    <string name="bos_view_uploaded_ack_action">View Uploaded ACK Document</string>
+    <string name="bos_open_external_viewer">Open External</string>
+    <string name="bos_close">Close</string>
+    <string name="bos_pdf_prev_page">Prev</string>
+    <string name="bos_pdf_next_page">Next</string>
+
     <!-- Role Placeholder -->
     <string name="bos_role_placeholder_msg">Dashboard for role "%1$s" (%2$s) is ready for the next module milestone.</string>
 </resources>

@@ -79,6 +79,8 @@ public class WarehouseAssignTabFragment extends Fragment {
   private String restoredPartnerId;
   private String selectedCourierPartnerId;
   private String docketCopyUri;
+  private String invProcessedUri;
+  private String dcProcessedUri;
   private String invCompany;
   private String dcCompany;
   private boolean manualEntryAllowed;
@@ -118,6 +120,8 @@ public class WarehouseAssignTabFragment extends Fragment {
     String courierParty;
     String awbNumber;
     String docketCopyUri;
+    String invProcessedUri;
+    String dcProcessedUri;
     String targetSegment;
     String challanNumber;
     String invoiceNumber;
@@ -188,6 +192,11 @@ public class WarehouseAssignTabFragment extends Fragment {
           launchManualWarehouseScan(BosOcrDocumentParser.DOC_TYPE_DOCKET);
           return true;
         });
+    binding.buttonViewProcessedScan.setOnClickListener(v -> showProcessedScanPreview());
+    binding.buttonViewDocketScan.setOnClickListener(
+        v ->
+            BosUiUtils.showProcessedDocumentDialog(
+                requireContext(), docketCopyUri, getString(R.string.bos_view_docket_scan_title)));
     binding.buttonEnterManually.setOnClickListener(
         v -> {
           if (manualEntryAllowed) {
@@ -382,12 +391,18 @@ public class WarehouseAssignTabFragment extends Fragment {
       if (parsed.customerCompany != null && !parsed.customerCompany.trim().isEmpty()) {
         invCompany = parsed.customerCompany.trim();
       }
+      if (parsed.processedImageUri != null && !parsed.processedImageUri.isEmpty()) {
+        invProcessedUri = parsed.processedImageUri;
+      }
     } else {
       if (parsed.documentNumber != null) {
         binding.editChallanNumber.setText(parsed.documentNumber);
       }
       if (parsed.customerCompany != null && !parsed.customerCompany.trim().isEmpty()) {
         dcCompany = parsed.customerCompany.trim();
+      }
+      if (parsed.processedImageUri != null && !parsed.processedImageUri.isEmpty()) {
+        dcProcessedUri = parsed.processedImageUri;
       }
     }
 
@@ -440,12 +455,64 @@ public class WarehouseAssignTabFragment extends Fragment {
     binding.editChallanNumber.setFocusableInTouchMode(manualEntryAllowed);
     binding.editInvoiceNumber.setFocusable(manualEntryAllowed);
     binding.editInvoiceNumber.setFocusableInTouchMode(manualEntryAllowed);
+    updateProcessedScanButton();
+  }
+
+  private void updateProcessedScanButton() {
+    if (binding == null) return;
+    boolean hasInv =
+        invProcessedUri != null
+            && !invProcessedUri.isEmpty()
+            && BosUiUtils.isUriLocallyReadable(requireContext(), invProcessedUri);
+    boolean hasDc =
+        dcProcessedUri != null
+            && !dcProcessedUri.isEmpty()
+            && BosUiUtils.isUriLocallyReadable(requireContext(), dcProcessedUri);
+    binding.buttonViewProcessedScan.setVisibility((hasInv || hasDc) ? View.VISIBLE : View.GONE);
+  }
+
+  private void showProcessedScanPreview() {
+    boolean hasInv = BosUiUtils.isUriLocallyReadable(requireContext(), invProcessedUri);
+    boolean hasDc = BosUiUtils.isUriLocallyReadable(requireContext(), dcProcessedUri);
+    if (hasInv && hasDc) {
+      String[] items =
+          new String[] {
+            getString(R.string.bos_view_scanned_inv_action),
+            getString(R.string.bos_view_scanned_dc_action)
+          };
+      new MaterialAlertDialogBuilder(requireContext())
+          .setTitle(R.string.bos_view_final_doc_default_title)
+          .setItems(
+              items,
+              (d, which) -> {
+                if (which == 0) {
+                  BosUiUtils.showProcessedDocumentDialog(
+                      requireContext(),
+                      invProcessedUri,
+                      getString(R.string.bos_view_inv_scan_title));
+                } else if (which == 1) {
+                  BosUiUtils.showProcessedDocumentDialog(
+                      requireContext(), dcProcessedUri, getString(R.string.bos_view_dc_scan_title));
+                }
+              })
+          .setNegativeButton(R.string.bos_cancel, null)
+          .show();
+    } else if (hasInv) {
+      BosUiUtils.showProcessedDocumentDialog(
+          requireContext(), invProcessedUri, getString(R.string.bos_view_inv_scan_title));
+    } else if (hasDc) {
+      BosUiUtils.showProcessedDocumentDialog(
+          requireContext(), dcProcessedUri, getString(R.string.bos_view_dc_scan_title));
+    } else {
+      Toast.makeText(requireContext(), "No processed scan available yet", Toast.LENGTH_SHORT)
+          .show();
+    }
   }
 
   private void updateDocketBadge() {
     if (binding == null) return;
     boolean hasDocket = docketCopyUri != null && !docketCopyUri.isEmpty();
-    binding.textDocketStatus.setVisibility(hasDocket ? View.VISIBLE : View.GONE);
+    binding.containerDocketStatus.setVisibility(hasDocket ? View.VISIBLE : View.GONE);
   }
 
   private void applyDerivedSegment(String segmentName) {
@@ -696,6 +763,8 @@ public class WarehouseAssignTabFragment extends Fragment {
     task.createdByPhone = warehouseUser.phone;
     task.challanNumber = chalParsed != null ? chalParsed.normalizedRef : null;
     task.invoiceNumber = invParsed != null ? invParsed.normalizedRef : null;
+    task.scannedInvImageUri = invProcessedUri;
+    task.scannedDcImageUri = dcProcessedUri;
 
     String company = textOf(binding.editCustomerCompany);
     String address = textOf(binding.editShippingAddress);
@@ -1012,6 +1081,8 @@ public class WarehouseAssignTabFragment extends Fragment {
     manualEntryExpanded = false;
     invCompany = null;
     dcCompany = null;
+    invProcessedUri = null;
+    dcProcessedUri = null;
     refreshDocumentFieldsVisibility();
   }
 
@@ -1070,6 +1141,8 @@ public class WarehouseAssignTabFragment extends Fragment {
     draft.courierParty = textOf(binding.editCourierParty);
     draft.awbNumber = textOf(binding.editAwbNumber);
     draft.docketCopyUri = docketCopyUri;
+    draft.invProcessedUri = invProcessedUri;
+    draft.dcProcessedUri = dcProcessedUri;
     draft.targetSegment = selectedTargetSegment;
     draft.challanNumber = textOf(binding.editChallanNumber);
     draft.invoiceNumber = textOf(binding.editInvoiceNumber);
@@ -1108,6 +1181,8 @@ public class WarehouseAssignTabFragment extends Fragment {
       if (draft.courierParty != null) binding.editCourierParty.setText(draft.courierParty);
       if (draft.awbNumber != null) binding.editAwbNumber.setText(draft.awbNumber);
       docketCopyUri = draft.docketCopyUri;
+      invProcessedUri = draft.invProcessedUri;
+      dcProcessedUri = draft.dcProcessedUri;
       updateDocketBadge();
       if (draft.targetSegment != null && !draft.targetSegment.isEmpty()) {
         applyDerivedSegment(draft.targetSegment);

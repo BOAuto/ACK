@@ -123,13 +123,15 @@ public final class BosOcrDocumentParser {
     @Nullable public String customerCompany;
     @Nullable public String shippingAddress;
     @Nullable public String docketCopyUri;
+    @Nullable public String processedImageUri;
     @Nullable public String rawText;
 
     public boolean hasExtractedDetails() {
       return (documentNumber != null && !documentNumber.isEmpty())
           || (customerCompany != null && !customerCompany.isEmpty())
           || (shippingAddress != null && !shippingAddress.isEmpty())
-          || (docketCopyUri != null && !docketCopyUri.isEmpty());
+          || (docketCopyUri != null && !docketCopyUri.isEmpty())
+          || (processedImageUri != null && !processedImageUri.isEmpty());
     }
   }
 

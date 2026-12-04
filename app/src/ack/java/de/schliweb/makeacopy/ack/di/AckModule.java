@@ -11,7 +11,9 @@ package de.schliweb.makeacopy.ack.di;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Matrix;
 import android.net.Uri;
+import androidx.core.content.FileProvider;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
@@ -49,7 +51,7 @@ import javax.inject.Singleton;
 @InstallIn(SingletonComponent.class)
 public class AckModule {
 
-  private static final String DOCKET_DIR_NAME = "documents";
+  private static final String PROCESSED_DIR_NAME = "scans/bos_processed";
 
   @Provides
   @Singleton
@@ -156,6 +158,7 @@ public class AckModule {
       }
       int pageW = 0;
       int pageH = 0;
+      int resolvedTotalRot = 0;
       BosShippingStrokeAnalyzer.LineRoiSampler roiSampler = null;
       boolean isDocket = BosOcrDocumentParser.DOC_TYPE_DOCKET.equals(scanType);
       if (fragment.isAdded()) {
@@ -170,6 +173,7 @@ public class AckModule {
           Integer ur = cropVm.getUserRotationDegrees().getValue();
           Integer br = cropVm.getBestOcrRotationDegrees().getValue();
           int totalRot = (((ur != null ? ur : 0) + (br != null ? br : 0)) % 360 + 360) % 360;
+          resolvedTotalRot = totalRot;
 
           if (tx != null && tx.dstW() > 0 && tx.dstH() > 0) {
             pageW = tx.dstW();
@@ -191,8 +195,16 @@ public class AckModule {
           BosOcrDocumentParser.parse(
               ocrText, words, snapshot.segments, scanType, pageW, pageH, roiSampler);
 
-      if (isDocket && fragment.isAdded()) {
-        parsed.docketCopyUri = saveDocketBitmap(context, fragment);
+      if (fragment.isAdded()) {
+        String prefix =
+            isDocket
+                ? "docket"
+                : (BosOcrDocumentParser.DOC_TYPE_INV.equals(scanType) ? "inv" : "dc");
+        String processedUri = saveFinalProcessedBitmap(context, fragment, prefix, resolvedTotalRot);
+        parsed.processedImageUri = processedUri;
+        if (isDocket) {
+          parsed.docketCopyUri = processedUri;
+        }
       }
 
       sessionManager.setPendingWarehouseOcrResultJson(gson.toJson(parsed));
@@ -210,20 +222,41 @@ public class AckModule {
     };
   }
 
-  private static String saveDocketBitmap(Context context, androidx.fragment.app.Fragment fragment) {
+  private static String saveFinalProcessedBitmap(
+      Context context,
+      androidx.fragment.app.Fragment fragment,
+      String prefix,
+      int rotationDegrees) {
     try {
       CropViewModel cropVm =
           new ViewModelProvider(fragment.requireActivity()).get(CropViewModel.class);
       Bitmap bmp = cropVm.getImageBitmap().getValue();
-      if (bmp == null) return null;
-      File dir = new File(context.getFilesDir(), DOCKET_DIR_NAME);
-      if (!dir.isDirectory() && !dir.mkdirs()) return null;
-      File out = new File(dir, "docket_" + UUID.randomUUID() + ".jpg");
-      try (FileOutputStream fos = new FileOutputStream(out)) {
-        bmp.compress(Bitmap.CompressFormat.JPEG, 85, fos);
-        fos.flush();
+      if (bmp == null || bmp.isRecycled()) return null;
+
+      Bitmap toSave = bmp;
+      if (rotationDegrees != 0) {
+        Matrix m = new Matrix();
+        m.postRotate(rotationDegrees);
+        toSave = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
       }
-      return Uri.fromFile(out).toString();
+
+      File dir = new File(context.getFilesDir(), PROCESSED_DIR_NAME);
+      if (!dir.isDirectory() && !dir.mkdirs()) {
+        if (toSave != bmp && !toSave.isRecycled()) toSave.recycle();
+        return null;
+      }
+      File out = new File(dir, prefix + "_" + UUID.randomUUID() + ".jpg");
+      try (FileOutputStream fos = new FileOutputStream(out)) {
+        toSave.compress(Bitmap.CompressFormat.JPEG, 88, fos);
+        fos.flush();
+      } finally {
+        if (toSave != bmp && !toSave.isRecycled()) {
+          toSave.recycle();
+        }
+      }
+      Uri contentUri =
+          FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", out);
+      return contentUri.toString();
     } catch (IOException | RuntimeException e) {
       return null;
     }
