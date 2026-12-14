@@ -42,7 +42,15 @@ public class LocalJsonBosStoreRepositoryTest {
 
     BosStore snapshot = repo.getSnapshot();
     assertEquals(8, snapshot.segments.size());
-    assertEquals(7, snapshot.roles.size());
+    assertEquals(8, snapshot.roles.size());
+    boolean hasScanner = false;
+    for (BosRole r : snapshot.roles) {
+      if (LocalJsonBosStoreRepository.ROLE_SCANNER.equals(r.name)) {
+        hasScanner = true;
+        break;
+      }
+    }
+    assertTrue("Expected default Scanner role", hasScanner);
 
     assertSegmentPrefixes(snapshot, "BLR", "BOSI", "BODC", true);
     assertSegmentPrefixes(snapshot, "MUM", "MUSI", "MUDC", true);

@@ -270,14 +270,53 @@
     <string name="bos_quick_capture_next_dc">Next: Add DC (%1$d Inv)</string>
     <string name="bos_quick_capture_auto_assign_queued">Photo task queued for %1$s — converts to task automatically once OCR completes</string>
 
-    <!-- Pre-OCR Warehouse Photo Assignment -->
+    <!-- Pre-OCR Warehouse Photo Assignment & Dismiss -->
     <string name="bos_quick_assign_photos_btn">Assign with Photos (Skip OCR Wait)</string>
     <string name="bos_quick_assign_dialog_title">Quick Assign with Photos</string>
     <string name="bos_quick_assign_opt_inv">Invoice Photos Only</string>
     <string name="bos_quick_assign_opt_dc">Challan (DC) Photos Only</string>
     <string name="bos_quick_assign_opt_both">Both Invoice &amp; Challan Photos</string>
     <string name="bos_bg_assign_running_banner">Converting %1$d Photo Assignment(s) to Task in background…</string>
-    <string name="bos_bg_assign_review_banner">⚠ %1$d Photo Assignment(s) need Doc Ref review — Tap to complete</string>
+    <string name="bos_bg_assign_review_banner">⚠ %1$d Photo Assignment(s) need review — Tap to load or dismiss</string>
+    <string name="bos_dismiss">Dismiss</string>
+    <string name="bos_dismiss_all">Dismiss All</string>
+    <string name="bos_review_dialog_title">Pending Photo Assignments</string>
+    <string name="bos_review_item_title">Unassigned Photo Scan</string>
+    <string name="bos_review_load_action">Load to Form</string>
+    <string name="bos_review_dismissed">Pending scan dismissed</string>
+    <string name="bos_dismiss_review_confirm_one">Dismiss this unassigned photo scan? Its temporary local PDF will be removed.</string>
+    <string name="bos_dismiss_review_confirm_all">Dismiss all %1$d unassigned photo scans and remove their temporary local PDFs?</string>
+    <string name="bos_dismiss_loaded_scan_title">Dismiss Current Scan?</string>
+    <string name="bos_dismiss_loaded_scan_msg">Clear loaded document details and discard temporary processed scan files from this form?</string>
+    <string name="bos_loaded_scan_dismissed">Loaded scan dismissed</string>
+
+    <!-- Scanner Role -->
+    <string name="bos_scanner_title">Scanner</string>
+    <string name="bos_scanner_tab_scan">Scan</string>
+    <string name="bos_scanner_tab_queue">Queue</string>
+    <string name="bos_scanner_tab_saved">Saved</string>
+    <string name="bos_scanner_folder_label">Default Save Directory</string>
+    <string name="bos_scanner_folder_unset">Not selected yet — choose a dedicated local folder once</string>
+    <string name="bos_scanner_folder_active">Folder: %1$s\nSubfolders: cross check • unidentified</string>
+    <string name="bos_scanner_folder_choose">Choose Folder</string>
+    <string name="bos_scanner_folder_change">Change Folder</string>
+    <string name="bos_scanner_folder_prompt_title">Select Dedicated Save Folder</string>
+    <string name="bos_scanner_folder_prompt_msg">Pick a local folder once to save all Scanner PDFs cleanly (with automatic cross check &amp; unidentified subfolders).</string>
+    <string name="bos_scanner_scan_inv">Scan Invoice (INV)</string>
+    <string name="bos_scanner_scan_dc">Scan Challan (DC)</string>
+    <string name="bos_scanner_scan_hint">Take 1 or more ordered pages per document. Background workers run OCR, match prefix/suffix Doc Refs, cross-check multi-page shots, and save PDFs automatically.</string>
+    <string name="bos_scanner_summary">Workers: %1$d threads • Queued: %2$d • Saved: %3$d</string>
+    <string name="bos_scanner_queue_header">Multi-thread OCR (%1$d worker threads) • Active: %2$d • Failed: %3$d</string>
+    <string name="bos_scanner_queue_empty">Queue is empty. Take photos from the Scan tab — they process here automatically.</string>
+    <string name="bos_scanner_saved_empty">No saved PDFs yet in this view.</string>
+    <string name="bos_scanner_search_hint">Search Doc Ref, Filename, Segment</string>
+    <string name="bos_scanner_filter_all">All</string>
+    <string name="bos_scanner_filter_matched">Matched</string>
+    <string name="bos_scanner_filter_crosscheck">Cross Check</string>
+    <string name="bos_scanner_filter_unidentified">Unidentified</string>
+    <string name="bos_scanner_retry">Retry</string>
+    <string name="bos_scanner_view_pdf">View PDF</string>
+    <string name="bos_scanner_queued_toast">Added %1$d page(s) to background OCR queue</string>
 
     <!-- Final Processed Scan Viewer -->
     <string name="bos_view_processed_scan">View Final Scan</string>

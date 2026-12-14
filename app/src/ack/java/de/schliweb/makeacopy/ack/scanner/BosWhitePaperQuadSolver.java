@@ -70,6 +70,42 @@ public final class BosWhitePaperQuadSolver {
   @NonNull
   public static SolveResult solve(
       @NonNull Context context, @NonNull Bitmap fullBitmap, @Nullable DocQuadRunner docQuadRunner) {
+    return solve(context, fullBitmap, docQuadRunner, null, false);
+  }
+
+  /**
+   * Thread-safe overload that serializes native {@link DocQuadRunner} calls via {@code docQuadLock}
+   * while letting multi-core white-paper edge tracing run concurrently across workers.
+   */
+  @NonNull
+  public static SolveResult solve(
+      @NonNull Context context,
+      @NonNull Bitmap fullBitmap,
+      @Nullable DocQuadRunner docQuadRunner,
+      @Nullable Object docQuadLock) {
+    return solve(context, fullBitmap, docQuadRunner, docQuadLock, false);
+  }
+
+  /**
+   * Best-effort variant for unattended Scanner batches: prefers full white-paper quad agreement,
+   * falls back to DocQuad prediction or full upright frame instead of rejecting difficult captures.
+   */
+  @NonNull
+  public static SolveResult solveBestEffort(
+      @NonNull Context context,
+      @NonNull Bitmap fullBitmap,
+      @Nullable DocQuadRunner docQuadRunner,
+      @Nullable Object docQuadLock) {
+    return solve(context, fullBitmap, docQuadRunner, docQuadLock, true);
+  }
+
+  @NonNull
+  private static SolveResult solve(
+      @NonNull Context context,
+      @NonNull Bitmap fullBitmap,
+      @Nullable DocQuadRunner docQuadRunner,
+      @Nullable Object docQuadLock,
+      boolean allowBestEffortFallback) {
     int fullW = fullBitmap.getWidth();
     int fullH = fullBitmap.getHeight();
     if (fullW < 64 || fullH < 64) {
@@ -87,26 +123,8 @@ public final class BosWhitePaperQuadSolver {
       work = soft;
     }
 
-    double[][] docQuadWork = null;
-    if (docQuadRunner != null) {
-      try {
-        CornerDetector detector = CornerDetectorFactory.docQuadForCrop(docQuadRunner);
-        DetectionResult res = detector.detect(fullBitmap, context);
-        if (res != null
-            && res.success
-            && res.cornersOriginalTLTRBRBL != null
-            && res.cornersOriginalTLTRBRBL.length == 4) {
-          docQuadWork = new double[4][2];
-          for (int i = 0; i < 4; i++) {
-            docQuadWork[i][0] = res.cornersOriginalTLTRBRBL[i][0] * scale;
-            docQuadWork[i][1] = res.cornersOriginalTLTRBRBL[i][1] * scale;
-          }
-          docQuadWork = EdgeSnapCornerRefiner.refine(work, docQuadWork);
-        }
-      } catch (Throwable ignored) {
-        docQuadWork = null;
-      }
-    }
+    double[][] docQuadWork =
+        detectDocQuadWork(context, fullBitmap, work, scale, docQuadRunner, docQuadLock);
 
     int[] argb = new int[workW * workH];
     work.getPixels(argb, 0, workW, 0, 0, workW, workH);
@@ -116,7 +134,29 @@ public final class BosWhitePaperQuadSolver {
 
     SolveResult workResult = solveFromArgb(argb, workW, workH, docQuadWork);
     if (!workResult.accepted || workResult.cornersFullRes == null) {
-      return workResult;
+      if (!allowBestEffortFallback) {
+        return workResult;
+      }
+      Point[] fallbackPts = new Point[4];
+      if (docQuadWork != null) {
+        double[][] snapped = new double[4][2];
+        for (int i = 0; i < 4; i++) {
+          snapped[i][0] = clamp(docQuadWork[i][0] / scale, 0.0, fullW - 1.0);
+          snapped[i][1] = clamp(docQuadWork[i][1] / scale, 0.0, fullH - 1.0);
+        }
+        double[][] refined = EdgeSnapCornerRefiner.refine(fullBitmap, snapped);
+        for (int i = 0; i < 4; i++) {
+          fallbackPts[i] =
+              new Point(
+                  clamp(refined[i][0], 0.0, fullW - 1.0), clamp(refined[i][1], 0.0, fullH - 1.0));
+        }
+        return new SolveResult(true, fallbackPts, 0.5, "DocQuad fallback");
+      }
+      fallbackPts[0] = new Point(0, 0);
+      fallbackPts[1] = new Point(fullW - 1.0, 0);
+      fallbackPts[2] = new Point(fullW - 1.0, fullH - 1.0);
+      fallbackPts[3] = new Point(0, fullH - 1.0);
+      return new SolveResult(true, fallbackPts, 0.25, "Full-frame fallback");
     }
 
     double[][] scaledFull = new double[4][2];
@@ -135,6 +175,43 @@ public final class BosWhitePaperQuadSolver {
               clamp(snappedFull[i][1], 0.0, fullH - 1.0));
     }
     return new SolveResult(true, finalPts, workResult.confidence, workResult.summary);
+  }
+
+  @Nullable
+  private static double[][] detectDocQuadWork(
+      @NonNull Context context,
+      @NonNull Bitmap fullBitmap,
+      @NonNull Bitmap work,
+      double scale,
+      @Nullable DocQuadRunner docQuadRunner,
+      @Nullable Object docQuadLock) {
+    if (docQuadRunner == null) return null;
+    DetectionResult res = null;
+    try {
+      if (docQuadLock != null) {
+        synchronized (docQuadLock) {
+          CornerDetector detector = CornerDetectorFactory.docQuadForCrop(docQuadRunner);
+          res = detector.detect(fullBitmap, context);
+        }
+      } else {
+        CornerDetector detector = CornerDetectorFactory.docQuadForCrop(docQuadRunner);
+        res = detector.detect(fullBitmap, context);
+      }
+      if (res != null
+          && res.success
+          && res.cornersOriginalTLTRBRBL != null
+          && res.cornersOriginalTLTRBRBL.length == 4) {
+        double[][] docQuadWork = new double[4][2];
+        for (int i = 0; i < 4; i++) {
+          docQuadWork[i][0] = res.cornersOriginalTLTRBRBL[i][0] * scale;
+          docQuadWork[i][1] = res.cornersOriginalTLTRBRBL[i][1] * scale;
+        }
+        return EdgeSnapCornerRefiner.refine(work, docQuadWork);
+      }
+    } catch (Throwable ignored) {
+      return null;
+    }
+    return null;
   }
 
   /**

@@ -54,6 +54,12 @@
         tools:layout="@layout/fragment_order" />
 
     <fragment
+        android:id="@+id/ack_scanner"
+        android:name="de.schliweb.makeacopy.ack.ui.scanner_role.ScannerFragment"
+        android:label="@string/bos_scanner_title"
+        tools:layout="@layout/fragment_scanner" />
+
+    <fragment
         android:id="@+id/ack_courier_tracker"
         android:name="de.schliweb.makeacopy.ack.ui.courier.CourierTrackingWebFragment"
         android:label="@string/bos_courier_tracker_title"

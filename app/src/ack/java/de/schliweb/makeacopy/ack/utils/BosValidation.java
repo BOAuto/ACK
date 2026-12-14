@@ -61,7 +61,17 @@ public final class BosValidation {
   }
 
   public static String trimOrEmpty(@Nullable String value) {
-    return value == null ? "" : value.trim();
+    if (value == null) return "";
+    return value.replace('\u00A0', ' ').replace("\u200B", "").replace("\uFEFF", "").trim();
+  }
+
+  /**
+   * Cleans OCR-extracted tokens (leading/trailing spaces, non-breaking/zero-width spaces, and stray
+   * internal whitespace).
+   */
+  @NonNull
+  public static String cleanOcrText(@Nullable String value) {
+    return trimOrEmpty(value).replaceAll("\\s+", " ").trim();
   }
 
   public static boolean isValidPhone(@Nullable String phone) {
@@ -232,13 +242,15 @@ public final class BosValidation {
    */
   @NonNull
   public static String toSafeFileBaseName(@Nullable String docRef, @NonNull String fallback) {
-    if (docRef == null || docRef.trim().isEmpty()) {
+    String clean = trimOrEmpty(docRef);
+    if (clean.isEmpty()) {
       return fallback;
     }
-    String safe = docRef.trim().replace('/', '_').replaceAll("[^a-zA-Z0-9._-]", "_");
+    String safe = clean.replace('/', '_').replaceAll("[^a-zA-Z0-9._-]", "_");
     while (safe.contains("__")) {
       safe = safe.replace("__", "_");
     }
+    safe = safe.replaceAll("^_+|_+$", "");
     return safe.isEmpty() ? fallback : safe;
   }
 }

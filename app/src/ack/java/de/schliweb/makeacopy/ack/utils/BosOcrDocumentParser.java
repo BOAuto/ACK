@@ -126,6 +126,7 @@ public final class BosOcrDocumentParser {
     @Nullable public String processedImageUri;
     @Nullable public String rawText;
     public int pageCount = 1;
+    @NonNull public List<String> perPageDocRefs = new ArrayList<>();
 
     public boolean hasExtractedDetails() {
       return (documentNumber != null && !documentNumber.isEmpty())
@@ -148,36 +149,46 @@ public final class BosOcrDocumentParser {
     merged.docType = expectedDocType;
     merged.pageCount = Math.max(1, pages.size());
     StringBuilder rawBuilder = new StringBuilder();
+    merged.perPageDocRefs.clear();
     for (int i = 0; i < pages.size(); i++) {
       ParsedOcrDocument p = pages.get(i);
-      if (p == null) continue;
+      if (p == null) {
+        merged.perPageDocRefs.add(null);
+        continue;
+      }
+      String pageDocRef = BosValidation.trimOrEmpty(p.documentNumber);
+      merged.perPageDocRefs.add(pageDocRef.isEmpty() ? null : pageDocRef);
       if (merged.docType == null && p.docType != null) {
-        merged.docType = p.docType;
+        merged.docType = BosValidation.trimOrEmpty(p.docType);
       }
       if ((merged.documentNumber == null || merged.documentNumber.isEmpty())
-          && p.documentNumber != null
-          && !p.documentNumber.isEmpty()) {
-        merged.documentNumber = p.documentNumber;
-        merged.matchedPrefix = p.matchedPrefix;
+          && !pageDocRef.isEmpty()) {
+        merged.documentNumber = pageDocRef;
+        merged.matchedPrefix =
+            p.matchedPrefix != null ? BosValidation.trimOrEmpty(p.matchedPrefix) : null;
       }
       if ((merged.derivedSegment == null || merged.derivedSegment.isEmpty())
           && p.derivedSegment != null
-          && !p.derivedSegment.isEmpty()) {
-        merged.derivedSegment = p.derivedSegment;
+          && !BosValidation.trimOrEmpty(p.derivedSegment).isEmpty()) {
+        merged.derivedSegment = BosValidation.trimOrEmpty(p.derivedSegment);
       }
       if ((merged.customerCompany == null || merged.customerCompany.isEmpty())
           && p.customerCompany != null
-          && !p.customerCompany.isEmpty()) {
-        merged.customerCompany = p.customerCompany;
+          && !BosValidation.cleanOcrText(p.customerCompany).isEmpty()) {
+        merged.customerCompany = BosValidation.cleanOcrText(p.customerCompany);
       }
       if ((merged.shippingAddress == null || merged.shippingAddress.isEmpty())
           && p.shippingAddress != null
-          && !p.shippingAddress.isEmpty()) {
-        merged.shippingAddress = p.shippingAddress;
+          && !BosValidation.cleanOcrText(p.shippingAddress).isEmpty()) {
+        merged.shippingAddress = BosValidation.cleanOcrText(p.shippingAddress);
       }
-      if (p.rawText != null && !p.rawText.trim().isEmpty()) {
+      if (p.rawText != null && !BosValidation.trimOrEmpty(p.rawText).isEmpty()) {
         if (rawBuilder.length() > 0) rawBuilder.append("\n\n");
-        rawBuilder.append("--- Page ").append(i + 1).append(" ---\n").append(p.rawText.trim());
+        rawBuilder
+            .append("--- Page ")
+            .append(i + 1)
+            .append(" ---\n")
+            .append(BosValidation.trimOrEmpty(p.rawText));
       }
     }
     if (rawBuilder.length() > 0) {
@@ -256,9 +267,12 @@ public final class BosOcrDocumentParser {
       return result;
     }
 
-    String normalizedText = ocrText != null ? ocrText : "";
-    if (normalizedText.trim().isEmpty() && boxes != null && !boxes.isEmpty()) {
-      normalizedText = buildTextFromBoxes(normalizeToUnitSpace(boxes, pageW, pageH));
+    String normalizedText =
+        ocrText != null
+            ? ocrText.replace('\u00A0', ' ').replace("\u200B", "").replace("\uFEFF", "").trim()
+            : "";
+    if (normalizedText.isEmpty() && boxes != null && !boxes.isEmpty()) {
+      normalizedText = buildTextFromBoxes(normalizeToUnitSpace(boxes, pageW, pageH)).trim();
       result.rawText = normalizedText;
     }
 
@@ -268,6 +282,25 @@ public final class BosOcrDocumentParser {
         || !extractShippingFromSpatialBoxes(
             normalizeToUnitSpace(boxes, pageW, pageH), result, sampler)) {
       extractShippingFromLines(normalizedText, result);
+    }
+    if (result.documentNumber != null) {
+      result.documentNumber = BosValidation.trimOrEmpty(result.documentNumber);
+    }
+    if (result.matchedPrefix != null) {
+      result.matchedPrefix = BosValidation.trimOrEmpty(result.matchedPrefix);
+    }
+    if (result.derivedSegment != null) {
+      result.derivedSegment = BosValidation.trimOrEmpty(result.derivedSegment);
+    }
+    if (result.customerCompany != null) {
+      result.customerCompany = BosValidation.cleanOcrText(result.customerCompany);
+    }
+    if (result.shippingAddress != null) {
+      result.shippingAddress = BosValidation.cleanOcrText(result.shippingAddress);
+    }
+    result.perPageDocRefs.clear();
+    if (result.documentNumber != null && !result.documentNumber.isEmpty()) {
+      result.perPageDocRefs.add(result.documentNumber);
     }
     return result;
   }
@@ -303,9 +336,11 @@ public final class BosOcrDocumentParser {
     List<WordBox> boxes = new ArrayList<>(words.size());
     for (RecognizedWord w : words) {
       if (w == null || w.getText() == null) continue;
+      String cleanText = BosValidation.cleanOcrText(w.getText());
+      if (cleanText.isEmpty()) continue;
       RectF r = w.getBoundingBox();
       if (r == null) continue;
-      boxes.add(new WordBox(w.getText(), r.left, r.top, r.right, r.bottom));
+      boxes.add(new WordBox(cleanText, r.left, r.top, r.right, r.bottom));
     }
     return boxes;
   }
@@ -357,15 +392,20 @@ public final class BosOcrDocumentParser {
     String bestDocType = out.docType;
 
     while (matcher.find()) {
-      String rawPrefix = matcher.group(1);
-      String seq = matcher.group(2);
-      String fy = matcher.group(3) != null ? matcher.group(3).replaceAll("\\s+", "") : "";
-      String suffix = matcher.group(4);
-      if (rawPrefix == null || seq == null) continue;
+      String rawPrefix = BosValidation.trimOrEmpty(matcher.group(1));
+      String seq = BosValidation.trimOrEmpty(matcher.group(2));
+      String fy =
+          matcher.group(3) != null
+              ? BosValidation.trimOrEmpty(matcher.group(3)).replaceAll("\\s+", "")
+              : "";
+      String suffix = matcher.group(4) != null ? BosValidation.trimOrEmpty(matcher.group(4)) : "";
+      if (rawPrefix.isEmpty() || seq.isEmpty()) continue;
 
       PrefixMatch match = resolvePrefix(rawPrefix, segments, expectedDocType);
       String finalPrefix =
-          match.matchedPrefix != null ? match.matchedPrefix : rawPrefix.toUpperCase(Locale.ROOT);
+          match.matchedPrefix != null
+              ? BosValidation.trimOrEmpty(match.matchedPrefix).toUpperCase(Locale.ROOT)
+              : rawPrefix.toUpperCase(Locale.ROOT);
       int score = match.score;
 
       if (score == 0 && !finalPrefix.matches("^[A-Z]{4}$")) {
@@ -376,10 +416,11 @@ public final class BosOcrDocumentParser {
         bestScore = score;
         bestPrefix = finalPrefix;
         String base = finalPrefix + "/" + seq + "/" + fy;
-        bestNumber = (suffix != null && !suffix.isEmpty()) ? (base + "_" + suffix) : base;
-        bestSegment = match.segmentName;
+        bestNumber = !suffix.isEmpty() ? (base + "_" + suffix) : base;
+        bestSegment =
+            match.segmentName != null ? BosValidation.trimOrEmpty(match.segmentName) : null;
         if (match.docType != null) {
-          bestDocType = match.docType;
+          bestDocType = BosValidation.trimOrEmpty(match.docType);
         }
       }
     }

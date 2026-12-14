@@ -27,12 +27,14 @@ import de.schliweb.makeacopy.ack.data.BosStore;
 import de.schliweb.makeacopy.ack.data.BosStoreRepository;
 import de.schliweb.makeacopy.ack.data.BosUser;
 import de.schliweb.makeacopy.ack.data.DeliveryTask;
+import de.schliweb.makeacopy.ack.data.ScannerSavedRecord;
 import de.schliweb.makeacopy.ack.scanner.BosScanImagePolisher;
 import de.schliweb.makeacopy.ack.scanner.BosWhitePaperQuadSolver;
 import de.schliweb.makeacopy.ack.settings.AckSessionManager;
 import de.schliweb.makeacopy.ack.utils.BosOcrDocumentParser;
 import de.schliweb.makeacopy.ack.utils.BosShippingStrokeAnalyzer;
 import de.schliweb.makeacopy.ack.utils.BosValidation;
+import de.schliweb.makeacopy.ack.utils.ScannerDocumentClassifier;
 import de.schliweb.makeacopy.ml.docquad.DocQuadRunner;
 import de.schliweb.makeacopy.utils.export.PageFormat;
 import de.schliweb.makeacopy.utils.export.PdfCreator;
@@ -52,6 +54,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -68,11 +71,18 @@ public class BosScanJobProcessor {
   public static final String MODE_COURIER_DOCKET = "COURIER_DOCKET";
   public static final String MODE_WAREHOUSE_INV = "WAREHOUSE_INV";
   public static final String MODE_WAREHOUSE_DC = "WAREHOUSE_DC";
+  public static final String MODE_SCANNER_INV = "SCANNER_INV";
+  public static final String MODE_SCANNER_DC = "SCANNER_DC";
+
+  public static final String JOB_STATUS_QUEUED = "QUEUED";
+  public static final String JOB_STATUS_PROCESSING = "PROCESSING";
+  public static final String JOB_STATUS_FAILED = "FAILED";
 
   private static final String ACK_DATA_DIR = "ack_data";
   private static final String CAPTURE_QUEUE_DIR = "capture_queue";
   private static final String JOBS_FILE = "pending_scan_jobs.json";
   private static final String REVIEW_FILE = "pending_review_assignments.json";
+  private static final String SCANNER_SAVED_FILE = "scanner_saved_records.json";
   private static final String PROCESSED_SUBDIR = "scans/bos_processed";
 
   public static class AutoAssignMetadata {
@@ -111,6 +121,26 @@ public class BosScanJobProcessor {
     @Nullable public AutoAssignMetadata autoAssign;
     public List<String> rawImagePaths = new ArrayList<>();
     public long createdAtEpochMs;
+    @NonNull public String queueState = JOB_STATUS_QUEUED;
+    @NonNull public String stageMessage = "";
+    public int attempts;
+
+    @NonNull
+    public ScanJob copy() {
+      ScanJob c = new ScanJob();
+      c.jobId = jobId;
+      c.mode = mode;
+      c.taskId = taskId;
+      c.actorPhone = actorPhone;
+      c.actorName = actorName;
+      c.autoAssign = autoAssign;
+      c.rawImagePaths = rawImagePaths != null ? new ArrayList<>(rawImagePaths) : new ArrayList<>();
+      c.createdAtEpochMs = createdAtEpochMs;
+      c.queueState = queueState != null ? queueState : JOB_STATUS_QUEUED;
+      c.stageMessage = stageMessage != null ? stageMessage : "";
+      c.attempts = attempts;
+      return c;
+    }
   }
 
   public static final class ScanJobStatus {
@@ -145,8 +175,15 @@ public class BosScanJobProcessor {
   private final DocQuadRunner docQuadRunner;
   private final File queueFile;
   private final File reviewFile;
+  private final File scannerSavedFile;
   private final Object lock = new Object();
-  private final ExecutorService executor = Executors.newSingleThreadExecutor();
+  private final Object docQuadLock = new Object();
+  private final Object ocrLock = new Object();
+  private final Object ocrLifecycleLock = new Object();
+  private final int workerThreadCount;
+  private final ExecutorService executor;
+  @Nullable private OCRHelper sharedOcrHelper;
+  private int activeOcrUsers;
   private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
   private final MutableLiveData<ScanJobStatus> statusLiveData =
       new MutableLiveData<>(new ScanJobStatus(ScanJobStatus.STATE_IDLE, null, null, "", 0));
@@ -154,6 +191,10 @@ public class BosScanJobProcessor {
   private final MutableLiveData<List<ScanJob>> pendingAutoAssignLiveData =
       new MutableLiveData<>(Collections.emptyList());
   private final MutableLiveData<List<PendingReviewAssignment>> pendingReviewLiveData =
+      new MutableLiveData<>(Collections.emptyList());
+  private final MutableLiveData<List<ScanJob>> scannerQueueLiveData =
+      new MutableLiveData<>(Collections.emptyList());
+  private final MutableLiveData<List<ScannerSavedRecord>> scannerSavedLiveData =
       new MutableLiveData<>(Collections.emptyList());
 
   public BosScanJobProcessor(
@@ -165,14 +206,42 @@ public class BosScanJobProcessor {
     this.storeRepository = storeRepository;
     this.sessionManager = sessionManager;
     this.docQuadRunner = docQuadRunner;
+    this.workerThreadCount =
+        ScannerDocumentClassifier.computeWorkerThreadCount(
+            Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory());
+    this.executor = Executors.newFixedThreadPool(this.workerThreadCount);
     File ackDir = new File(this.appContext.getFilesDir(), ACK_DATA_DIR);
     this.queueFile = new File(ackDir, JOBS_FILE);
     this.reviewFile = new File(ackDir, REVIEW_FILE);
+    this.scannerSavedFile = new File(ackDir, SCANNER_SAVED_FILE);
     synchronized (lock) {
-      publishAutoAssignQueueLocked(readJobsLocked());
+      List<ScanJob> initialJobs = readJobsLocked();
+      boolean recovered = false;
+      for (ScanJob j : initialJobs) {
+        if (j.queueState == null
+            || j.queueState.isEmpty()
+            || JOB_STATUS_PROCESSING.equals(j.queueState)) {
+          j.queueState = JOB_STATUS_QUEUED;
+          j.stageMessage = "Waiting in queue...";
+          recovered = true;
+        }
+      }
+      if (recovered) {
+        writeJobsLocked(initialJobs);
+      }
+      publishQueueLiveDataLocked(initialJobs);
       pendingReviewLiveData.postValue(readReviewsLocked());
+      scannerSavedLiveData.postValue(readScannerSavedLocked());
     }
     executor.execute(this::cleanupOrphansAndDrain);
+  }
+
+  public int getWorkerThreadCount() {
+    return workerThreadCount;
+  }
+
+  public static boolean isScannerMode(@Nullable String mode) {
+    return MODE_SCANNER_INV.equals(mode) || MODE_SCANNER_DC.equals(mode);
   }
 
   @NonNull
@@ -205,12 +274,41 @@ public class BosScanJobProcessor {
     return pendingReviewLiveData;
   }
 
+  @NonNull
+  public LiveData<List<ScanJob>> observeScannerQueueJobs() {
+    return scannerQueueLiveData;
+  }
+
+  @NonNull
+  public LiveData<List<ScannerSavedRecord>> observeScannerSavedRecords() {
+    return scannerSavedLiveData;
+  }
+
   public void removePendingReviewAssignment(@NonNull String jobId) {
+    dismissPendingReviewAssignment(jobId, false);
+  }
+
+  /**
+   * Removes a pending review item; when {@code deleteOrphanedPdfs} is {@code true} (user dismissed
+   * it instead of loading onto Assign form), any local processed PDFs not referenced by a committed
+   * task are deleted cleanly.
+   */
+  public void dismissPendingReviewAssignment(@NonNull String jobId, boolean deleteOrphanedPdfs) {
+    List<String> candidateUris = new ArrayList<>();
     synchronized (lock) {
       List<PendingReviewAssignment> list = readReviewsLocked();
       boolean changed = false;
       for (int i = list.size() - 1; i >= 0; i--) {
-        if (jobId.equals(list.get(i).jobId)) {
+        PendingReviewAssignment item = list.get(i);
+        if (jobId.equals(item.jobId)) {
+          if (deleteOrphanedPdfs) {
+            if (item.invParsed != null && item.invParsed.processedImageUri != null) {
+              candidateUris.add(item.invParsed.processedImageUri);
+            }
+            if (item.dcParsed != null && item.dcParsed.processedImageUri != null) {
+              candidateUris.add(item.dcParsed.processedImageUri);
+            }
+          }
           list.remove(i);
           changed = true;
         }
@@ -218,6 +316,120 @@ public class BosScanJobProcessor {
       if (changed) {
         writeJsonListLocked(reviewFile, list);
         pendingReviewLiveData.postValue(new ArrayList<>(list));
+      }
+    }
+    if (deleteOrphanedPdfs) {
+      for (String uriStr : candidateUris) {
+        deleteOrphanedProcessedUriIfUnused(uriStr);
+      }
+    }
+  }
+
+  public void dismissAllPendingReviewAssignments() {
+    List<String> candidateUris = new ArrayList<>();
+    synchronized (lock) {
+      List<PendingReviewAssignment> list = readReviewsLocked();
+      if (list.isEmpty()) return;
+      for (PendingReviewAssignment item : list) {
+        if (item.invParsed != null && item.invParsed.processedImageUri != null) {
+          candidateUris.add(item.invParsed.processedImageUri);
+        }
+        if (item.dcParsed != null && item.dcParsed.processedImageUri != null) {
+          candidateUris.add(item.dcParsed.processedImageUri);
+        }
+      }
+      list.clear();
+      writeJsonListLocked(reviewFile, list);
+      pendingReviewLiveData.postValue(Collections.emptyList());
+    }
+    for (String uriStr : candidateUris) {
+      deleteOrphanedProcessedUriIfUnused(uriStr);
+    }
+  }
+
+  /** Deletes a local {@code scans/bos_processed} PDF/image if no task or review references it. */
+  public void deleteOrphanedProcessedUriIfUnused(@Nullable String uriStr) {
+    if (uriStr == null || uriStr.trim().isEmpty()) return;
+    BosStore snapshot = storeRepository.getSnapshot();
+    for (DeliveryTask t : snapshot.tasks) {
+      if (uriStr.equals(t.scannedInvImageUri)
+          || uriStr.equals(t.scannedDcImageUri)
+          || uriStr.equals(t.docketCopyUri)
+          || uriStr.equals(t.attachedDocumentUri)) {
+        return;
+      }
+    }
+    synchronized (lock) {
+      for (PendingReviewAssignment r : readReviewsLocked()) {
+        if (r.invParsed != null && uriStr.equals(r.invParsed.processedImageUri)) return;
+        if (r.dcParsed != null && uriStr.equals(r.dcParsed.processedImageUri)) return;
+      }
+    }
+    try {
+      String lastSeg = Uri.parse(uriStr).getLastPathSegment();
+      if (lastSeg == null || lastSeg.trim().isEmpty()) return;
+      String fileName = new File(lastSeg).getName();
+      File outDir = new File(appContext.getFilesDir(), PROCESSED_SUBDIR);
+      File target = new File(outDir, fileName);
+      if (target.isFile()) {
+        target.delete();
+      }
+    } catch (RuntimeException ignored) {
+      // Best-effort cleanup of local temp scan PDF
+    }
+  }
+
+  public void retryScannerJob(@NonNull String jobId) {
+    int dispatchCount = 0;
+    synchronized (lock) {
+      List<ScanJob> jobs = readJobsLocked();
+      for (ScanJob j : jobs) {
+        if (jobId.equals(j.jobId) && isScannerMode(j.mode)) {
+          j.queueState = JOB_STATUS_QUEUED;
+          j.stageMessage = "Waiting in queue...";
+          writeJobsLocked(jobs);
+          publishQueueLiveDataLocked(jobs);
+          dispatchCount = countQueuedJobsLocked(jobs);
+          break;
+        }
+      }
+    }
+    dispatchWorkers(dispatchCount);
+  }
+
+  public void dismissScannerJob(@NonNull String jobId) {
+    ScanJob removed = null;
+    synchronized (lock) {
+      List<ScanJob> jobs = readJobsLocked();
+      for (int i = jobs.size() - 1; i >= 0; i--) {
+        if (jobId.equals(jobs.get(i).jobId)) {
+          removed = jobs.remove(i);
+          break;
+        }
+      }
+      if (removed != null) {
+        writeJobsLocked(jobs);
+        publishQueueLiveDataLocked(jobs);
+      }
+    }
+    if (removed != null) {
+      cleanupJobRawFiles(removed);
+    }
+  }
+
+  public void removeSavedScannerRecord(@NonNull String recordId) {
+    synchronized (lock) {
+      List<ScannerSavedRecord> records = readScannerSavedLocked();
+      boolean changed = false;
+      for (int i = records.size() - 1; i >= 0; i--) {
+        if (recordId.equals(records.get(i).id)) {
+          records.remove(i);
+          changed = true;
+        }
+      }
+      if (changed) {
+        writeJsonListLocked(scannerSavedFile, records);
+        scannerSavedLiveData.postValue(copyScannerSavedRecords(records));
       }
     }
   }
@@ -229,25 +441,39 @@ public class BosScanJobProcessor {
     pendingReviewLiveData.postValue(new ArrayList<>(list));
   }
 
-  private void publishAutoAssignQueueLocked(@NonNull List<ScanJob> jobs) {
+  private void publishQueueLiveDataLocked(@NonNull List<ScanJob> jobs) {
     List<ScanJob> autoJobs = new ArrayList<>();
+    List<ScanJob> scannerJobs = new ArrayList<>();
     for (ScanJob j : jobs) {
       if (j.autoAssign != null && j.autoAssign.enabled) {
-        autoJobs.add(j);
+        autoJobs.add(j.copy());
+      }
+      if (isScannerMode(j.mode)) {
+        scannerJobs.add(j.copy());
       }
     }
     pendingAutoAssignLiveData.postValue(autoJobs);
+    scannerQueueLiveData.postValue(scannerJobs);
   }
 
   public void enqueueJob(@NonNull ScanJob job) {
     if (job.rawImagePaths == null || job.rawImagePaths.isEmpty()) return;
     int totalPending;
+    int queuedCount;
     synchronized (lock) {
+      job.queueState = JOB_STATUS_QUEUED;
+      int pageTotal =
+          job.rawImagePaths.size()
+              + (job.autoAssign != null && job.autoAssign.secondaryRawImagePaths != null
+                  ? job.autoAssign.secondaryRawImagePaths.size()
+                  : 0);
+      job.stageMessage = "Queued (" + pageTotal + " page(s))";
       List<ScanJob> jobs = readJobsLocked();
       jobs.add(job);
       writeJobsLocked(jobs);
-      publishAutoAssignQueueLocked(jobs);
+      publishQueueLiveDataLocked(jobs);
       totalPending = jobs.size();
+      queuedCount = countQueuedJobsLocked(jobs);
     }
     int pageTotal =
         job.rawImagePaths.size()
@@ -261,15 +487,36 @@ public class BosScanJobProcessor {
             job.taskId,
             "Processing " + pageTotal + " captured page(s) in background...",
             totalPending));
-    executor.execute(this::drainQueue);
+    dispatchWorkers(queuedCount);
+  }
+
+  private int countQueuedJobsLocked(@NonNull List<ScanJob> jobs) {
+    int count = 0;
+    for (ScanJob j : jobs) {
+      if (JOB_STATUS_QUEUED.equals(j.queueState)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  private void dispatchWorkers(int queuedCount) {
+    if (queuedCount <= 0) return;
+    int toLaunch = Math.min(workerThreadCount, queuedCount);
+    for (int i = 0; i < toLaunch; i++) {
+      executor.execute(this::workerLoop);
+    }
   }
 
   private void cleanupOrphansAndDrain() {
     Set<String> activeIds = new HashSet<>();
+    int queuedCount;
     synchronized (lock) {
-      for (ScanJob j : readJobsLocked()) {
+      List<ScanJob> jobs = readJobsLocked();
+      for (ScanJob j : jobs) {
         if (j.jobId != null) activeIds.add(j.jobId);
       }
+      queuedCount = countQueuedJobsLocked(jobs);
     }
     File base = new File(new File(appContext.getFilesDir(), ACK_DATA_DIR), CAPTURE_QUEUE_DIR);
     File[] children = base.listFiles();
@@ -280,22 +527,58 @@ public class BosScanJobProcessor {
         }
       }
     }
-    drainQueue();
+    dispatchWorkers(queuedCount);
   }
 
-  private void drainQueue() {
-    while (true) {
-      ScanJob head;
-      int remaining;
-      synchronized (lock) {
-        List<ScanJob> jobs = readJobsLocked();
-        if (jobs.isEmpty()) {
-          publishAutoAssignQueueLocked(jobs);
-          return;
+  @Nullable
+  private ScanJob claimNextQueuedJob(int[] remainingOut) {
+    synchronized (lock) {
+      List<ScanJob> jobs = readJobsLocked();
+      ScanJob claimed = null;
+      for (ScanJob j : jobs) {
+        if (JOB_STATUS_QUEUED.equals(j.queueState)) {
+          j.queueState = JOB_STATUS_PROCESSING;
+          j.attempts++;
+          j.stageMessage = "Starting (" + j.rawImagePaths.size() + " page(s))...";
+          claimed = j.copy();
+          break;
         }
-        head = jobs.get(0);
-        remaining = jobs.size();
       }
+      if (claimed != null) {
+        writeJobsLocked(jobs);
+        publishQueueLiveDataLocked(jobs);
+      }
+      remainingOut[0] = jobs.size();
+      return claimed;
+    }
+  }
+
+  private void updateJobStage(@NonNull String jobId, @NonNull String stageMessage) {
+    synchronized (lock) {
+      List<ScanJob> jobs = readJobsLocked();
+      boolean changed = false;
+      for (ScanJob j : jobs) {
+        if (jobId.equals(j.jobId) && !stageMessage.equals(j.stageMessage)) {
+          j.stageMessage = stageMessage;
+          changed = true;
+          break;
+        }
+      }
+      if (changed) {
+        writeJobsLocked(jobs);
+        publishQueueLiveDataLocked(jobs);
+      }
+    }
+  }
+
+  private void workerLoop() {
+    int[] remainingHolder = new int[1];
+    while (true) {
+      ScanJob head = claimNextQueuedJob(remainingHolder);
+      if (head == null) {
+        return;
+      }
+      int remaining = remainingHolder[0];
 
       statusLiveData.postValue(
           new ScanJobStatus(
@@ -305,6 +588,7 @@ public class BosScanJobProcessor {
               "Processing " + head.rawImagePaths.size() + " page(s)...",
               remaining));
 
+      boolean keepRawForRetry = false;
       try {
         String customCompletion = processSingleJob(head);
         if (customCompletion != null && customCompletion.startsWith("NEEDS_REVIEW:")) {
@@ -329,7 +613,21 @@ public class BosScanJobProcessor {
             ex.getMessage() != null && !ex.getMessage().isEmpty()
                 ? ex.getMessage()
                 : "Auto-crop uncertain — tap Manual Crop Scan";
-        if (head.autoAssign != null && head.autoAssign.enabled) {
+        if (isScannerMode(head.mode)) {
+          keepRawForRetry = true;
+          synchronized (lock) {
+            List<ScanJob> jobs = readJobsLocked();
+            for (ScanJob j : jobs) {
+              if (head.jobId.equals(j.jobId)) {
+                j.queueState = JOB_STATUS_FAILED;
+                j.stageMessage = msg;
+                break;
+              }
+            }
+            writeJobsLocked(jobs);
+            publishQueueLiveDataLocked(jobs);
+          }
+        } else if (head.autoAssign != null && head.autoAssign.enabled) {
           synchronized (lock) {
             PendingReviewAssignment review = new PendingReviewAssignment();
             review.jobId = head.jobId;
@@ -347,15 +645,19 @@ public class BosScanJobProcessor {
                 msg,
                 Math.max(0, remaining - 1)));
       } finally {
-        // Always remove raw camera captures after job execution (or permanent failure)
-        cleanupJobRawFiles(head);
-        synchronized (lock) {
-          List<ScanJob> jobs = readJobsLocked();
-          if (!jobs.isEmpty() && head.jobId.equals(jobs.get(0).jobId)) {
-            jobs.remove(0);
+        if (!keepRawForRetry) {
+          cleanupJobRawFiles(head);
+          synchronized (lock) {
+            List<ScanJob> jobs = readJobsLocked();
+            for (int i = jobs.size() - 1; i >= 0; i--) {
+              if (head.jobId.equals(jobs.get(i).jobId)) {
+                jobs.remove(i);
+                break;
+              }
+            }
             writeJobsLocked(jobs);
+            publishQueueLiveDataLocked(jobs);
           }
-          publishAutoAssignQueueLocked(jobs);
         }
       }
     }
@@ -368,6 +670,10 @@ public class BosScanJobProcessor {
       throw new IOException("Cannot create processed output folder");
     }
 
+    if (isScannerMode(job.mode)) {
+      return finalizeScannerJob(job, outDir);
+    }
+
     if ((MODE_WAREHOUSE_INV.equals(job.mode) || MODE_WAREHOUSE_DC.equals(job.mode))
         && job.autoAssign != null
         && job.autoAssign.enabled) {
@@ -376,7 +682,7 @@ public class BosScanJobProcessor {
 
     List<File> pageFiles = new ArrayList<>();
     try {
-      solveAndPolishPages(job.rawImagePaths, outDir, job.jobId + "_page_", pageFiles);
+      solveAndPolishPages(job.rawImagePaths, outDir, job.jobId + "_page_", pageFiles, false, null);
       if (MODE_DRIVER_ACK.equals(job.mode) || MODE_COURIER_ACK.equals(job.mode)) {
         finalizeAckPdfJob(job, outDir, pageFiles);
       } else if (MODE_COURIER_DOCKET.equals(job.mode)) {
@@ -396,7 +702,21 @@ public class BosScanJobProcessor {
       @NonNull String pagePrefix,
       @NonNull List<File> outPageFiles)
       throws IOException {
+    solveAndPolishPages(rawPaths, outDir, pagePrefix, outPageFiles, false, null);
+  }
+
+  private void solveAndPolishPages(
+      @NonNull List<String> rawPaths,
+      @NonNull File outDir,
+      @NonNull String pagePrefix,
+      @NonNull List<File> outPageFiles,
+      boolean bestEffortQuad,
+      @Nullable String progressJobId)
+      throws IOException {
     for (int i = 0; i < rawPaths.size(); i++) {
+      if (progressJobId != null) {
+        updateJobStage(progressJobId, "Cropping page " + (i + 1) + "/" + rawPaths.size() + "...");
+      }
       Bitmap upright = decodeUprightBounded(rawPaths.get(i), 2400);
       if (upright == null) {
         throw new IOException("Unable to read captured image page " + (i + 1));
@@ -405,7 +725,10 @@ public class BosScanJobProcessor {
       Bitmap polished = null;
       try {
         BosWhitePaperQuadSolver.SolveResult solved =
-            BosWhitePaperQuadSolver.solve(appContext, upright, docQuadRunner);
+            bestEffortQuad
+                ? BosWhitePaperQuadSolver.solveBestEffort(
+                    appContext, upright, docQuadRunner, docQuadLock)
+                : BosWhitePaperQuadSolver.solve(appContext, upright, docQuadRunner, docQuadLock);
         if (!solved.accepted || solved.cornersFullRes == null) {
           throw new IOException(
               "Could not lock white paper edges cleanly on page "
@@ -584,6 +907,148 @@ public class BosScanJobProcessor {
   }
 
   @NonNull
+  private OCRHelper acquireSharedOcr() {
+    synchronized (ocrLifecycleLock) {
+      if (sharedOcrHelper == null) {
+        sharedOcrHelper = new OCRHelper(appContext);
+        sharedOcrHelper.setLanguage("latin");
+        sharedOcrHelper.setPaddleHighQualityDetectionEnabled(true);
+      }
+      activeOcrUsers++;
+      return sharedOcrHelper;
+    }
+  }
+
+  private void releaseSharedOcr() {
+    OCRHelper toClose = null;
+    synchronized (ocrLifecycleLock) {
+      activeOcrUsers = Math.max(0, activeOcrUsers - 1);
+      if (activeOcrUsers == 0 && sharedOcrHelper != null) {
+        toClose = sharedOcrHelper;
+        sharedOcrHelper = null;
+      }
+    }
+    if (toClose != null) {
+      synchronized (ocrLock) {
+        try {
+          toClose.close();
+        } catch (RuntimeException ignored) {
+          // Best-effort cleanup
+        }
+      }
+    }
+  }
+
+  @NonNull
+  private OCRHelper.OcrResultWords runSafeOcrWithWords(@NonNull Bitmap pageBmp) {
+    OCRHelper ocr = acquireSharedOcr();
+    try {
+      synchronized (ocrLock) {
+        return ocr.runOcrWithWords(pageBmp);
+      }
+    } finally {
+      releaseSharedOcr();
+    }
+  }
+
+  @NonNull
+  private String finalizeScannerJob(@NonNull ScanJob job, @NonNull File outDir) throws IOException {
+    String docType =
+        MODE_SCANNER_DC.equals(job.mode)
+            ? BosOcrDocumentParser.DOC_TYPE_DC
+            : BosOcrDocumentParser.DOC_TYPE_INV;
+    BosStore snapshot = storeRepository.getSnapshot();
+    List<File> pageFiles = new ArrayList<>();
+    File tmpPdf = new File(outDir, "scanner_tmp_" + job.jobId + ".pdf");
+    try {
+      solveAndPolishPages(
+          job.rawImagePaths, outDir, job.jobId + "_scan_", pageFiles, true, job.jobId);
+
+      List<String> perPageRawRefs = new ArrayList<>(pageFiles.size());
+      List<List<RecognizedWord>> wordsPerPage = new ArrayList<>(pageFiles.size());
+
+      for (int i = 0; i < pageFiles.size(); i++) {
+        updateJobStage(job.jobId, "Running OCR page " + (i + 1) + "/" + pageFiles.size() + "...");
+        Bitmap pageBmp = BitmapFactory.decodeFile(pageFiles.get(i).getAbsolutePath());
+        if (pageBmp == null) {
+          throw new IOException("Failed loading scanned page " + (i + 1));
+        }
+        try {
+          OCRHelper.OcrResultWords result = runSafeOcrWithWords(pageBmp);
+          wordsPerPage.add(result.words != null ? result.words : Collections.emptyList());
+          BosShippingStrokeAnalyzer.LineRoiSampler sampler =
+              BosShippingStrokeAnalyzer.createBitmapSampler(pageBmp, 0);
+          BosOcrDocumentParser.ParsedOcrDocument parsedPage =
+              BosOcrDocumentParser.parse(
+                  result.text,
+                  result.words,
+                  snapshot.segments,
+                  docType,
+                  pageBmp.getWidth(),
+                  pageBmp.getHeight(),
+                  sampler);
+          perPageRawRefs.add(parsedPage.documentNumber);
+        } finally {
+          if (!pageBmp.isRecycled()) {
+            pageBmp.recycle();
+          }
+        }
+      }
+
+      updateJobStage(job.jobId, "Classifying & building A4 PDF...");
+      ScannerDocumentClassifier.ClassificationResult cls =
+          ScannerDocumentClassifier.classify(
+              perPageRawRefs, snapshot.segments, docType, job.createdAtEpochMs);
+
+      writeOrderedPdf(tmpPdf, pageFiles, wordsPerPage);
+
+      String treeUri = sessionManager.getScannerOutputTreeUri();
+      ScannerDocumentStorage.WriteResult written =
+          ScannerDocumentStorage.savePdfToTargetDirectory(
+              appContext, treeUri, cls.subdir, cls.fileBaseName, tmpPdf);
+
+      ScannerSavedRecord record = new ScannerSavedRecord();
+      record.id = job.jobId != null ? job.jobId : UUID.randomUUID().toString();
+      record.docType = docType;
+      record.category = cls.category;
+      record.fileName = written.fileName;
+      record.savedUri = written.uriString;
+      record.folderSubdir = cls.subdir;
+      record.resolvedDocRef = cls.chosenDocRef;
+      record.derivedSegment = cls.derivedSegment;
+      record.pageCount = pageFiles.size();
+      record.perPageDocRefs = new ArrayList<>(cls.normalizedPageRefs);
+      record.mismatchedPages = new ArrayList<>(cls.mismatchedPages);
+      record.note =
+          written.savedToChosenTree
+              ? cls.note
+              : cls.note + " • Saved to app storage (select dedicated folder)";
+      record.createdAtEpochMs = System.currentTimeMillis();
+      record.actorPhone = job.actorPhone;
+      record.actorName = job.actorName;
+      record.savedToChosenTree = written.savedToChosenTree;
+
+      synchronized (lock) {
+        List<ScannerSavedRecord> records = readScannerSavedLocked();
+        records.add(0, record);
+        writeJsonListLocked(scannerSavedFile, records);
+        scannerSavedLiveData.postValue(copyScannerSavedRecords(records));
+      }
+
+      if (ScannerDocumentClassifier.CATEGORY_MATCHED.equals(cls.category)) {
+        return "Saved " + written.fileName;
+      }
+      if (ScannerDocumentClassifier.CATEGORY_CROSS_CHECK.equals(cls.category)) {
+        return "Saved to cross check: " + written.fileName;
+      }
+      return "Saved to unidentified: " + written.fileName;
+    } finally {
+      if (tmpPdf.exists()) tmpPdf.delete();
+      deleteFiles(pageFiles);
+    }
+  }
+
+  @NonNull
   private BosOcrDocumentParser.ParsedOcrDocument runOcrAndBuildPdfFromPageFiles(
       @NonNull File outDir,
       @NonNull List<File> pageFiles,
@@ -594,33 +1059,29 @@ public class BosScanJobProcessor {
     List<BosOcrDocumentParser.ParsedOcrDocument> perPageParsed = new ArrayList<>();
     List<List<RecognizedWord>> wordsPerPage = new ArrayList<>();
 
-    try (OCRHelper ocr = new OCRHelper(appContext)) {
-      ocr.setLanguage("latin");
-      ocr.setPaddleHighQualityDetectionEnabled(true);
-      for (int i = 0; i < pageFiles.size(); i++) {
-        Bitmap pageBmp = BitmapFactory.decodeFile(pageFiles.get(i).getAbsolutePath());
-        if (pageBmp == null) {
-          throw new IOException("Failed loading polished page " + (i + 1));
-        }
-        try {
-          OCRHelper.OcrResultWords result = ocr.runOcrWithWords(pageBmp);
-          wordsPerPage.add(result.words != null ? result.words : Collections.emptyList());
-          BosShippingStrokeAnalyzer.LineRoiSampler sampler =
-              BosShippingStrokeAnalyzer.createBitmapSampler(pageBmp, 0);
-          BosOcrDocumentParser.ParsedOcrDocument parsedPage =
-              BosOcrDocumentParser.parse(
-                  result.text,
-                  result.words,
-                  snapshot.segments,
-                  scanType,
-                  pageBmp.getWidth(),
-                  pageBmp.getHeight(),
-                  sampler);
-          perPageParsed.add(parsedPage);
-        } finally {
-          if (!pageBmp.isRecycled()) {
-            pageBmp.recycle();
-          }
+    for (int i = 0; i < pageFiles.size(); i++) {
+      Bitmap pageBmp = BitmapFactory.decodeFile(pageFiles.get(i).getAbsolutePath());
+      if (pageBmp == null) {
+        throw new IOException("Failed loading polished page " + (i + 1));
+      }
+      try {
+        OCRHelper.OcrResultWords result = runSafeOcrWithWords(pageBmp);
+        wordsPerPage.add(result.words != null ? result.words : Collections.emptyList());
+        BosShippingStrokeAnalyzer.LineRoiSampler sampler =
+            BosShippingStrokeAnalyzer.createBitmapSampler(pageBmp, 0);
+        BosOcrDocumentParser.ParsedOcrDocument parsedPage =
+            BosOcrDocumentParser.parse(
+                result.text,
+                result.words,
+                snapshot.segments,
+                scanType,
+                pageBmp.getWidth(),
+                pageBmp.getHeight(),
+                sampler);
+        perPageParsed.add(parsedPage);
+      } finally {
+        if (!pageBmp.isRecycled()) {
+          pageBmp.recycle();
         }
       }
     }
@@ -1006,6 +1467,21 @@ public class BosScanJobProcessor {
   private List<PendingReviewAssignment> readReviewsLocked() {
     Type t = new TypeToken<List<PendingReviewAssignment>>() {}.getType();
     return readJsonListLocked(reviewFile, t);
+  }
+
+  private List<ScannerSavedRecord> readScannerSavedLocked() {
+    Type t = new TypeToken<List<ScannerSavedRecord>>() {}.getType();
+    return readJsonListLocked(scannerSavedFile, t);
+  }
+
+  @NonNull
+  private static List<ScannerSavedRecord> copyScannerSavedRecords(
+      @NonNull List<ScannerSavedRecord> src) {
+    List<ScannerSavedRecord> copy = new ArrayList<>(src.size());
+    for (ScannerSavedRecord r : src) {
+      copy.add(r.copy());
+    }
+    return copy;
   }
 
   private <T> List<T> readJsonListLocked(@NonNull File file, @NonNull Type listType) {

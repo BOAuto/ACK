@@ -339,10 +339,12 @@ public class BosQuickCaptureFragment extends Fragment {
           ? R.string.bos_quick_capture_assign_paired_step2
           : R.string.bos_quick_capture_assign_paired_step1;
     }
-    if (BosScanJobProcessor.MODE_WAREHOUSE_INV.equals(mode)) {
+    if (BosScanJobProcessor.MODE_WAREHOUSE_INV.equals(mode)
+        || BosScanJobProcessor.MODE_SCANNER_INV.equals(mode)) {
       return R.string.bos_quick_capture_title_inv;
     }
-    if (BosScanJobProcessor.MODE_WAREHOUSE_DC.equals(mode)) {
+    if (BosScanJobProcessor.MODE_WAREHOUSE_DC.equals(mode)
+        || BosScanJobProcessor.MODE_SCANNER_DC.equals(mode)) {
       return R.string.bos_quick_capture_title_dc;
     }
     if (BosScanJobProcessor.MODE_COURIER_DOCKET.equals(mode)) {
@@ -394,10 +396,15 @@ public class BosQuickCaptureFragment extends Fragment {
     }
 
     scanJobProcessor.enqueueJob(job);
-    String toastMsg =
-        (asAutoAssign && autoAssignMeta != null)
-            ? getString(R.string.bos_quick_capture_auto_assign_queued, resolveAssigneeDisplayName())
-            : getString(R.string.bos_quick_capture_queued, capturedPaths.size());
+    String toastMsg;
+    if (asAutoAssign && autoAssignMeta != null) {
+      toastMsg =
+          getString(R.string.bos_quick_capture_auto_assign_queued, resolveAssigneeDisplayName());
+    } else if (BosScanJobProcessor.isScannerMode(mode)) {
+      toastMsg = getString(R.string.bos_scanner_queued_toast, capturedPaths.size());
+    } else {
+      toastMsg = getString(R.string.bos_quick_capture_queued, capturedPaths.size());
+    }
     Toast.makeText(requireContext(), toastMsg, Toast.LENGTH_SHORT).show();
     NavHostFragment.findNavController(this).popBackStack();
   }

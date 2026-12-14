@@ -53,6 +53,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
   public static final String ROLE_INVOICE = "invoice";
   public static final String ROLE_VERIFY = "verify";
   public static final String ROLE_ORDER = "order";
+  public static final String ROLE_SCANNER = "Scanner";
   public static final String DEFAULT_RESET_PASSCODE = "0000";
 
   private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -1789,7 +1790,7 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
       target.roles.addAll(defaultRoles());
     } else {
       for (String requiredRole :
-          Arrays.asList(ROLE_COURIER, ROLE_VERIFY, ROLE_ORDER, ROLE_INVOICE)) {
+          Arrays.asList(ROLE_COURIER, ROLE_VERIFY, ROLE_ORDER, ROLE_INVOICE, ROLE_SCANNER)) {
         boolean exists = false;
         for (BosRole r : target.roles) {
           if (requiredRole.equalsIgnoreCase(r.name)) {
@@ -1927,7 +1928,8 @@ public class LocalJsonBosStoreRepository implements BosStoreRepository {
         new BosRole(ROLE_COURIER),
         new BosRole(ROLE_VERIFY),
         new BosRole(ROLE_ORDER),
-        new BosRole(ROLE_INVOICE));
+        new BosRole(ROLE_INVOICE),
+        new BosRole(ROLE_SCANNER));
   }
 
   private void persistAndNotifyLocked() {

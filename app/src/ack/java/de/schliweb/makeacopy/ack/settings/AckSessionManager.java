@@ -29,6 +29,8 @@ public class AckSessionManager {
   private static final String KEY_WAREHOUSE_SCAN_TYPE = "warehouse_scan_type";
   private static final String KEY_WAREHOUSE_OCR_RESULT_JSON = "warehouse_ocr_result_json";
   private static final String KEY_WAREHOUSE_BATCH_DRAFT_JSON = "warehouse_batch_draft_json";
+  private static final String KEY_SCANNER_TREE_URI = "scanner_tree_uri";
+  private static final String KEY_SCANNER_TREE_LABEL = "scanner_tree_label";
 
   private final SharedPreferences prefs;
   private final SharedPreferences exportPrefs;
@@ -130,6 +132,24 @@ public class AckSessionManager {
 
   public void setWarehouseBatchDraftJson(@Nullable String json) {
     putOrRemove(KEY_WAREHOUSE_BATCH_DRAFT_JSON, json);
+  }
+
+  @Nullable
+  public String getScannerOutputTreeUri() {
+    return prefs.getString(KEY_SCANNER_TREE_URI, null);
+  }
+
+  public void setScannerOutputTreeUri(@Nullable String treeUri) {
+    putOrRemove(KEY_SCANNER_TREE_URI, treeUri);
+  }
+
+  @Nullable
+  public String getScannerOutputTreeLabel() {
+    return prefs.getString(KEY_SCANNER_TREE_LABEL, null);
+  }
+
+  public void setScannerOutputTreeLabel(@Nullable String label) {
+    putOrRemove(KEY_SCANNER_TREE_LABEL, label);
   }
 
   private void putOrRemove(String key, @Nullable String value) {

@@ -195,8 +195,10 @@ public class WarehouseAssignTabFragment extends Fragment {
           return true;
         });
     binding.buttonViewProcessedScan.setOnClickListener(v -> showProcessedScanPreview());
+    binding.buttonDismissLoadedScan.setOnClickListener(v -> confirmDismissCurrentLoadedScan());
     binding.buttonQuickAssignPhotos.setOnClickListener(v -> promptQuickAssignWithPhotos());
-    binding.textNeedsReviewBanner.setOnClickListener(v -> loadLatestPendingReviewAssignment());
+    binding.textNeedsReviewBanner.setOnClickListener(v -> showReviewAssignmentsDialog());
+    binding.buttonDismissReview.setOnClickListener(v -> confirmDismissReviews());
     binding.buttonViewDocketScan.setOnClickListener(
         v ->
             BosUiUtils.showProcessedDocumentDialog(
@@ -310,9 +312,9 @@ public class WarehouseAssignTabFragment extends Fragment {
               if (!pendingReviews.isEmpty()) {
                 binding.textNeedsReviewBanner.setText(
                     getString(R.string.bos_bg_assign_review_banner, pendingReviews.size()));
-                binding.textNeedsReviewBanner.setVisibility(View.VISIBLE);
+                binding.containerNeedsReview.setVisibility(View.VISIBLE);
               } else {
-                binding.textNeedsReviewBanner.setVisibility(View.GONE);
+                binding.containerNeedsReview.setVisibility(View.GONE);
               }
             });
   }
@@ -476,9 +478,120 @@ public class WarehouseAssignTabFragment extends Fragment {
     return meta;
   }
 
-  private void loadLatestPendingReviewAssignment() {
+  private void showReviewAssignmentsDialog() {
     if (binding == null || pendingReviews.isEmpty()) return;
-    BosScanJobProcessor.PendingReviewAssignment review = pendingReviews.get(0);
+    if (pendingReviews.size() == 1) {
+      showSingleReviewActionDialog(pendingReviews.get(0));
+      return;
+    }
+    String[] labels = new String[pendingReviews.size()];
+    for (int i = 0; i < pendingReviews.size(); i++) {
+      BosScanJobProcessor.PendingReviewAssignment item = pendingReviews.get(i);
+      String who =
+          item.autoAssign != null
+              ? (DeliveryTask.FULFILLMENT_COURIER.equals(item.autoAssign.fulfillmentType)
+                  ? item.autoAssign.courierParty
+                  : item.autoAssign.driverName)
+              : "Unassigned";
+      String docHint = "";
+      if (item.invParsed != null && item.invParsed.documentNumber != null) {
+        docHint = " • " + item.invParsed.documentNumber;
+      } else if (item.dcParsed != null && item.dcParsed.documentNumber != null) {
+        docHint = " • " + item.dcParsed.documentNumber;
+      }
+      labels[i] = (who != null ? who : "Assignee") + docHint + "\n" + item.reason;
+    }
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_review_dialog_title)
+        .setItems(
+            labels,
+            (d, which) -> {
+              if (which >= 0 && which < pendingReviews.size()) {
+                showSingleReviewActionDialog(pendingReviews.get(which));
+              }
+            })
+        .setNeutralButton(R.string.bos_dismiss_all, (d, w) -> confirmDismissReviews())
+        .setNegativeButton(R.string.bos_cancel, null)
+        .show();
+  }
+
+  private void showSingleReviewActionDialog(
+      @NonNull BosScanJobProcessor.PendingReviewAssignment review) {
+    StringBuilder msg = new StringBuilder();
+    if (review.autoAssign != null) {
+      String who =
+          DeliveryTask.FULFILLMENT_COURIER.equals(review.autoAssign.fulfillmentType)
+              ? review.autoAssign.courierParty
+              : review.autoAssign.driverName;
+      if (who != null && !who.isEmpty()) {
+        msg.append("Assignee: ").append(who).append("\n");
+      }
+    }
+    if (review.invParsed != null && review.invParsed.documentNumber != null) {
+      msg.append("OCR Inv: ").append(review.invParsed.documentNumber).append("\n");
+    }
+    if (review.dcParsed != null && review.dcParsed.documentNumber != null) {
+      msg.append("OCR DC: ").append(review.dcParsed.documentNumber).append("\n");
+    }
+    msg.append("Reason: ").append(review.reason);
+
+    String previewUri =
+        review.invParsed != null && review.invParsed.processedImageUri != null
+            ? review.invParsed.processedImageUri
+            : (review.dcParsed != null ? review.dcParsed.processedImageUri : null);
+
+    MaterialAlertDialogBuilder builder =
+        new MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.bos_review_item_title)
+            .setMessage(msg.toString().trim())
+            .setPositiveButton(
+                R.string.bos_review_load_action, (d, w) -> applyPendingReviewAssignment(review))
+            .setNegativeButton(
+                R.string.bos_dismiss,
+                (d, w) -> {
+                  scanJobProcessor.dismissPendingReviewAssignment(review.jobId, true);
+                  Toast.makeText(
+                          requireContext(), R.string.bos_review_dismissed, Toast.LENGTH_SHORT)
+                      .show();
+                });
+    if (previewUri != null && BosUiUtils.isUriLocallyReadable(requireContext(), previewUri)) {
+      builder.setNeutralButton(
+          R.string.bos_view_processed_scan,
+          (d, w) ->
+              BosUiUtils.showProcessedDocumentDialog(
+                  requireContext(),
+                  previewUri,
+                  getString(R.string.bos_view_final_doc_default_title)));
+    } else {
+      builder.setNeutralButton(R.string.bos_cancel, null);
+    }
+    builder.show();
+  }
+
+  private void confirmDismissReviews() {
+    if (pendingReviews.isEmpty()) return;
+    int count = pendingReviews.size();
+    String msg =
+        count == 1
+            ? getString(R.string.bos_dismiss_review_confirm_one)
+            : getString(R.string.bos_dismiss_review_confirm_all, count);
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_dismiss)
+        .setMessage(msg)
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            R.string.bos_dismiss,
+            (d, w) -> {
+              scanJobProcessor.dismissAllPendingReviewAssignments();
+              Toast.makeText(requireContext(), R.string.bos_review_dismissed, Toast.LENGTH_SHORT)
+                  .show();
+            })
+        .show();
+  }
+
+  private void applyPendingReviewAssignment(
+      @NonNull BosScanJobProcessor.PendingReviewAssignment review) {
+    if (binding == null) return;
     BosScanJobProcessor.AutoAssignMetadata meta = review.autoAssign;
     if (meta != null) {
       if (DeliveryTask.FULFILLMENT_COURIER.equals(meta.fulfillmentType)) {
@@ -675,15 +788,49 @@ public class WarehouseAssignTabFragment extends Fragment {
 
   private void updateProcessedScanButton() {
     if (binding == null) return;
-    boolean hasInv =
+    boolean hasInvUri =
         invProcessedUri != null
             && !invProcessedUri.isEmpty()
             && BosUiUtils.isUriLocallyReadable(requireContext(), invProcessedUri);
-    boolean hasDc =
+    boolean hasDcUri =
         dcProcessedUri != null
             && !dcProcessedUri.isEmpty()
             && BosUiUtils.isUriLocallyReadable(requireContext(), dcProcessedUri);
-    binding.buttonViewProcessedScan.setVisibility((hasInv || hasDc) ? View.VISIBLE : View.GONE);
+    binding.buttonViewProcessedScan.setVisibility(
+        (hasInvUri || hasDcUri) ? View.VISIBLE : View.GONE);
+
+    boolean hasLoadedScanState =
+        hasInvUri
+            || hasDcUri
+            || reviewForceShowDocFields
+            || binding.textOcrConfirmedBanner.getVisibility() == View.VISIBLE
+            || !textOf(binding.editChallanNumber).isEmpty()
+            || !textOf(binding.editInvoiceNumber).isEmpty()
+            || !textOf(binding.editCustomerCompany).isEmpty()
+            || !textOf(binding.editShippingAddress).isEmpty();
+    binding.buttonDismissLoadedScan.setVisibility(hasLoadedScanState ? View.VISIBLE : View.GONE);
+  }
+
+  private void confirmDismissCurrentLoadedScan() {
+    if (binding == null) return;
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.bos_dismiss_loaded_scan_title)
+        .setMessage(R.string.bos_dismiss_loaded_scan_msg)
+        .setNegativeButton(R.string.bos_cancel, null)
+        .setPositiveButton(
+            R.string.bos_dismiss,
+            (d, w) -> {
+              String oldInv = invProcessedUri;
+              String oldDc = dcProcessedUri;
+              clearDocumentFields();
+              saveDraft();
+              scanJobProcessor.deleteOrphanedProcessedUriIfUnused(oldInv);
+              scanJobProcessor.deleteOrphanedProcessedUriIfUnused(oldDc);
+              Toast.makeText(
+                      requireContext(), R.string.bos_loaded_scan_dismissed, Toast.LENGTH_SHORT)
+                  .show();
+            })
+        .show();
   }
 
   private void showProcessedScanPreview() {

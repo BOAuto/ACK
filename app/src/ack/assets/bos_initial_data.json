@@ -28,7 +28,8 @@
     { "name": "courier" },
     { "name": "verify" },
     { "name": "order" },
-    { "name": "invoice" }
+    { "name": "invoice" },
+    { "name": "Scanner" }
   ],
   "tasks": [],
   "courierPartners": []
